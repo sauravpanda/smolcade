@@ -9,7 +9,7 @@ Measured on 24 December 2026 on one Apple M1 Max running macOS 27.0.1.
 | Is it fast enough for agents to test with? | Yes | About 400,000 ticks per second, 6,700 times real time |
 | Did the random spin fix endless rallies? | Yes | Stuck games fell from 98.3% to 0% |
 | Do error messages help fix typos? | Mostly | All 1,000 typos caught; 75.6% got the right suggestion |
-| Will the browser match the native version? | Not tested; one risk found | 9.6% of sampled powers differ between maths libraries |
+| Does the browser build match the native version? | Yes for Pong; one risk found | 0 of 200 games differed, but 9.6% of sampled powers differ between maths libraries |
 | Do agents do better with Smolcade than Phaser? | **Not tested yet** | Milestone 3 in [PLAN.md](PLAN.md) |
 
 Rerun experiments 1 to 4 in about a minute:
@@ -136,9 +136,32 @@ will.
 inputs were an even grid, not a random sample, so there is no 95% range. This
 was a one-off check and is not part of `run.py`.
 
+## 6. Does the browser build match the native version?
+
+**Why it matters.** Agents test natively, but people will play in a browser.
+Both must behave the same.
+
+**What we did.** Played 200 Pong games of 5,000 ticks in both versions, each
+with its own seed and button presses. Compared the final state of each pair.
+
+**Result.** 0 of 200 games differed. From 200 games, the true rate for games
+like these is probably below 1.9% (95% range: 0% to 1.9%).
+
+**Control.** All 200 games gave different results from each other.
+
+**In a real browser.** The 200 games ran in Node, which shares its engine with
+Chrome. We also ran 300 ticks in a Chromium browser page. Its fingerprint of
+the final state, `2614c44aa4bc754f`, was identical to the native one.
+
+**Limits.** Only Pong, which avoids the `^` problem in experiment 5. Safari,
+Firefox and phones are untested. A script that recurses without end also gives
+a different error in the browser, so games near the memory limit could differ.
+
+Rerun it with `node experiments/browser.mjs`. The file lists the build steps.
+
 ## Not proven yet
 
-- That the browser version works or matches. It does not build yet.
+- That the browser version matches in Safari, Firefox or on phones.
 - That results match on Linux, Windows or other Macs.
 - That agents succeed more often with Smolcade. Until the Phaser benchmark
   runs, this is a hope and not a result.

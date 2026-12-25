@@ -15,7 +15,8 @@ happened and fix it, all as text. This file tracks what is next and why.
 
 - [x] Engine in the main checkout, with licences and package metadata
 - [x] `cargo publish --workspace --dry-run` passes
-- [ ] First commit pushed to GitHub, CI green
+- [x] Engine merged to `main` on GitHub
+- [ ] CI running: blocked by GitHub billing, so checks run locally for now
 - [x] `smolcade` and `smolcade-core` 0.0.1 published to crates.io
 - [ ] `smolcade` claimed on npm, when the browser package exists
 
@@ -27,13 +28,10 @@ working engine, not an empty placeholder.
 
 ## 2. Pong in the browser: next
 
-Do these in order. The first two decide whether the approach works.
+Steps 1 and 2 decide whether the approach works.
 
-1. **Build the core for `wasm32-unknown-unknown`.** Needs the WASI SDK: without
-   it the build stops at a missing `string.h`. mlua documents this target, and
-   needs WASI imports from the page, Wasm exceptions and a shared allocator.
-   Done when one Pong tick runs in a browser. If it does not work, try
-   Emscripten next, then a Lua written in Rust.
+1. **Build the core for `wasm32-unknown-unknown`: done.** 200 Pong games match
+   native exactly. The file is 205 KB compressed.
 2. **Close the known determinism gap.** Lua's `^` operator calls the platform's
    C `pow`, unlike `math.sin` and friends, which already use `libm`. Route it
    through `libm`, and check how numbers are turned into text (`..`,
@@ -57,7 +55,7 @@ Done when Pong plays on a phone and every recorded hash matches.
 - Choose games that need only what Smolcade has at that point, and say so in
   the results. Otherwise missing features decide the outcome.
 
-Agree on what counts as success before running it. Suggested bar: at least 20
+What counts as success, fixed before running it: at least 20
 percentage points higher success rate, or equal success with half the tokens.
 If neither holds, change the design before adding features.
 
@@ -79,6 +77,5 @@ Out of scope for now: 3D, a visual editor and consoles.
 
 | Decision | Suggestion |
 |---|---|
-| Benchmark success bar | The one in milestone 3 |
-| Target dates | Set them after milestone 2, step 1, the largest unknown |
-| Who can see the code | Decide before publishing, which makes it public |
+| Target dates | Browser build now works, so dates can be set once Pong is playable |
+| GitHub repository visibility | Make it public at the first release; the source is already on crates.io |
