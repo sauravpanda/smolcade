@@ -10,7 +10,7 @@ Measured on 24 December 2026 on one Apple M1 Max running macOS 27.0.1.
 | Did the random spin fix endless rallies? | Yes | Stuck games fell from 98.3% to 0% |
 | Do error messages help fix typos? | Mostly | All 1,000 typos caught; 75.6% got the right suggestion |
 | Does the browser build match the native version? | Yes, after fixing the maths | Pong: 0 of 200 differed. All-maths script: 100 of 100 differed before the fix, 0 of 100 after |
-| Do agents do better with Smolcade than Phaser? | **Not known yet** | Pilot only: the games were too easy to tell |
+| Do agents do better with Smolcade than Phaser? | **Not known yet** | Two pilots, no answer: first the games were too easy, then our limit was too low |
 
 Rerun experiments 1 to 4 in about a minute:
 
@@ -205,7 +205,31 @@ checks wanted things the description never said. The fix applies to both engines
 a result: it does **not** show that the engines are equal, or that Smolcade needs
 fewer tokens. With one run per game, luck alone could explain the token gap.
 
-**Next.** Harder games, then a new pilot.
+**Next.** Harder games: see experiment 9.
+
+## 9. Second pilot: harder games
+
+**What we did.** Wrote 14 harder games, such as Reversi and Minesweeper. Haiku 5.5
+built each one 3 times with each engine, 84 attempts in all.
+
+| | Smolcade | Phaser |
+|---|---|---|
+| Correct games | 7 of 42 | 11 of 42 |
+| Cut off by our reply limit | 32 of 42 | 28 of 42 |
+| Correct, of the attempts that were not cut off | 7 of 10 | 11 of 14 |
+
+**What went wrong.** We allowed 16,000 tokens for one reply, including the model's
+thinking. In 60 of 84 attempts the model used that up in its very first reply,
+before it had finished a game.
+
+**In plain words.** We mostly measured our own limit. Phaser is ahead here, but
+the gap (10 points, 95% range: 8 behind to 27 ahead) could easily be luck.
+
+**A fairness problem we found.** After this pilot, checks were added for buttons
+held down while a game ends. They failed 3 Phaser games and no Smolcade games,
+and the descriptions only hinted at the rule. The next pilot states it plainly.
+
+**Next.** A higher limit for both engines, then a third pilot with the same games.
 
 ## Not proven yet
 
