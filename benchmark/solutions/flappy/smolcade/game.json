@@ -1,0 +1,11 @@
+{
+  "name": "flappy",
+  "size": [320, 180],
+  "background": "#101820",
+  "entities": {
+    "pipe_top": {"pos": [320, 0], "size": [30, 55], "color": "#7bd389"},
+    "pipe_bottom": {"pos": [320, 125], "size": [30, 55], "color": "#7bd389"},
+    "bird": {"pos": [55, 85], "size": [10, 10], "color": "#ffd166"},
+    "score": {"pos": [4, 4], "size": [30, 12], "color": "#ffffff", "text": "0"}
+  }
+}

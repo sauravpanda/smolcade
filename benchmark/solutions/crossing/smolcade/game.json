@@ -1,0 +1,13 @@
+{
+  "name": "crossing",
+  "size": [320, 180],
+  "background": "#101820",
+  "entities": {
+    "car1": {"pos": [0, 142], "size": [32, 16], "color": "#f72585"},
+    "car2": {"pos": [288, 122], "size": [32, 16], "color": "#f72585"},
+    "car3": {"pos": [0, 82], "size": [32, 16], "color": "#f72585"},
+    "car4": {"pos": [288, 62], "size": [32, 16], "color": "#f72585"},
+    "player": {"pos": [152, 162], "size": [16, 16], "color": "#4cc9f0"},
+    "score": {"pos": [4, 4], "size": [30, 12], "color": "#ffffff", "text": "0"}
+  }
+}

@@ -1,0 +1,1 @@
+{"name":"smolcade-benchmark","private":true,"type":"module","dependencies":{"phaser":"4.3.0","@anthropic-ai/sdk":"1.25.0"}}

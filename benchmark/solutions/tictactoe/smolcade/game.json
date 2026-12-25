@@ -1,0 +1,25 @@
+{
+  "name": "tictactoe",
+  "size": [320, 180],
+  "background": "#101820",
+  "entities": {
+    "a1": {"pos": [86, 16], "size": [48, 48], "color": "#33415c"},
+    "mark1": {"pos": [90, 20], "size": [40, 40], "color": "#ffffff", "text": ""},
+    "a2": {"pos": [136, 16], "size": [48, 48], "color": "#33415c"},
+    "mark2": {"pos": [140, 20], "size": [40, 40], "color": "#ffffff", "text": ""},
+    "a3": {"pos": [186, 16], "size": [48, 48], "color": "#33415c"},
+    "mark3": {"pos": [190, 20], "size": [40, 40], "color": "#ffffff", "text": ""},
+    "a4": {"pos": [86, 66], "size": [48, 48], "color": "#33415c"},
+    "mark4": {"pos": [90, 70], "size": [40, 40], "color": "#ffffff", "text": ""},
+    "a5": {"pos": [136, 66], "size": [48, 48], "color": "#33415c"},
+    "mark5": {"pos": [140, 70], "size": [40, 40], "color": "#ffffff", "text": ""},
+    "a6": {"pos": [186, 66], "size": [48, 48], "color": "#33415c"},
+    "mark6": {"pos": [190, 70], "size": [40, 40], "color": "#ffffff", "text": ""},
+    "a7": {"pos": [86, 116], "size": [48, 48], "color": "#33415c"},
+    "mark7": {"pos": [90, 120], "size": [40, 40], "color": "#ffffff", "text": ""},
+    "a8": {"pos": [136, 116], "size": [48, 48], "color": "#33415c"},
+    "mark8": {"pos": [140, 120], "size": [40, 40], "color": "#ffffff", "text": ""},
+    "a9": {"pos": [186, 116], "size": [48, 48], "color": "#33415c"},
+    "mark9": {"pos": [190, 120], "size": [40, 40], "color": "#ffffff", "text": ""}
+  }
+}

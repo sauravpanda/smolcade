@@ -1,0 +1,19 @@
+{
+  "name": "whack",
+  "size": [320, 180],
+  "background": "#101820",
+  "entities": {
+    "hole1": {"pos": [63, 23], "size": [34, 34], "color": "#5c677d"},
+    "hole2": {"pos": [143, 23], "size": [34, 34], "color": "#5c677d"},
+    "hole3": {"pos": [223, 23], "size": [34, 34], "color": "#5c677d"},
+    "hole4": {"pos": [63, 73], "size": [34, 34], "color": "#5c677d"},
+    "hole5": {"pos": [143, 73], "size": [34, 34], "color": "#5c677d"},
+    "hole6": {"pos": [223, 73], "size": [34, 34], "color": "#5c677d"},
+    "hole7": {"pos": [63, 123], "size": [34, 34], "color": "#5c677d"},
+    "hole8": {"pos": [143, 123], "size": [34, 34], "color": "#5c677d"},
+    "hole9": {"pos": [223, 123], "size": [34, 34], "color": "#5c677d"},
+    "mole": {"pos": [67, 27], "size": [26, 26], "color": "#d4a373"},
+    "score": {"pos": [4, 4], "size": [40, 12], "color": "#ffffff", "text": "0"},
+    "time": {"pos": [276, 4], "size": [40, 12], "color": "#ffffff", "text": "20"}
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "breakout",
+  "size": [320, 180],
+  "background": "#101820",
+  "entities": {
+    "brick1": {"pos": [4, 35], "size": [56, 10], "color": "#f72585"},
+    "brick2": {"pos": [68, 35], "size": [56, 10], "color": "#f72585"},
+    "brick3": {"pos": [132, 35], "size": [56, 10], "color": "#f72585"},
+    "brick4": {"pos": [196, 35], "size": [56, 10], "color": "#f72585"},
+    "brick5": {"pos": [260, 35], "size": [56, 10], "color": "#f72585"},
+    "brick6": {"pos": [4, 51], "size": [56, 10], "color": "#f72585"},
+    "brick7": {"pos": [68, 51], "size": [56, 10], "color": "#f72585"},
+    "brick8": {"pos": [132, 51], "size": [56, 10], "color": "#f72585"},
+    "brick9": {"pos": [196, 51], "size": [56, 10], "color": "#f72585"},
+    "brick10": {"pos": [260, 51], "size": [56, 10], "color": "#f72585"},
+    "paddle": {"pos": [136, 167], "size": [48, 6], "color": "#4cc9f0"},
+    "ball": {"pos": [157, 137], "size": [6, 6], "color": "#ffffff"},
+    "lives": {"pos": [4, 4], "size": [30, 12], "color": "#ffffff", "text": "3"}
+  }
+}
