@@ -182,6 +182,32 @@ prompts and the limits did not change.
 Both habits are now part of the proof, in both engines. We read only the games that
 failed, so a check that is too kind could still be hiding.
 
+## How the games are chosen
+
+This rule was committed before any of the new games was written or run.
+
+1. Write 14 harder candidate games. The easy ones above are out.
+2. Run each candidate 3 times with each engine, 84 attempts in all.
+3. For each game, count how many of its 6 attempts succeed, **with both engines
+   added together**.
+4. Keep the games where 2, 3, 4 or 5 of the 6 succeed.
+5. If more than 10 are left, take the 10 closest to 3 of 6. Ties go by name in
+   the alphabet.
+
+`node select.mjs <run>` applies the rule. **It never looks at the difference
+between the engines or at the tokens**, so it cannot pick games that suit one of
+them. If fewer than 10 games are left, the rule is not loosened.
+
+If a check turns out to be wrong, it is corrected for both engines. The finished
+games of all 6 attempts are then scored again. That is fair because the model never
+sees the checks. If a description has to change, the 6 attempts are run again.
+Pilot attempts never count towards the verdict.
+
+**The price of choosing like this.** The results will describe games of medium
+difficulty for this model only. They say nothing about games that nearly always
+work or nearly never work. With 6 attempts per game the choice is also rough: a
+game that truly works 90% of the time still gets in about 4 times in 10.
+
 ## Tokens and cost
 
 Measured in the pilot, and multiplied. Harder games will need more.
