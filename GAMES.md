@@ -17,7 +17,9 @@ A game is a folder with three files. See `games/pong` for a full example.
 ```
 
 Entities need `pos` (top-left corner) and `size`. Optional: `velocity`, `color`, `visible`, `text`.
-Y grows downward. Declare every entity here; hide unused ones with `"visible": false`.
+Y grows downward. Entities are drawn as rectangles in name order, later names on top.
+One with `text` shows only the text: above all rectangles, centred, `h` pixels tall or smaller to fit `w`.
+Declare every entity here; hide unused ones with `"visible": false`.
 
 ## main.lua: what happens
 
@@ -30,7 +32,7 @@ After each update the engine adds `vx`, `vy` (pixels per tick) to `x`, `y`.
 | `state.score = 0` | Your own values. Keep everything that changes here so tests and `sim` can see it |
 | `input.down("up")` | Held now. Buttons: `up down left right a b` |
 | `input.pressed("a")` | True only on the tick the button goes down |
-| `input.pointer()` | Touch or mouse `x, y`, or `nil` |
+| `input.pointer()` | `x, y` while touching or holding the mouse button, else `nil` |
 | `hit(a, b)` | Do two entities overlap? Ignores `visible` |
 | `emit("bounce")` | Record an event for tests and `sim` |
 | `screen.w`, `screen.h` | Screen size |

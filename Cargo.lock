@@ -294,6 +294,7 @@ dependencies = [
 name = "smolcade-web"
 version = "0.0.1"
 dependencies = [
+ "serde_json",
  "smolcade-core",
 ]
 

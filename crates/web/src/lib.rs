@@ -1,7 +1,8 @@
 //! C interface to the core for a browser page. Each call returns true on
 //! success. Text goes in through `reserve` and comes out through `text_ptr`
-//! and `text_len`: the state hash after `hash`, or the message after a failure.
+//! and `text_len`: the result of `hash` or `scene`, or the message after a failure.
 
+use serde_json::json;
 use smolcade_core::{Error, Game, Input};
 use std::cell::RefCell;
 
@@ -70,15 +71,33 @@ pub extern "C" fn load(json_len: usize, seed: u64) -> bool {
     })
 }
 
-/// Runs one tick with the given button bits held.
+/// Runs one tick with the given button bits held. `x` and `y` are where the
+/// player is pointing, in game pixels, and count only if `pointing` is true.
 #[unsafe(no_mangle)]
-pub extern "C" fn tick(buttons: u8) -> bool {
+pub extern "C" fn tick(buttons: u8, pointing: bool, x: f64, y: f64) -> bool {
     run(|player| {
         let input = Input {
             buttons,
-            pointer: None,
+            pointer: pointing.then_some((x, y)),
         };
         loaded(player)?.tick(input).map(|()| String::new())
+    })
+}
+
+/// Leaves what to draw in the text buffer, as JSON. Entities are an array in
+/// name order, because JavaScript would reorder an object with numeric names.
+#[unsafe(no_mangle)]
+pub extern "C" fn scene() -> bool {
+    run(|player| {
+        let world = loaded(player)?.world();
+        let entities: Vec<_> = world.entities.values().collect();
+        let scene = json!({
+            "name": world.name,
+            "size": world.size,
+            "background": world.background,
+            "entities": entities,
+        });
+        Ok(scene.to_string())
     })
 }
 
@@ -96,4 +115,35 @@ pub extern "C" fn text_ptr() -> *const u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn text_len() -> usize {
     PLAYER.with_borrow(|player| player.text.len())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn text() -> String {
+        PLAYER.with_borrow(|player| String::from_utf8(player.text.clone()).unwrap())
+    }
+
+    /// Plays Pong with the same input every time, and returns the state hash.
+    fn play(draw: bool) -> String {
+        let json = include_str!("../../../games/pong/game.json");
+        let lua = include_str!("../../../games/pong/main.lua");
+        PLAYER.with_borrow_mut(|player| player.text = [json, lua].concat().into_bytes());
+        assert!(load(json.len(), 1), "{}", text());
+        for i in 0..600 {
+            assert!(tick(1, i % 3 == 0, 20.0, f64::from(i % 180)), "{}", text());
+            if draw {
+                assert!(scene());
+                assert!(text().contains("#101820"), "{}", text());
+            }
+        }
+        assert!(hash());
+        text()
+    }
+
+    #[test]
+    fn drawing_does_not_change_the_simulation() {
+        assert_eq!(play(false), play(true));
+    }
 }
