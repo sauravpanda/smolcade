@@ -190,13 +190,16 @@ export const checks = {
     let t = twin(g);
     await t.start();
     const top = [160, 15, 320, 30];
-    const check = () => {
+    const check = async () => {
       const enemies = t.model.enemies.map((e) => centre(PATH[e.square - 1]));
       const taken = enemies.map(String);
-      return apart(g, {
-        "an enemy": enemies, "the path": PATH.map(centre).filter((p) => !taken.includes(String(p))), "beside the path": [centre([12, 0]), centre([12, 6])],
-        ...byKind(t.model.towers, ({ level }) => (level ? `a tower of level ${level}` : "an empty place"), (_, i) => centre(PLACES[i])),
-      }, 16);
+      const { "an empty place": empty = [], ...towers } = byKind(t.model.towers, ({ level }) => (level ? `a tower of level ${level}` : "an empty place"), (_, i) => centre(PLACES[i]));
+      const path = PATH.map(centre).filter((p) => !taken.includes(String(p)));
+      const beside = [centre([12, 0]), centre([12, 6])];
+      // Places may be drawn as a line around the square, so here the whole square counts.
+      await apart(g, { "beside the path": beside, "an empty place": empty }, 20);
+      await apart(g, { "an enemy": enemies, "the path": path, "beside the path": beside, ...towers }, 16);
+      await apart(g, { "an enemy": enemies, "the path": path, "an empty place": empty, ...towers }, 16);
     };
     await check();
     await steps(t, 1, touch(1), touch(2));

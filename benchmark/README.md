@@ -4,9 +4,10 @@
 fewer tokens, when it uses Smolcade instead of Phaser?
 
 **Status.** There is no answer yet. In the [first pilot](#the-first-pilot) the
-games were too easy. In the [second](#the-second-pilot), only 5 of the 10 games
-needed were suitable, and nearly every failure came from one limit of the rig.
-That limit is now higher, and a third pilot follows.
+games were too easy. In the [second](#the-second-pilot), nearly every failure came from one
+limit of the rig. With a higher limit, the [third](#the-third-pilot) showed that the
+harder games are too easy as well: 94% of all attempts succeeded. By the rule fixed
+before that pilot, **there is no full run with these games**.
 
 ## What counts as success
 
@@ -32,8 +33,8 @@ check passes.
 | Setting | Value |
 |---|---|
 | Model | `claude-haiku-5-5`, effort `medium` (its default) |
-| Games | 10, each with both engines |
-| Runs | 40 per game and engine, so 800 attempts |
+| Games | not settled: the third pilot found too few of medium difficulty |
+| Runs | 20 or 40 per game and engine, see [below](#how-many-runs-are-needed) |
 | Limits per attempt | 40 replies, 2,000,000 tokens, 64,000 tokens per reply |
 | Run through | Claude Code, signed in with a claude.ai plan |
 | Phaser | 4.3.0, the newest version on 24 December 2026 |
@@ -171,10 +172,25 @@ We checked this by making up 4,000 benchmarks for each cell, with a known truth:
 | equally good | equal, for rule 2 | 30% | 52% | 81% |
 | equally good | rule 1 holds, by luck | 0% | 0% | 0% |
 
-**How big should the full run be?** We recommend 10 games with 40 runs each, 800
-attempts. Even 10 runs per game notice a 30-point difference nearly always, and 20
+**How big should the full run be?** With 10 games of medium difficulty we recommend
+40 runs each, 800 attempts. Even 10 runs per game notice a 30-point difference nearly always, and 20
 runs a 20-point difference. The 40 are needed for rule 2, which must show that the
 engines are equally good. If only the first rule matters, 20 runs are enough.
+
+**With the 14 games of the third pilot** (560 attempts with 20 runs, 1,120 with 40),
+made up in the same way:
+
+| What is true | How often the rig says so | 20 runs | 40 runs |
+|---|---|---|---|
+| Medium games, 20 points better | there is a difference | 99% | 100% |
+| Medium games, 20 points better | rule 1 holds | 62% | 61% |
+| Medium games, 30 points better | rule 1 holds | 97% | 100% |
+| Medium games, equally good | equal, for rule 2 | 76% | 92% |
+| Games as easy as in the pilot, equally good | equal, for rule 2 | 98% | 100% |
+
+With games this easy, 20 runs would be enough for rule 2. Rule 1 cannot hold however
+many runs there are: if Phaser succeeds more than 80% of the time, nothing can be 20
+points better.
 
 **In plain words.** If Smolcade is exactly 20 points better, rule 1 is a coin
 flip, whatever the number of runs. Half the time the measured value lands just
@@ -408,19 +424,80 @@ Two descriptions now say plainly what is checked: in Gems the mark can be seen o
 every square, and in Stack the well can be seen while it is empty. No check had to
 be dropped.
 
+## The third pilot
+
+On 25 December 2026 all 14 games ran again, 3 times with each engine, 84 attempts.
+**These results do not count towards the verdict either.**
+
+**With both engines added together, 79 of 84 attempts succeeded (94%).** It was 76
+(90%) before one check was [corrected](#the-check-that-was-wrong).
+
+**No limit stopped an attempt.** All 84 finished.
+
+| Limit | Allowed | Most that was used |
+|---|---|---|
+| Tokens in one reply | 64,000 | 37,204 |
+| Tokens in one attempt | 2,000,000 | 435,631 |
+| Replies | 40 | 12 |
+| Conversation in Claude Code | about 180,000 tokens | 56,195 |
+
+**The rule says: no full run.** Only 4 games fit the first rule, and 10 are needed:
+snake, lift and defend with 5 of 6, and draughts with 4 of 6. The other ten succeeded
+6 times of 6. The fallback needs 25% to 85% of all attempts, and 94% is above that.
+Before the correction, 90% was above it too.
+
+| | Smolcade | Phaser |
+|---|---|---|
+| Correct | 40 of 42 | 39 of 42 |
+| Tokens per attempt | 156,000 | 120,000 |
+| Replies per attempt | 5.0 | 3.8 |
+| Seconds per attempt | 112 | 107 |
+
+**What this suggests, without being a verdict.** Haiku 5.5 makes games of this kind
+with both engines, so rule 1 cannot hold with them. Only rule 2, half the tokens,
+could. Here Smolcade used 30% more tokens than Phaser, not half as many.
+
+### Why attempts failed
+
+We read all 8 failures. Three were not failures, see below. The other five are real,
+and the descriptions state each rule plainly:
+
+| Game | Mistake |
+|---|---|
+| defend, Smolcade | the path covers the enemies, because of the order of the names |
+| draughts, once with each engine | in a chain, `quiet` goes to 0 at the end and not "at once" |
+| lift, Phaser | the riders are not listed "in the order they got in" |
+| snake, Phaser | `a` pressed during a game starts a new one after it ends |
+
+We did not play the 76 games that passed next to our own, as we did after the second
+pilot. Some may still break a rule that no check covers.
+
+### The check that was wrong
+
+All three Phaser games of Defend draw the empty places as a line around the square.
+The check looked only at the middle 16 by 16 pixels and said that no place was drawn.
+The description asks only to "draw the places". The check now looks at the whole
+square, for both engines. `prove.mjs` has a correct game drawn like this and a broken
+one without places. All games were scored again with `node rescore.mjs pilot-3`, and
+the first results are kept.
+
+**This helped only Phaser**, which went from 36 to 39. No other result changed, and
+the rule gives the same answer either way. Nothing else changed after the pilot.
+
 ## Tokens and cost
 
-The two pilots are measured. The full runs are estimates, from the 24 attempts of
-the second pilot that finished: 71,000 tokens with Phaser, 192,000 with Smolcade,
-and 74 and 100 seconds. With a higher reply limit, hard games will need more.
+The three pilots are measured. The full runs are estimates from the third: 138,000
+tokens and 54 seconds per attempt, with 2 at once. **None of them is planned now.**
 
 | Size of run | Attempts | Tokens | Time, 2 at once | Same work at API prices |
 |---|---|---|---|---|
 | First pilot (measured) | 20 | 0.95 million | 6 minutes | $0.11 |
 | Second pilot (measured) | 84 | 4.2 million | 51 minutes | $0.80 |
-| 10 runs per game | 200 | 26 million | 2.5 hours | $2.70 |
-| 20 runs per game | 400 | 53 million | 5 hours | $5.40 |
-| 40 runs per game | 800 | 105 million | 10 hours | $10.70 |
+| Third pilot (measured) | 84 | 11.6 million | 75 minutes | $1.40 |
+| 10 games, 20 runs | 400 | 55 million | 6 hours | $6.70 |
+| 10 games, 40 runs | 800 | 111 million | 12 hours | $13.30 |
+| 14 games, 20 runs | 560 | 77 million | 8.5 hours | $9.30 |
+| 14 games, 40 runs | 1,120 | 155 million | 17 hours | $18.60 |
 
 The API prices for Haiku 5.5 are $0.10 per million tokens read and $0.50 per
 million written. Cached text costs $0.01 to read again and $0.125 to store
@@ -431,9 +508,9 @@ read on 24 December 2026).
 limits instead. The dollars show what the same work would cost through the API.
 
 **How much of the plan is that?** Claude Code reports whole percentages only. The
-weekly limit stood at 1% before and after the second pilot, so 4.2 million tokens
-used less than about 1 point. 800 attempts would then use less than about 25 points,
-and probably far less.
+weekly limit went from 1% to 2% during the third pilot. So 84 attempts used somewhere
+between almost nothing and 2 points, together with any other work at that time. For 14
+games, 20 runs would use at most about 13 points and 40 runs about 27.
 
 **Why Haiku 5.5.** It is the smallest current Claude model, and small models are
 who Smolcade is for.
@@ -502,8 +579,8 @@ held:
 |---|---|---|
 | Correct games that pass every check | 24 of 24 | 24 of 24 |
 | Correct games written in a second style | 2 of 2 | 2 of 2 |
-| Correct game with the habits seen in the pilot | 1 of 1 | 1 of 1 |
-| Broken games that fail, on the right check | 93 of 93 | 93 of 93 |
+| Correct games with the habits seen in the pilots | 2 of 2 | 2 of 2 |
+| Broken games that fail, on the right check | 94 of 94 | 94 of 94 |
 
 The second style lets the engine move things: velocities in Smolcade, Arcade
 Physics in Phaser. It shows that the checks accept more than one way of writing a
@@ -525,7 +602,7 @@ computer. They show that:
 
 **Limits of the proof.** One AI model wrote the descriptions, the checks and the
 games. A correct game that reads a rule differently could still fail. The first
-pilot found two such cases. After every run, read the failed checks by hand.
+pilot found two such cases, the third one more. After every run, read the failed checks by hand.
 
 ## Running it
 

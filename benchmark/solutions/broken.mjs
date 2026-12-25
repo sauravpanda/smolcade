@@ -584,6 +584,13 @@ export const BROKEN = [
   },
   {
     game: "defend",
+    mistake: "the places are not drawn",
+    caughtBy: "draws the path, the places, the towers, the enemies and the numbers",
+    smolcade: [["    box.visible = level > 0\n", "    box.visible = level > 0\n    entities[\"b_place\" .. p].visible = false\n"]],
+    phaser: [["      this.add.rectangle(centreX(c), centreY(r), 18, 18, 0x4a6572);\n", ""]],
+  },
+  {
+    game: "defend",
     mistake: "a sold tower stays on screen",
     caughtBy: "draws the path, the places, the towers, the enemies and the numbers",
     smolcade: [["box.visible = level > 0", "if level > 0 then box.visible = true end"]],
@@ -715,5 +722,20 @@ export const VARIANTS = [
       ["      this.vy = -2;\n      this.vx =", "      this.vy = -2;\n      ball.y = 164;\n      this.vx ="],
       ["state.won = state.bricks === 0;", "state.over = state.won = state.bricks === 0;"],
     ],
+  },
+  {
+    game: "defend",
+    change: "an empty place is drawn as a thin line around its square",
+    smolcade: [[
+      `    box.visible = level > 0
+    box.color = level == 2 and "#ff9f1c" or "#4cc9f0"`,
+      `    local place = entities["b_place" .. p]
+    place.x, place.y, place.w, place.h = 20 + 20 * PLACES[p][1], 30 + 20 * PLACES[p][2], 20, 20
+    box.visible = true
+    local inset = level > 0 and 4 or 1
+    box.x, box.y, box.w, box.h = place.x + inset, place.y + inset, 20 - 2 * inset, 20 - 2 * inset
+    box.color = level == 2 and "#ff9f1c" or level == 1 and "#4cc9f0" or "#101820"`,
+    ]],
+    phaser: [["this.add.rectangle(centreX(c), centreY(r), 18, 18, 0x4a6572);", "this.add.graphics().lineStyle(1, 0x4a6572).strokeRect(centreX(c) - 9, centreY(r) - 9, 18, 18);"]],
   },
 ];
