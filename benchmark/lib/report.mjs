@@ -21,7 +21,7 @@ export function report(results, planned = results.length) {
     row("Tokens per attempt", engines.map((r) => thousands(mean(r, "tokens")))),
     row("Fixes per attempt", engines.map((r) => mean(r, "fixes").toFixed(1))),
     row("Stopped by a limit", engines.map((r) => r.filter((a) => /limit|too long/.test(a.ending)).length)),
-    row("Cost per attempt", engines.map((r) => `$${mean(r, "dollars").toFixed(4)}`)),
+    row("Cost per attempt at API prices", engines.map((r) => `$${mean(r, "dollars").toFixed(4)}`)),
     "",
     `- **Success:** Smolcade minus Phaser is ${points(verdict.gap)} percentage points (95% range: ${verdict.gapRange.map(points).join(" to ")}).`,
   ];

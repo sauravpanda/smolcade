@@ -1,14 +1,17 @@
-// Runs the benchmark. Without --paid it only shows what it would do.
+// Runs the benchmark. Without --start it only shows what it would do.
 //
 //     node run.mjs --runs 40
-//     node run.mjs --runs 40 --paid --max-usd 30 --name full
+//     node run.mjs --runs 40 --start --name full                  uses a claude.ai plan
+//     node run.mjs --runs 40 --paid --max-usd 30 --name full-api  pays for the API
 //
 // Running the same command again continues where it stopped.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { SETTINGS, attempt, connect } from "./lib/agent.mjs";
+import { SETTINGS } from "./lib/agent.mjs";
+import * as api from "./lib/api.mjs";
+import * as claudeCode from "./lib/claude-code.mjs";
 import { report } from "./lib/report.mjs";
 import { GAMES } from "./lib/score.mjs";
 import { generator } from "./lib/stats.mjs";
@@ -18,7 +21,8 @@ const { values: options } = parseArgs({
     runs: { type: "string", default: "40" },
     games: { type: "string", default: GAMES.join() },
     name: { type: "string", default: "full" },
-    parallel: { type: "string", default: "4" },
+    parallel: { type: "string", default: "2" },
+    start: { type: "boolean", default: false },
     paid: { type: "boolean", default: false },
     "max-usd": { type: "string" },
   },
@@ -39,18 +43,23 @@ for (let i = plan.length - 1; i > 0; i--) {
 }
 
 console.log(`${plan.length} attempts: ${games.length} games, 2 engines, ${runs} runs each, with`, SETTINGS);
-if (!options.paid) {
-  console.log("Nothing was run. This costs money: add --paid and --max-usd to start.");
+if (!options.paid && !options.start) {
+  console.log("Nothing was run. Add --start to run it on your claude.ai plan, through Claude Code.");
   process.exit();
 }
-if (!(limit > 0)) throw new Error("--paid needs --max-usd, the most this run may spend.");
+if (options.paid && options.start) throw new Error("Choose --start (your plan) or --paid (the API), not both.");
+if (options.paid && !(limit > 0)) throw new Error("--paid needs --max-usd, the most this run may spend.");
+
+const runner = options.paid ? api : claudeCode;
+const client = await runner.connect();
+if (options.start) console.log(`Using ${client.version} with a claude.ai plan. Nothing is billed to the API.`);
 
 const base = join(import.meta.dirname, "runs", options.name);
 mkdirSync(base, { recursive: true });
 // The commit fixes the engine, the prompts and the checks.
 const git = (...args) => execFileSync("git", args, { cwd: import.meta.dirname, encoding: "utf8" }).trim();
 if (git("status", "--porcelain")) throw new Error("Commit all changes first, so that the results belong to one version.");
-const settings = { ...SETTINGS, runs, games, commit: git("rev-parse", "HEAD") };
+const settings = { ...SETTINGS, runner: client.version ?? "API", runs, games, commit: git("rev-parse", "HEAD") };
 const settingsFile = join(base, "settings.json");
 if (existsSync(settingsFile) && readFileSync(settingsFile, "utf8") !== JSON.stringify(settings)) {
   throw new Error(`${base} was made with other settings. Use another --name.`);
@@ -64,12 +73,22 @@ class OutOfMoney extends Error {}
 function spend(dollars) {
   spent += dollars;
   writeFileSync(spentFile, JSON.stringify(spent));
-  if (spent >= limit) throw new OutOfMoney();
+  if (options.paid && spent >= limit) throw new OutOfMoney();
 }
 
-const client = connect();
+// How full the plan's limits were at the start and at the end of each sitting.
+const planFile = join(base, "plan.json");
+const planUse = existsSync(planFile) ? JSON.parse(readFileSync(planFile, "utf8")) : [];
+let sitting;
+function onPlan(info) {
+  if (!sitting) planUse.push((sitting = { first: { at: new Date(), ...info } }));
+  sitting.last = { at: new Date(), ...info };
+  writeFileSync(planFile, JSON.stringify(planUse, null, 1));
+}
+
+const pause = new AbortController();
 const queue = plan.filter((item) => !existsSync(join(folderOf(item), "result.json")));
-let stopped = spent >= limit ? "the money limit was reached" : "";
+let stopped = options.paid && spent >= limit ? "the money limit was reached" : "";
 let errors = 0;
 async function work() {
   while (queue.length && !stopped) {
@@ -78,11 +97,16 @@ async function work() {
     const name = `${item.game} ${item.engine} ${item.n}`;
     rmSync(folder, { recursive: true, force: true }); // an unfinished attempt starts afresh
     try {
-      const r = await attempt({ client, ...item, folder, spend });
-      console.log(`${name}: ${r.success ? "pass" : "fail"} ${r.passed}/${r.of}, ${r.tokens} tokens, ${r.ending}. Spent $${spent.toFixed(3)}`);
+      const r = await runner.attempt({ client, ...item, folder, spend, onPlan, signal: pause.signal });
+      console.log(`${name}: ${r.success ? "pass" : "fail"} ${r.passed}/${r.of}, ${r.tokens} tokens, ${r.ending}`);
     } catch (error) {
       if (error instanceof OutOfMoney) {
         stopped ||= "the money limit was reached";
+        continue;
+      }
+      if (error instanceof claudeCode.PlanLimit) {
+        stopped ||= error.message;
+        pause.abort(); // the other running attempts would hit the same limit
         continue;
       }
       console.error(`${name}: not counted, ${error.stack}`);
@@ -96,7 +120,7 @@ const results = plan
   .map((item) => join(folderOf(item), "result.json"))
   .filter(existsSync)
   .map((path) => JSON.parse(readFileSync(path, "utf8")));
-writeFileSync(join(base, "results.json"), JSON.stringify({ settings, spent, planned: plan.length, results }, null, 1));
+writeFileSync(join(base, "results.json"), JSON.stringify({ settings, atApiPrices: spent, planUse, planned: plan.length, results }, null, 1));
 if (new Set(results.map((r) => r.engine)).size === 2) {
   const table = report(results, plan.length);
   writeFileSync(join(base, "results.md"), table);

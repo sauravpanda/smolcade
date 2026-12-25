@@ -1,17 +1,18 @@
 // Proves that the rig works, without calling a model. Takes about a minute.
 //
 //     node prove.mjs             everything
-//     node prove.mjs scoring     one part: fairness, statistics, isolation, agentLoop or scoring
+//     node prove.mjs scoring     one part: fairness, statistics, isolation, runners or scoring
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { FILES, SETTINGS, attempt, connect, prompt } from "./lib/agent.mjs";
+import { prompt } from "./lib/agent.mjs";
 import * as phaser from "./lib/phaser.mjs";
 import * as smolcade from "./lib/smolcade.mjs";
 import * as sandbox from "./lib/sandbox.mjs";
 import { GAMES, score } from "./lib/score.mjs";
 import { attemptsNeeded, differenceRange, generator, judge, rateRange } from "./lib/stats.mjs";
+import { runners } from "./prove-runners.mjs";
 import { BROKEN } from "./solutions/broken.mjs";
 
 const ENGINES = ["smolcade", "phaser"];
@@ -128,76 +129,6 @@ async function isolation() {
   server.close();
 }
 
-/** Plays the model's part with fixed replies, through the real API client. */
-async function agentLoop() {
-  console.log("\nThe agent loop works, against a pretend model on this computer");
-  const requests = [];
-  let script;
-  const server = createServer(async (request, response) => {
-    let body = "";
-    for await (const chunk of request) body += chunk;
-    requests.push(JSON.parse(body));
-    const step = script(requests.length - 1);
-    const usage = { input_tokens: 100, cache_creation_input_tokens: 200, cache_read_input_tokens: 700, output_tokens: 50, ...step.usage };
-    const content = step.tools.map(([name, input], i) => ({ type: "tool_use", id: `t${requests.length}_${i}`, name, input }));
-    response.setHeader("content-type", "application/json");
-    response.end(JSON.stringify({
-      id: "msg", type: "message", role: "assistant", model: SETTINGS.model, usage, stop_sequence: null,
-      stop_reason: step.stop ?? "tool_use", content: content.length ? content : [{ type: "text", text: "Done." }],
-    }));
-  });
-  await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
-  const client = connect({ apiKey: "not-a-real-key", baseURL: `http://127.0.0.1:${server.address().port}` });
-
-  for (const engine of ENGINES) {
-    const files = FILES[engine];
-    const main = readFileSync(join(solution("catch", engine), MAIN[engine]), "utf8");
-    const test = engine === "smolcade"
-      ? 'test("falls", function() step(10) assert(state.ball_y > 10) end)'
-      : 'test("falls", () => { step(10); assert(state.ball_y > 10); });';
-    const writes = files.map((file) => ["write_file", {
-      file, content: file === files.at(-1) ? test : file === MAIN[engine] ? "oops(" : readFileSync(join(solution("catch", engine), file), "utf8"),
-    }]);
-    const steps = [
-      { tools: [["read_docs", { name: engine === "smolcade" ? "pong" : "input-keyboard-mouse-touch" }], ["write_file", { file: "../escape.txt", content: "x" }]] },
-      { tools: writes },
-      { tools: [["run", { command: "check" }]] },
-      { tools: [["write_file", { file: MAIN[engine], content: main }]] },
-      { tools: [["run", { command: "check" }], ["run", { command: "test" }], ["run", { command: "sim", args: "--ticks 60 --input right:30 --ascii" }]] },
-      { tools: [], stop: "end_turn" },
-    ];
-    requests.length = 0;
-    script = (n) => steps[n];
-    const folder = join(temp, `attempt-${engine}`);
-    const result = await attempt({ client, game: "catch", engine, folder });
-    const answers = requests.at(-1).messages.filter((m) => m.role === "user" && Array.isArray(m.content)).flatMap((m) => m.content);
-    expect(result.success && result.ending === "finished", `${engine}: a full attempt succeeds and is scored`, explain(result));
-    expect(answers[1].is_error && !existsSync(join(folder, "escape.txt")), `${engine}: writing outside the folder is refused`);
-    const crash = answers.find((a) => a.is_error && a.content.includes("error:"))?.content ?? "";
-    expect(crash.includes(`${MAIN[engine]}:`), `${engine}: a mistake is reported with its file and line`, crash);
-    const [check, tests, sim] = answers.slice(-3).map((a) => a.content);
-    expect(check.includes("ok:") && tests.includes("1 passed") && /score/.test(sim) && /[#p]{4}/.test(sim), `${engine}: check, test and sim answer`, [check, tests, sim].join("\n"));
-    expect(result.tokens === 6 * 1050 && result.turns === 6 && result.fixes === 1, `${engine}: tokens, replies and fixes are counted`, JSON.stringify(result));
-    // 100 at $0.10, 200 at $0.125, 700 at $0.01 and 50 at $0.50, per million
-    expect(Math.abs(result.dollars - 6 * 67e-6) < 1e-9, `${engine}: the cost is counted`, String(result.dollars));
-  }
-
-  requests.length = 0;
-  script = () => ({ tools: [["read_docs", { name: "pong" }]], usage: { input_tokens: 90_000 } });
-  const capped = await attempt({ client, game: "catch", engine: "smolcade", folder: join(temp, "capped") });
-  expect(capped.ending === "token limit" && capped.turns === 7 && !capped.success, "an attempt stops at the token limit", JSON.stringify(capped));
-  script = () => ({ tools: [["read_docs", { name: "pong" }]] });
-  const turns = await attempt({ client, game: "catch", engine: "smolcade", folder: join(temp, "turns") });
-  expect(turns.ending === "turn limit" && turns.turns === SETTINGS.maxTurns, "an attempt stops at the limit on replies");
-  let budget = 0;
-  const stopped = await attempt({
-    client, game: "catch", engine: "smolcade", folder: join(temp, "budget"),
-    spend: (d) => { budget += d; if (budget > 200e-6) throw new Error("budget"); },
-  }).catch((e) => e.message);
-  expect(stopped === "budget" && !existsSync(join(temp, "budget/result.json")), "the money limit stops an attempt, which then does not count");
-  server.close();
-}
-
 function fairness() {
   console.log("\nBoth engines get the same task, and no hints about the checks");
   expect(GAMES.every((g) => prompt(g, "smolcade").user === prompt(g, "phaser").user), "the task text is identical for all 10 games");
@@ -242,7 +173,7 @@ function statistics() {
 }
 
 try {
-  const parts = { fairness, statistics, isolation, agentLoop, scoring };
+  const parts = { fairness, statistics, isolation, runners: () => runners({ expect, temp }), scoring };
   const chosen = process.argv.slice(2);
   for (const name of chosen) if (!(name in parts)) throw new Error(`There is no part called ${name}`);
   for (const [name, part] of Object.entries(parts)) if (!chosen.length || chosen.includes(name)) await part();
