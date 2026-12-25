@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/cli"]
+members = ["crates/core", "crates/cli", "crates/web"]
 
 [workspace.package]
 version = "0.0.1"
@@ -12,3 +12,10 @@ repository = "https://github.com/sauravpanda/smolcade"
 
 [workspace.dependencies]
 smolcade-core = { path = "crates/core", version = "0.0.1" }
+
+[profile.web]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

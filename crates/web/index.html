@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Smolcade: core in a browser</title>
+<pre id="out">Loading...</pre>
+<script type="module">
+  import { loadGame } from "./smolcade.js";
+
+  // Serve the repository root, so the build output and games are reachable.
+  const root = new URL("../../", import.meta.url);
+  const get = async (path) => {
+    const response = await fetch(new URL(path, root));
+    if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+    return response;
+  };
+  const out = document.getElementById("out");
+  try {
+    const [wasm, json, lua] = await Promise.all([
+      get("target/wasm32-unknown-unknown/web/smolcade_web.wasm").then((r) => r.arrayBuffer()),
+      get("games/pong/game.json").then((r) => r.text()),
+      get("games/pong/main.lua").then((r) => r.text()),
+    ]);
+    const ticks = 300;
+    const game = await loadGame(wasm, json, lua, 1n);
+    for (let i = 0; i < ticks; i++) game.tick();
+    out.textContent = `tick ${ticks} hash ${game.hash()}`;
+  } catch (error) {
+    out.textContent = `error: ${error.message}`;
+  }
+</script>
+</html>

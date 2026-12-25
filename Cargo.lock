@@ -291,6 +291,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "smolcade-web"
+version = "0.0.1"
+dependencies = [
+ "smolcade-core",
+]
+
+[[package]]
 name = "syn"
 version = "3.0.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"

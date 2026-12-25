@@ -1,0 +1,64 @@
+// Loads the wasm build of the core. Works in a browser and in Node.
+
+const BAD_FILE = 8; // WASI errno "badf"
+
+// What Lua's C library asks of its host. There are no files, the clock stands
+// still and random bytes are zero, so a game cannot see the machine it runs on.
+function wasi(memory) {
+  const bad = () => BAD_FILE;
+  return {
+    clock_time_get(_id, _precision, out) {
+      new DataView(memory().buffer).setBigUint64(out, 0n, true);
+      return 0;
+    },
+    random_get(out, length) {
+      new Uint8Array(memory().buffer, out, length).fill(0);
+      return 0;
+    },
+    proc_exit(code) {
+      throw new Error(`The engine stopped with exit code ${code}.`);
+    },
+    fd_close: bad,
+    fd_fdstat_get: bad,
+    fd_fdstat_set_flags: bad,
+    fd_prestat_dir_name: bad,
+    fd_prestat_get: bad,
+    fd_read: bad,
+    fd_renumber: bad,
+    fd_seek: bad,
+    fd_write: bad,
+    path_open: bad,
+  };
+}
+
+// `wasm` holds the bytes of smolcade_web.wasm. One instance runs one game.
+export async function loadGame(wasm, gameJson, mainLua, seed = 1n) {
+  let core;
+  const imports = { wasi_snapshot_preview1: wasi(() => core.memory) };
+  core = (await WebAssembly.instantiate(wasm, imports)).instance.exports;
+  core._initialize();
+
+  // Memory can move when it grows, so make a new view for every access.
+  const text = () =>
+    new TextDecoder().decode(new Uint8Array(core.memory.buffer, core.text_ptr(), core.text_len()));
+  const check = (ok) => {
+    if (!ok) throw new Error(text());
+  };
+
+  const encoder = new TextEncoder();
+  const json = encoder.encode(gameJson);
+  const lua = encoder.encode(mainLua);
+  const start = core.reserve(json.length + lua.length);
+  const input = new Uint8Array(core.memory.buffer, start, json.length + lua.length);
+  input.set(json);
+  input.set(lua, json.length);
+  check(core.load(json.length, seed));
+
+  return {
+    tick: (buttons = 0) => check(core.tick(buttons)),
+    hash() {
+      check(core.hash());
+      return text();
+    },
+  };
+}
