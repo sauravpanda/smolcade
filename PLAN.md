@@ -38,8 +38,8 @@ Steps 1 and 2 decide whether the approach works.
    version and run the comparison in CI, once CI runs.
 4. **Draw and play: done.** Keyboard, mouse and touch work at a fixed 60 ticks per
    second. Still to do: try real phones, Safari and Firefox.
-5. **Close the tooling gap.** `sim --input` and `step` cannot send pointer input,
-   so agents cannot test touch controls yet.
+5. **Close the tooling gap: done.** `sim --input` and `step` accept touches, such as
+   `@160,90`, so agents can test touch controls.
 
 Done when Pong plays on a phone and every recorded hash matches.
 
