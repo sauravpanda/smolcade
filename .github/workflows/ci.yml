@@ -19,5 +19,3 @@ jobs:
       - run: cargo test --workspace --locked
       - run: cargo run --locked -- check games/pong
       - run: cargo run --locked -- test games/pong
-      - run: cargo run --locked -- check games/lawn
-      - run: cargo run --locked -- test games/lawn

@@ -691,7 +691,7 @@ fn ascii_shows_text_above_rectangles() {
 }
 
 fn objects(seed: u64, ticks: u32) -> Game {
-    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../experiments/objects/");
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/objects/");
     let read = |file| std::fs::read_to_string(format!("{folder}{file}")).unwrap();
     let mut game = Game::new(&read("game.json"), &read("main.lua"), seed).unwrap();
     for _ in 0..ticks {
@@ -701,7 +701,7 @@ fn objects(seed: u64, ticks: u32) -> Game {
 }
 
 /// Each game runs in two threads at once, with different memory addresses, so an
-/// order that depended on them would show. experiments/browser.mjs has more seeds.
+/// order that depended on them would show. crates/web/tests/objects.mjs has more seeds.
 #[test]
 fn creating_and_removing_is_repeatable() {
     let games: Vec<_> = (0..16)

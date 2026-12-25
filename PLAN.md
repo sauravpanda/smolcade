@@ -52,10 +52,9 @@ reply. With a higher limit, the third pilot succeeded 94% of the time with both 
 together, and Smolcade used 30% more tokens. By the rule fixed beforehand there is no
 full run with these games.
 
-**Next: measure again.** The design changed after the third pilot: games can create and
-remove objects, and the guide and the commands aim at fewer replies per game. No model
-has used the new version yet, so the effect on tokens is unknown. Details: experiments
-10 and 11 in [EXPERIMENTS.md](EXPERIMENTS.md).
+**Next: change the design, then measure again.** Aim at fewer replies per game, and at
+not having to list every object by hand (milestone 4). Details: experiment 10 in
+[EXPERIMENTS.md](EXPERIMENTS.md).
 
 - 10 games, each built by the same small model with each engine.
 - Same prompts, token limit and number of attempts. Several runs per game.
@@ -72,9 +71,9 @@ If neither holds, change the design before adding features.
 
 ## 4. Platformer and top-down shooter
 
-- [x] Create and remove objects during play, in an order that stays repeatable: always
-  by name, never by age, so how a game reached a state does not matter. See `games/lawn`.
-- [ ] Decide on collision help for platforms, then sprites and sound, only as these
+- Create and remove objects during play, in an order that stays repeatable. In the
+  third pilot, agents listed 51 objects per game by hand, mostly numbered copies.
+- Decide on collision help for platforms, then sprites and sound, only as these
   two games need them.
 
 ## 5. First public release

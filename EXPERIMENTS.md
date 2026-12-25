@@ -10,7 +10,6 @@ Measured on 24 December 2026 on one Apple M1 Max running macOS 27.0.1.
 | Did the random spin fix endless rallies? | Yes | Stuck games fell from 98.3% to 0% |
 | Do error messages help fix typos? | Mostly | All 1,000 typos caught; 75.6% got the right suggestion |
 | Does the browser build match the native version? | Yes, after fixing the maths | Pong: 0 of 200 differed. All-maths script: 100 of 100 differed before the fix, 0 of 100 after |
-| Do games that create and remove objects stay repeatable? | Yes | Native against browser: 0 of 200 games differed |
 | Do agents do better with Smolcade than Phaser? | **No sign of it so far** | Three pilots, no full run: equal success, 30% more tokens with Smolcade |
 
 Rerun experiments 1 to 4 in about a minute:
@@ -267,56 +266,6 @@ engines, and Smolcade costs more. 94% success is too high for a useful full run,
 rule says stop. These games also leave out things Smolcade cannot do yet.
 
 **Next.** Improve the engine where the tokens went, then measure again.
-
-## 11. Creating and removing objects
-
-**Why it matters.** In the third pilot, agents wrote out 51 objects per game by hand.
-A script can now create them in a loop. An order that depends on memory addresses would
-make games unrepeatable, so everything goes by name: updates, drawing, loops and reports.
-
-**Is it repeatable?** We compared the native and the browser version again:
-
-| Game | Games that differed | 95% range |
-|---|---|---|
-| `games/lawn`: 128 created objects, removed and added by the player | 0 of 100 | 0% to 3.7% |
-| `experiments/objects`: about 2,000 objects created and removed in 60 ticks, up to the limit of 1,000 at once | 0 of 100 | 0% to 3.7% |
-| Pong and the maths script, as in experiments 6 and 7 | 0 of 300 | 0% to 1.3% |
-
-**Control.** Every seed of a game gave a different result, so the comparison does notice differences.
-
-**Do old games still work?** We ran 88 games written before this change, 86 of them by
-agents in the pilots or as benchmark solutions, with the old and the new engine. All full reports
-and all test results were the same.
-
-**Speed.** We counted processor time, because the Mac was busy, and let the engines take turns:
-
-| Game | Before, ticks per second | After |
-|---|---|---|
-| Pong | 380,800 (95% range: 376,700 to 384,900) | 373,600 (369,700 to 377,600) |
-| 128 cells from `game.json`, all recoloured every tick | 9,800 (9,600 to 10,000) | 13,600 (13,300 to 13,800) |
-| The same cells made by `create` | not possible | 13,300 (13,000 to 13,600) |
-| 10 objects created and removed per tick, about 430 alive | not possible | 3,000 (2,900 to 3,000) |
-| 1,000 objects, all moved every tick | not possible | 1,000 (990 to 1,060) |
-
-**In plain words.** Pong is 2% slower and games with many objects are 38% faster. Even
-the slowest case runs 17 times faster than real time.
-
-**Where did the extra replies go?** We read the third pilot's 84 conversations again and
-changed what would matter for any game:
-
-| What we saw | What changed |
-|---|---|
-| Attempts that opened the Pong example took 6.7 replies, the others 3.8. The guide told them to look at it | The guide is now one complete game and says that it is the whole manual. A test runs that game |
-| After a failed test, 19 of 21 changed files were the agent's own `tests.lua`. The only message was often `assertion failed!` | A failed test shows its line, the tick and the `state` |
-| Several of those tests pressed a button twice without letting go | The guide says so, with an example |
-| 39 of 42 ran `sim --ascii` to see the screen, usually in a reply of its own | `check` draws the screen, with its text |
-| `sim` listed hidden objects one by one, and speeds of zero | Reports for the pilot's games are 39% shorter: 2,043 characters instead of 3,368 |
-
-**Limits.** No model has used the new version, so we do not know yet whether agents need
-fewer replies. The guide grew from 2,500 to 4,600 characters, which every reply reads
-again. The attempts that opened the example may also have been slower for other reasons.
-
-Rerun the comparison with `node experiments/browser.mjs`.
 
 ## Not proven yet
 
