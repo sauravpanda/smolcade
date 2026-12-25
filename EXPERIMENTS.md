@@ -267,9 +267,44 @@ rule says stop. These games also leave out things Smolcade cannot do yet.
 
 **Next.** Improve the engine where the tokens went, then measure again.
 
+## 11. Creating objects during play
+
+**Why it matters.** Agents listed 51 objects per game by hand. Now a short loop can
+create them. But objects that come and go must not make games less repeatable.
+
+| Check | Result |
+|---|---|
+| Same game natively and in the browser build | 0 of 600 games differed |
+| Old games on the new engine | 88 games, all with the same results |
+| Pong speed | 373,600 ticks/s, 2% slower than before |
+| 128 objects, all changed every tick | 13,600 ticks/s, 38% faster than before |
+| 1,000 objects, the limit, all moved every tick | 1,000 ticks/s, 17 times real time |
+
+The first row was rerun for this page. The other rows come from the
+[pull request](https://github.com/sauravpanda/smolcade/pull/19) and were not rerun.
+
+**In plain words.** The feature works and is repeatable. Whether it saves agents
+tokens is **not known yet**: no model has used it.
+
+## 12. Real browsers
+
+400 games per browser: 200 by keyboard, 100 by touch and 100 that are all maths. Each
+end state was compared with the native engine.
+
+| Browser | Same as native | Pong played |
+|---|---|---|
+| Firefox 158 | 400 of 400 | yes |
+| Safari 27 on a Mac | 400 of 400 | not yet |
+| Safari 18.6, iPhone 16 simulator | 400 of 400 | yes |
+| Safari 27, iPhone Air simulator | 400 of 400 | yes |
+
+`node experiments/real-browsers.mjs` repeats this. A simulator is not a real phone, so
+speed on phones is still unknown.
+
 ## Not proven yet
 
-- That the browser version matches in real Safari, Firefox or on phones.
+- That the browser version works on real phones, and that Pong plays well in Safari on
+  a Mac.
 - That results match on Windows, or on GitHub's own Linux machines.
 - That agents do better with Smolcade, in success or in tokens. The pilots point the
   other way on tokens. The [benchmark](benchmark/README.md) has not had a full run.

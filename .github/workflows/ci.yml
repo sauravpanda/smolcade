@@ -30,6 +30,8 @@ jobs:
       - run: cargo test --workspace --locked
       - run: cargo run --locked -- check games/pong
       - run: cargo run --locked -- test games/pong
+      - run: cargo run --locked -- check games/lawn
+      - run: cargo run --locked -- test games/lawn
 
   # The tests pin state hashes, so this also checks that a game plays out the
   # same on every platform.
@@ -82,3 +84,4 @@ jobs:
         env:
           WASI_SDK_PATH: ${{ runner.temp }}/wasi-sdk
       - run: node experiments/browser.mjs
+      - run: node crates/web/tests/objects.mjs
