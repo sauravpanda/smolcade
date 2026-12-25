@@ -188,5 +188,5 @@ Rerun it with `node experiments/browser.mjs`.
 
 - That the browser version matches in real Safari, Firefox or on phones.
 - That results match on Windows, or on GitHub's own Linux machines.
-- That agents succeed more often with Smolcade. Until the Phaser benchmark
-  runs, this is a hope and not a result.
+- That agents succeed more often with Smolcade. The [benchmark](benchmark/README.md)
+  is built and tested, but until it runs, this is a hope and not a result.
