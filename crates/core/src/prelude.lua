@@ -36,7 +36,19 @@ end
 table.sort = sort
 
 -- Lua's table order depends on a per-process hash seed, so visit keys sorted.
+local entity_list, exists = __entity_list, exists
 function pairs(t)
+  if raw_type(t) == "userdata" then
+    -- A copy of the list, so that the loop may create and remove entities.
+    local names, handles = entity_list(t)
+    if not names then error("pairs() needs a table or `entities`, got one entity", 2) end
+    local i = 0
+    return function()
+      i = i + 1
+      while handles[i] ~= nil and not exists(handles[i]) do i = i + 1 end
+      return names[i], handles[i]
+    end
+  end
   local keys = {}
   for k in raw_next, t do
     local kind = raw_type(k)
@@ -93,6 +105,6 @@ for _, name in ipairs({ "pack", "unpack", "packsize", "dump" }) do
   end
 end
 
-for _, name in ipairs({ "next", "load", "loadfile", "dofile", "collectgarbage", "__random_float" }) do
+for _, name in ipairs({ "next", "load", "loadfile", "dofile", "collectgarbage", "__random_float", "__entity_list" }) do
   _G[name] = nil
 end

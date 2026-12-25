@@ -1,0 +1,43 @@
+// Compares the browser build with the native engine on games that create and
+// remove entities. experiments/browser.mjs does the same for other games.
+//
+//     cargo build --release
+//     WASI_SDK_PATH=/path/to/wasi-sdk crates/web/build.sh
+//     node crates/web/tests/objects.mjs
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { loadGame } from "../smolcade.js";
+
+const SEEDS = 100;
+const root = fileURLToPath(new URL("../../..", import.meta.url));
+const wasm = readFileSync(root + "target/wasm32-unknown-unknown/web/smolcade_web.wasm");
+
+const BITS = { none: 0, up: 1, down: 2, left: 4, right: 8, a: 16 };
+const BUTTONS = Object.keys(BITS);
+let state = 1;
+const random = (n) => (state = (state * 48271) % 2147483647) % n;
+
+async function compare(folder, ticks) {
+  const json = readFileSync(`${root}${folder}/game.json`, "utf8");
+  const lua = readFileSync(`${root}${folder}/main.lua`, "utf8");
+  const results = new Set();
+  let different = 0;
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const script = Array.from({ length: 20 }, () => [BUTTONS[random(BUTTONS.length)], 1 + random(60)]);
+    const held = script.flatMap(([button, count]) => Array(count).fill(BITS[button]));
+    const game = await loadGame(wasm, json, lua, BigInt(seed));
+    for (let t = 0; t < ticks; t++) game.tick(held[t] ?? 0);
+
+    const input = script.map((part) => part.join(":")).join(",");
+    const args = ["sim", root + folder, "--ticks", ticks, "--seed", seed, "--input", input, "--json"];
+    const native = JSON.parse(execFileSync(root + "target/release/smolcade", args.map(String))).hash;
+    results.add(native);
+    if (game.hash() !== native) different++;
+  }
+  console.log(`${folder}: ${different} of ${SEEDS} games differed (${results.size} distinct results)`);
+  if (different > 0) process.exitCode = 1;
+}
+
+await compare("games/lawn", 600);
+await compare("crates/core/tests/objects", 60);

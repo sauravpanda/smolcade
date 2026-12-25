@@ -8,7 +8,8 @@ The engine is Rust. A game is a JSON file, a Lua script and gameplay tests.
     cargo run -- sim games/pong --ticks 300 --input up:60,none:30 --ascii
 
 Status: early. The headless engine and a basic browser player work.
-To write a game, read [GAMES.md](GAMES.md).
+To write a game, read [GAMES.md](GAMES.md). `games/lawn` is its example, and
+`games/pong` is a second one.
 
 ## Browser build
 

@@ -1,11 +1,11 @@
 use crate::{
     Error,
     suggest::hint,
-    world::{BUTTONS, Input, World, check_color, parse_buttons},
+    world::{BUTTONS, Entity, Input, World, check_color, parse_buttons},
 };
 use mlua::{
-    Function, HookTriggers, Lua, LuaOptions, MetaMethod, StdLib, Table, UserData, UserDataMethods,
-    UserDataRef, Value, VmState,
+    AnyUserData, Function, HookTriggers, Lua, LuaOptions, LuaString, MetaMethod, StdLib, Table,
+    UserData, UserDataMethods, UserDataRef, Value, VmState,
 };
 use serde_json::Value as Json;
 use std::{
@@ -21,6 +21,10 @@ const HOOK_INTERVAL: u32 = 10_000;
 /// Lua instructions allowed per tick, in units of HOOK_INTERVAL.
 const TICK_BUDGET: u32 = 500;
 const MEMORY_LIMIT: usize = 64 * 1024 * 1024;
+/// `create` refuses to go past this many entities, so a leak shows up early.
+const ENTITY_LIMIT: usize = 1000;
+/// Longest `state` shown with a failed test, in characters.
+const STATE_SHOWN: usize = 1000;
 
 fn err<T>(message: impl Into<String>) -> mlua::Result<T> {
     Err(mlua::Error::runtime(message.into()))
@@ -32,15 +36,31 @@ extern "C" fn smolcade_pow(x: f64, y: f64) -> f64 {
     libm::pow(x, y)
 }
 
-/// Handle given to scripts, so every field access can be checked.
+/// Handle given to scripts, so every field access can be checked. Each entity
+/// has one handle at most (see `Entities`), so scripts can compare handles and
+/// use them as table keys.
 struct EntityRef {
     name: String,
     world: Shared,
+    removed: Cell<bool>,
+}
+
+impl EntityRef {
+    fn check(&self) -> mlua::Result<()> {
+        if !self.removed.get() {
+            return Ok(());
+        }
+        err(format!(
+            "Entity `{}` was removed, so it can no longer be used. Test with exists(entity) first.",
+            self.name
+        ))
+    }
 }
 
 impl UserData for EntityRef {
     fn add_methods<M: UserDataMethods<Self>>(methods: &mut M) {
         methods.add_meta_method(MetaMethod::Index, |lua, this, key: String| {
+            this.check()?;
             let world = this.world.borrow();
             let e = &world.entities[&this.name];
             Ok(match key.as_str() {
@@ -59,97 +79,284 @@ impl UserData for EntityRef {
         methods.add_meta_method(
             MetaMethod::NewIndex,
             |_, this, (key, value): (String, Value)| {
+                this.check()?;
                 let mut world = this.world.borrow_mut();
                 let e = world
                     .entities
                     .get_mut(&this.name)
-                    .expect("entities are never removed");
-                let bad = |want: &str| {
-                    let got = match &value {
-                        Value::Number(n) => n.to_string(),
-                        v => v.type_name().to_string(),
-                    };
-                    err(format!(
-                        "entities.{}.{key} must be {want}, got {got}",
-                        this.name
-                    ))
-                };
-                let slot = match key.as_str() {
-                    "x" => &mut e.x,
-                    "y" => &mut e.y,
-                    "w" => &mut e.w,
-                    "h" => &mut e.h,
-                    "vx" => &mut e.vx,
-                    "vy" => &mut e.vy,
-                    "visible" => match value {
-                        Value::Boolean(b) => {
-                            e.visible = b;
-                            return Ok(());
-                        }
-                        _ => return bad("true or false"),
-                    },
-                    "color" => match &value {
-                        Value::String(s) => {
-                            let color = s.to_str()?.to_string();
-                            check_color(&color).map_err(mlua::Error::runtime)?;
-                            e.color = color;
-                            return Ok(());
-                        }
-                        _ => return bad("a string like \"#ff8800\""),
-                    },
-                    "text" => {
-                        e.text = match &value {
-                            Value::String(s) => s.to_str()?.to_string(),
-                            Value::Integer(i) => i.to_string(),
-                            Value::Number(n) => n.to_string(),
-                            _ => return bad("a string or number"),
-                        };
-                        return Ok(());
-                    }
-                    _ => return err(unknown_field(&this.name, &key)),
-                };
-                *slot = match value {
-                    Value::Integer(i) => i as f64,
-                    Value::Number(n) if n.is_finite() => n,
-                    _ => return bad("a finite number"),
-                };
-                Ok(())
+                    .expect("a handle that is not removed has an entity");
+                set_field(e, &this.name, &key, &value)
             },
         );
     }
+}
+
+fn set_field(e: &mut Entity, name: &str, key: &str, value: &Value) -> mlua::Result<()> {
+    let bad = |want: &str| {
+        let got = match value {
+            Value::Number(n) => n.to_string(),
+            v => v.type_name().to_string(),
+        };
+        err(format!("entities.{name}.{key} must be {want}, got {got}"))
+    };
+    let slot = match key {
+        "x" => &mut e.x,
+        "y" => &mut e.y,
+        "w" => &mut e.w,
+        "h" => &mut e.h,
+        "vx" => &mut e.vx,
+        "vy" => &mut e.vy,
+        "visible" => match value {
+            Value::Boolean(b) => {
+                e.visible = *b;
+                return Ok(());
+            }
+            _ => return bad("true or false"),
+        },
+        "color" => match value {
+            Value::String(s) => {
+                let color = s.to_str()?.to_string();
+                check_color(&color).map_err(mlua::Error::runtime)?;
+                e.color = color;
+                return Ok(());
+            }
+            _ => return bad("a string like \"#ff8800\""),
+        },
+        "text" => {
+            e.text = match value {
+                Value::String(s) => s.to_str()?.to_string(),
+                Value::Integer(i) => i.to_string(),
+                Value::Number(n) => n.to_string(),
+                _ => return bad("a string or number"),
+            };
+            return Ok(());
+        }
+        _ => return err(unknown_field(name, key)),
+    };
+    *slot = match value {
+        Value::Integer(i) => *i as f64,
+        Value::Number(n) if n.is_finite() => *n,
+        _ => return bad("a finite number"),
+    };
+    Ok(())
 }
 
 fn unknown_field(entity: &str, key: &str) -> String {
+    let in_lua = match key {
+        "pos" => " In Lua, `pos` is `x` and `y`.".into(),
+        "size" => " In Lua, `size` is `w` and `h`.".into(),
+        "velocity" => " In Lua, `velocity` is `vx` and `vy`.".into(),
+        _ => hint(key, FIELDS),
+    };
     format!(
-        "Unknown field `{key}` on entities.{entity}.{} Keep your own values in the `state` table.",
-        hint(key, FIELDS)
+        "Unknown field `{key}` on entities.{entity}.{in_lua} Keep your own values in the `state` table."
     )
 }
 
-struct Entities(Shared);
+/// The `entities` global. `handles` maps names to the handles made so far.
+struct Entities {
+    world: Shared,
+    handles: Table,
+}
+
+impl Entities {
+    /// The handle of an entity that exists.
+    fn handle(&self, lua: &Lua, name: &str) -> mlua::Result<AnyUserData> {
+        if let Some(handle) = self.handles.raw_get(name)? {
+            return Ok(handle);
+        }
+        let handle = lua.create_userdata(EntityRef {
+            name: name.to_string(),
+            world: self.world.clone(),
+            removed: Cell::new(false),
+        })?;
+        self.handles.raw_set(name, &handle)?;
+        Ok(handle)
+    }
+}
 
 impl UserData for Entities {
     fn add_methods<M: UserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(MetaMethod::Index, |_, this, name: String| {
-            let world = this.0.borrow();
-            if !world.entities.contains_key(&name) {
-                let names = world.entities.keys().map(String::as_str);
-                return err(format!("Unknown entity `{name}`.{}", hint(&name, names)));
+        methods.add_meta_method(MetaMethod::Index, |lua, this, key: LuaString| {
+            if let Some(handle) = this.handles.raw_get::<Option<AnyUserData>>(&key)? {
+                return Ok(handle);
             }
-            Ok(EntityRef {
-                name,
-                world: this.0.clone(),
-            })
+            let name = key.to_string_lossy();
+            {
+                let world = this.world.borrow();
+                if !world.entities.contains_key(&name) {
+                    let names = world.entities.keys().map(String::as_str);
+                    let gone = if world.removed_any {
+                        " If it may have been removed, test with exists(name) first."
+                    } else {
+                        ""
+                    };
+                    return err(format!(
+                        "Unknown entity `{name}`.{}{gone}",
+                        hint(&name, names)
+                    ));
+                }
+            }
+            this.handle(lua, &name)
         });
         methods.add_meta_method(
             MetaMethod::NewIndex,
-            |_, _, (name, _): (String, Value)| -> mlua::Result<()> {
-                err(format!(
-                    "Cannot assign entities.{name}. Declare entities in game.json."
-                ))
+            |_, _, (name, value): (String, Value)| -> mlua::Result<()> {
+                let instead = if value.is_nil() {
+                    format!("remove(entities.{name})")
+                } else {
+                    format!("create(\"{name}\", {{ x = 0, y = 0, w = 8, h = 8 }})")
+                };
+                err(format!("Cannot assign entities.{name}. Use {instead}."))
             },
         );
     }
+}
+
+/// The handle in a script's value, if it is one.
+fn entity(value: &Value) -> Option<UserDataRef<EntityRef>> {
+    value.as_userdata()?.borrow::<EntityRef>().ok()
+}
+
+/// The entity described by `create(name, fields)`.
+fn new_entity(name: &str, fields: &Table) -> mlua::Result<Entity> {
+    let mut unknown = vec![];
+    for pair in fields.pairs::<Value, Value>() {
+        match pair?.0 {
+            Value::String(key) if FIELDS.iter().any(|f| key == *f) => {}
+            Value::String(key) => unknown.push(key.to_string_lossy()),
+            Value::Integer(i) => unknown.push(i.to_string()),
+            key => unknown.push(key.type_name().to_string()),
+        }
+    }
+    // Lua's own order is not repeatable, so always report the same one.
+    if let Some(key) = unknown.iter().min() {
+        return err(unknown_field(name, key));
+    }
+    let mut e = Entity::default();
+    for key in FIELDS {
+        match fields.raw_get::<Value>(key)? {
+            Value::Nil if ["x", "y", "w", "h"].contains(&key) => {
+                return err(format!(
+                    "create(\"{name}\", ...) needs `{key}`. An entity needs x, y, w and h."
+                ));
+            }
+            Value::Nil => {}
+            value => set_field(&mut e, name, key, &value)?,
+        }
+    }
+    if e.w < 0.0 || e.h < 0.0 {
+        return err(format!(
+            "create(\"{name}\", ...): `w` and `h` cannot be negative, got {} and {}",
+            e.w, e.h
+        ));
+    }
+    Ok(e)
+}
+
+/// Adds `entities`, `create`, `remove` and `exists`. Everything is ordered by
+/// name, so the order in which entities were created never matters.
+fn add_entity_api(lua: &Lua, world: &Shared) -> mlua::Result<()> {
+    let globals = lua.globals();
+    let handles = lua.create_table()?;
+    let new_list = || Entities {
+        world: world.clone(),
+        handles: handles.clone(),
+    };
+    globals.raw_set("entities", new_list())?;
+
+    let list = new_list();
+    globals.raw_set(
+        "create",
+        lua.create_function(move |lua, (name, fields): (Value, Value)| {
+            let (Value::String(name), Value::Table(fields)) = (&name, &fields) else {
+                return err(format!(
+                    "create(name, fields) needs a string and a table, like \
+                     create(\"shot1\", {{ x = 10, y = 20, w = 4, h = 4 }}), got a {} and a {}",
+                    name.type_name(),
+                    fields.type_name()
+                ));
+            };
+            let name = name.to_str()?.to_string();
+            if name.is_empty() {
+                return err("create(name, fields) needs a name that is not empty");
+            }
+            {
+                let world = list.world.borrow();
+                if world.entities.contains_key(&name) {
+                    return err(format!(
+                        "Entity `{name}` already exists. Give each entity its own name, \
+                         such as \"{name}\" .. n, or remove the old one first."
+                    ));
+                }
+                if world.entities.len() >= ENTITY_LIMIT {
+                    return err(format!(
+                        "Cannot create `{name}`: there are already {} entities, and the limit is \
+                         {ENTITY_LIMIT}. Remove those that are no longer needed, such as shots \
+                         that left the screen.",
+                        world.entities.len()
+                    ));
+                }
+            }
+            let e = new_entity(&name, fields)?;
+            let handle = list.handle(lua, &name)?;
+            list.world.borrow_mut().entities.insert(name, e);
+            Ok(handle)
+        })?,
+    )?;
+
+    let list = new_list();
+    globals.raw_set(
+        "remove",
+        lua.create_function(move |_, value: Value| {
+            let Some(e) = entity(&value) else {
+                return err(format!(
+                    "remove(entity) needs an entity, like remove(entities.shot1), got a {}",
+                    value.type_name()
+                ));
+            };
+            if !e.removed.replace(true) {
+                list.handles.raw_set(e.name.as_str(), Value::Nil)?;
+                let mut world = list.world.borrow_mut();
+                world.entities.remove(&e.name);
+                world.removed_any = true;
+            }
+            Ok(())
+        })?,
+    )?;
+
+    let w = world.clone();
+    globals.raw_set(
+        "exists",
+        lua.create_function(move |_, value: Value| match &value {
+            Value::String(name) => Ok(w.borrow().entities.contains_key(&name.to_string_lossy())),
+            _ => match entity(&value) {
+                Some(e) => Ok(!e.removed.get()),
+                None => err(format!(
+                    "exists(entity) needs a name or an entity, like exists(\"shot1\"), got a {}",
+                    value.type_name()
+                )),
+            },
+        })?,
+    )?;
+
+    // For `pairs(entities)` in prelude.lua: all names and handles, in name order.
+    let list = new_list();
+    globals.raw_set(
+        "__entity_list",
+        lua.create_function(move |lua, value: Value| {
+            if !value.as_userdata().is_some_and(AnyUserData::is::<Entities>) {
+                return Ok((None, None));
+            }
+            let names: Vec<String> = list.world.borrow().entities.keys().cloned().collect();
+            let handles: Vec<AnyUserData> = names
+                .iter()
+                .map(|name| list.handle(lua, name))
+                .collect::<mlua::Result<_>>()?;
+            Ok((Some(names), Some(handles)))
+        })?,
+    )?;
+    Ok(())
 }
 
 /// A running game.
@@ -218,9 +425,39 @@ impl Game {
                 return Ok(results);
             };
             game.budget.set(TICK_BUDGET);
-            let outcome = body.call::<()>(()).map_err(|e| lua_error(&e));
+            let outcome = body.call::<()>(()).map_err(|e| {
+                let error = lua_error(&e);
+                game.explain(error, main_lua, tests_lua)
+            });
             results.push(TestResult { name, outcome });
         }
+    }
+
+    /// Adds the failing line and the game's values to a failed test, so that its
+    /// author need not run the game again to see them.
+    fn explain(&self, error: Error, main_lua: &str, tests_lua: &str) -> Error {
+        let mut text = error.0;
+        let mut position = text.splitn(3, ':');
+        let source = match position.next() {
+            Some("main.lua") => main_lua,
+            Some("tests.lua") => tests_lua,
+            _ => "",
+        };
+        let number = position.next().and_then(|n| n.parse::<usize>().ok());
+        let line = number.and_then(|n| source.lines().nth(n.checked_sub(1)?));
+        if let Some(line) = line {
+            text += &format!("\nline: {}", line.trim());
+        }
+        if let Ok(state) = self.state() {
+            let state = state.to_string();
+            let shown: String = state.chars().take(STATE_SHOWN).collect();
+            let cut = if shown.len() < state.len() { "..." } else { "" };
+            text += &format!(
+                "\nat tick {}, state: {shown}{cut}",
+                self.world.borrow().tick
+            );
+        }
+        Error(text)
     }
 
     fn load_tests(&self, source: &str) -> mlua::Result<Vec<(String, Function)>> {
@@ -326,6 +563,7 @@ fn setup(world: &Shared, budget: &Rc<Cell<u32>>) -> mlua::Result<Lua> {
         "__random_float",
         lua.create_function(move |_, ()| Ok(w.borrow_mut().random()))?,
     )?;
+    add_entity_api(&lua, world)?;
     lua.load(include_str!("prelude.lua"))
         .set_name("=prelude.lua")
         .exec()?;
@@ -358,14 +596,15 @@ fn setup(world: &Shared, budget: &Rc<Cell<u32>>) -> mlua::Result<Lua> {
     globals.raw_set(
         "hit",
         lua.create_function(|_, (a, b): (Value, Value)| {
-            let entity = |v: &Value| -> mlua::Result<UserDataRef<EntityRef>> {
-                let found = v.as_userdata().and_then(|u| u.borrow::<EntityRef>().ok());
-                found.ok_or_else(|| {
-                    mlua::Error::runtime(format!(
+            let entity = |v: &Value| {
+                let Some(e) = entity(v) else {
+                    return err(format!(
                         "hit(a, b) needs two entities, like hit(entities.ball, entities.wall), got a {}",
                         v.type_name()
-                    ))
-                })
+                    ));
+                };
+                e.check()?;
+                Ok(e)
             };
             let (a, b) = (entity(&a)?, entity(&b)?);
             let world = a.world.borrow();
@@ -393,7 +632,6 @@ fn setup(world: &Shared, budget: &Rc<Cell<u32>>) -> mlua::Result<Lua> {
         })?,
     )?;
     globals.raw_set("input", input)?;
-    globals.raw_set("entities", Entities(world.clone()))?;
     globals.raw_set("state", lua.create_table()?)?;
     let screen = lua.create_table()?;
     screen.raw_set("w", world.borrow().size[0])?;
@@ -404,9 +642,9 @@ fn setup(world: &Shared, budget: &Rc<Cell<u32>>) -> mlua::Result<Lua> {
     strict.raw_set(
         "__index",
         lua.create_function(|_, (_, name): (Value, String)| -> mlua::Result<()> {
-            const API: [&str; 12] = [
-                "entities", "state", "input", "screen", "hit", "emit", "print", "math", "string",
-                "table", "pairs", "ipairs",
+            const API: [&str; 15] = [
+                "entities", "create", "remove", "exists", "state", "input", "screen", "hit",
+                "emit", "print", "math", "string", "table", "pairs", "ipairs",
             ];
             err(format!(
                 "Unknown global `{name}`.{} Declare your own with `local`, or keep it in `state`.",
@@ -484,6 +722,11 @@ fn to_json(value: &Value, path: &str, depth: usize) -> Result<Json, String> {
                 map.insert(key, item);
             }
             Json::Object(map)
+        }
+        Value::UserData(u) if u.is::<EntityRef>() => {
+            let e = u.borrow::<EntityRef>().map_err(|e| e.to_string())?;
+            let gone = if e.removed.get() { " (removed)" } else { "" };
+            format!("{}{gone}", e.name).into()
         }
         other => {
             return Err(format!(
