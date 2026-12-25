@@ -1,0 +1,23 @@
+{
+  "name": "memory",
+  "size": [320, 180],
+  "background": "#101820",
+  "entities": {
+    "card1": {"pos": [36, 20], "size": [50, 60], "color": "#4361ee"},
+    "number1": {"pos": [46, 30], "size": [30, 40], "color": "#101820", "text": "1", "visible": false},
+    "card2": {"pos": [102, 20], "size": [50, 60], "color": "#4361ee"},
+    "number2": {"pos": [112, 30], "size": [30, 40], "color": "#101820", "text": "1", "visible": false},
+    "card3": {"pos": [168, 20], "size": [50, 60], "color": "#4361ee"},
+    "number3": {"pos": [178, 30], "size": [30, 40], "color": "#101820", "text": "1", "visible": false},
+    "card4": {"pos": [234, 20], "size": [50, 60], "color": "#4361ee"},
+    "number4": {"pos": [244, 30], "size": [30, 40], "color": "#101820", "text": "1", "visible": false},
+    "card5": {"pos": [36, 100], "size": [50, 60], "color": "#4361ee"},
+    "number5": {"pos": [46, 110], "size": [30, 40], "color": "#101820", "text": "1", "visible": false},
+    "card6": {"pos": [102, 100], "size": [50, 60], "color": "#4361ee"},
+    "number6": {"pos": [112, 110], "size": [30, 40], "color": "#101820", "text": "1", "visible": false},
+    "card7": {"pos": [168, 100], "size": [50, 60], "color": "#4361ee"},
+    "number7": {"pos": [178, 110], "size": [30, 40], "color": "#101820", "text": "1", "visible": false},
+    "card8": {"pos": [234, 100], "size": [50, 60], "color": "#4361ee"},
+    "number8": {"pos": [244, 110], "size": [30, 40], "color": "#101820", "text": "1", "visible": false}
+  }
+}

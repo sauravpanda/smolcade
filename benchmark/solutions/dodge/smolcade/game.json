@@ -1,0 +1,12 @@
+{
+  "name": "dodge",
+  "size": [320, 180],
+  "background": "#101820",
+  "entities": {
+    "player": {"pos": [154, 84], "size": [12, 12], "color": "#4cc9f0"},
+    "block1": {"pos": [0, 30], "size": [16, 16], "color": "#f72585"},
+    "block2": {"pos": [0, 80], "size": [16, 16], "color": "#f72585"},
+    "block3": {"pos": [0, 140], "size": [16, 16], "color": "#f72585"},
+    "seconds": {"pos": [4, 4], "size": [30, 12], "color": "#ffffff", "text": "0"}
+  }
+}

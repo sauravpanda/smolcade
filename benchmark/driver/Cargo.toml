@@ -1,0 +1,12 @@
+[package]
+name = "smolcade-bench-driver"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+smolcade-core = { path = "../../crates/core" }
+serde_json = "1"
+
+# Its own workspace, so the engine's build does not include the benchmark.
+[workspace]

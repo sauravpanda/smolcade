@@ -1,0 +1,10 @@
+{
+  "name": "catch",
+  "size": [320, 180],
+  "background": "#101820",
+  "entities": {
+    "paddle": {"pos": [140, 166], "size": [40, 8], "color": "#4cc9f0"},
+    "ball": {"pos": [0, 6], "size": [8, 8], "color": "#ffffff"},
+    "score": {"pos": [4, 4], "size": [30, 12], "color": "#ffffff", "text": "0"}
+  }
+}
