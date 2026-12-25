@@ -43,12 +43,12 @@ Steps 1 and 2 decide whether the approach works.
 
 Done when Pong plays on a phone and every recorded hash matches.
 
-## 3. Benchmark against Phaser: games need to be harder
+## 3. Benchmark against Phaser: third pilot next
 
 The method, limits and cost are in [benchmark/README.md](benchmark/README.md).
-It runs on a Claude plan, without the API. A 20-attempt pilot showed that the games
-are too easy: both engines succeed almost every time. Next: harder games, a new
-pilot, then the full run.
+It runs on a Claude plan, without the API. The first pilot's games were too easy.
+The second pilot's were harder, but most attempts hit our limit on the length of one
+reply. Next: a higher limit, a third pilot, then the full run.
 
 - 10 games, each built by the same small model with each engine.
 - Same prompts, token limit and number of attempts. Several runs per game.
