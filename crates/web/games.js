@@ -1,0 +1,55 @@
+// What the pages know about each game in games/. A game's files do not say
+// which buttons it uses, so that is set here.
+//
+//   controls  rows for the start page: what it does, keys and mouse, touch
+//   pad       directions on the on-screen pad
+//   actions   the other on-screen buttons, as [button, label]
+
+export const GAMES = {
+  pong: {
+    title: "Pong",
+    about: "Keep the ball away from your side, on the left.",
+    controls: [["Move", "Up and Down, W and S, or hold the mouse button", "Touch or drag"]],
+    pad: [],
+    actions: [],
+  },
+  platformer: {
+    title: "Platformer",
+    about: "Collect every coin. Jump on the enemy, and mind the gap.",
+    controls: [
+      ["Walk", "Left and Right, or A and D", "Arrow buttons"],
+      ["Jump", "Up or W", "Jump button"],
+      ["Restart", "Z or Space", "A button"],
+    ],
+    pad: ["left", "right"],
+    actions: [["up", "Jump"], ["a", "A"]],
+  },
+  shooter: {
+    title: "Shooter",
+    about: "Survive waves of enemies among the walls.",
+    controls: [
+      ["Walk", "Arrow keys or WASD", "Direction pad"],
+      ["Shoot the way you walk", "Z or Space", "A button"],
+      ["Shoot anywhere", "Hold the mouse button", "Touch the game"],
+      ["Restart", "Z or Space", "A button"],
+    ],
+    pad: ["up", "down", "left", "right"],
+    actions: [["a", "A"]],
+  },
+  lawn: {
+    title: "Lawn",
+    about: "Mow the grass, or sow some more.",
+    controls: [
+      ["Drive", "Arrow keys or WASD", "Direction pad"],
+      ["Sow", "Z or Space", "A button"],
+    ],
+    pad: ["up", "down", "left", "right"],
+    actions: [["a", "A"]],
+  },
+};
+
+// For a game that is not listed: every button, since any could be needed.
+export const ALL_BUTTONS = {
+  pad: ["up", "down", "left", "right"],
+  actions: [["b", "B"], ["a", "A"]],
+};

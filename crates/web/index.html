@@ -3,63 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Smolcade</title>
-  <style>
-    html, body { height: 100%; margin: 0; background: #000; }
-    /* Fixed and without touch gestures, so play never scrolls or zooms the page. */
-    #stage {
-      position: fixed; inset: 0; display: grid; place-items: center;
-      overflow: hidden; touch-action: none;
-      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-    }
-    canvas { display: block; }
-    #error {
-      position: fixed; inset: auto 0 0; max-height: 60%; overflow: auto; margin: 0;
-      padding: 16px; box-sizing: border-box; background: #fff; color: #a00000;
-      font: 16px/1.5 ui-monospace, Menlo, Consolas, monospace;
-      white-space: pre-wrap; overflow-wrap: anywhere;
-    }
-  </style>
+  <title>Smolcade games</title>
+  <meta name="description" content="Small games made with the Smolcade engine.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
 </head>
-<body>
-  <main id="stage"><canvas id="screen" width="0" height="0" role="img"></canvas></main>
-  <pre id="error" role="alert" hidden></pre>
-  <script type="module">
-    const canvas = document.getElementById("screen");
-    const showError = (error) => {
-      const box = document.getElementById("error");
-      box.textContent = error.message;
-      box.hidden = false;
-    };
-
-    // Serve the repository root, so the build output and games are reachable.
-    const root = new URL("../../", import.meta.url);
-    const get = async (path) => {
-      const response = await fetch(new URL(path, root));
-      if (!response.ok) throw new Error(`Could not load ${path}: HTTP ${response.status}`);
-      return response;
-    };
-
-    try {
-      // Imported here, not at the top, so a file that fails to load is reported.
-      const [{ play }, { loadGame }] = await Promise.all([
-        import("./player.js"),
-        import("./smolcade.js"),
-      ]);
-      const name = new URLSearchParams(location.search).get("game") ?? "pong";
-      if (!/^[\w-]+$/.test(name)) throw new Error("?game= must name a folder in games/.");
-      const [wasm, json, lua] = await Promise.all([
-        get("target/wasm32-unknown-unknown/web/smolcade_web.wasm").then((r) => r.arrayBuffer()),
-        get(`games/${name}/game.json`).then((r) => r.text()),
-        get(`games/${name}/main.lua`).then((r) => r.text()),
-      ]);
-      const game = await loadGame(wasm, json, lua);
-      document.title = game.scene().name;
-      canvas.setAttribute("aria-label", document.title);
-      play(game, document.getElementById("stage"), canvas, showError);
-    } catch (error) {
-      showError(error);
-    }
-  </script>
+<body class="start">
+  <main>
+    <h1>Smolcade games</h1>
+    <ul id="games"></ul>
+    <noscript>Smolcade needs JavaScript.</noscript>
+  </main>
+  <script type="module" src="start.js"></script>
 </body>
 </html>

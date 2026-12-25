@@ -8,10 +8,13 @@
 //
 //     /experiments/hashes.html?name=safari   plays every game in games.js and
 //                                            compares the hashes with native
-//     /crates/web/index.html?record=safari   the real player. Reports speed, size
+//     /crates/web/play.html?record=safari    the real player. Reports speed, size
 //                                            and input every second. Each report's
 //                                            input is replayed natively and compared.
-//                                            Add &keys to have the page press keys
+//                                            Add &game=shooter for another game, or
+//                                            &keys to have the page press keys
+//
+// The folder made by crates/web/bundle.mjs is served too, at /target/demo/.
 //
 // Everything is printed here as one JSON object per line.
 import { readFile } from "node:fs/promises";
@@ -22,11 +25,14 @@ import { compare, nativeHash, nativeHashes, root } from "./native.mjs";
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
+  ".css": "text/css",
   ".js": "text/javascript",
   ".json": "application/json",
   ".wasm": "application/wasm",
 };
-const FOLDERS = ["crates/web/", "experiments/", "games/", "target/wasm32-unknown-unknown/web/"];
+const FOLDERS = [
+  "crates/web/", "experiments/", "games/", "target/demo/", "target/wasm32-unknown-unknown/web/",
+];
 
 const print = (line) => console.log(JSON.stringify(line));
 const native = nativeHashes(GAMES);
@@ -56,7 +62,7 @@ async function onHashes(name, agent, { hashes, seconds }) {
   return `${ok ? "All match" : "DIFFERENT"}\n${lines.join("\n")}`;
 }
 
-async function onPlay(name, agent, report) {
+async function onPlay(name, folder, agent, report) {
   const { from, inputs, hash, time, ...rest } = report;
   // A reload starts a new game.
   if (from === 0) plays.set(name, { inputs: [], time: null });
@@ -66,9 +72,10 @@ async function onPlay(name, agent, report) {
   play.time = time;
   play.inputs.push(...inputs);
   const ticks = play.inputs.length;
-  const game = { folder: "games/pong", ticks, seed: 1, steps: toSteps(play.inputs) };
+  const game = { folder, ticks, seed: 1, steps: toSteps(play.inputs) };
   print({
     name,
+    folder,
     ticks,
     ticksPerSecond: elapsed && Math.round((inputs.length / elapsed) * 10) / 10,
     framesPerSecond: elapsed && Math.round((rest.frames / elapsed) * 10) / 10,
@@ -89,14 +96,18 @@ const server = createServer(async (request, response) => {
       const name = url.searchParams.get("name") ?? url.searchParams.get("record") ?? "unnamed";
       let answer = "";
       if (url.pathname === "/hashes") answer = await onHashes(name, agent, JSON.parse(body));
-      else if (url.pathname === "/play") await onPlay(name, agent, JSON.parse(body));
+      else if (url.pathname === "/play") {
+        const game = url.searchParams.get("game") ?? "pong";
+        if (!/^[\w-]+$/.test(game)) throw new Error("not a game");
+        await onPlay(name, `games/${game}`, agent, JSON.parse(body));
+      }
       else print({ name, agent, failed: body });
       return response.end(answer);
     }
     const path = normalize(decodeURIComponent(url.pathname)).slice(1);
     if (!FOLDERS.some((folder) => path.startsWith(folder))) throw new Error("not served");
     let content = await readFile(join(root, path));
-    if (path === "crates/web/index.html" && url.searchParams.has("record")) {
+    if (path.endsWith("/play.html") && url.searchParams.has("record")) {
       content = String(content).replace("<head>", '<head><script src="/experiments/record.js"></script>');
     }
     response.setHeader("Content-Type", TYPES[extname(path)] ?? "text/plain; charset=utf-8");
