@@ -336,6 +336,46 @@ refuses to start if the engine or `GAMES.md` differs from it. It builds both
 programs itself, and stores the commit and the fingerprints of the programs with
 the results.
 
+### When the computer is quiet enough
+
+This was written before the pilot. Phaser needs more processor time than Smolcade, so on a
+busy computer its commands could hit a time limit, and Smolcade would look better than it is.
+
+**Ready** means all of this, in one look by [lib/ready.mjs](lib/ready.mjs):
+
+- At least 50% of the processor is unused over 10 seconds.
+- `check`, `test` (4,000 ticks) and `sim` (4,000 ticks) of the slowest correct games, `depths`,
+  `kitchen`, `garden` and `siege`, each finish within 10 seconds in both engines, two at a
+  time as in a run. The strictest limit is 30 seconds.
+
+The times alone would not be enough. On a computer with 1% unused the slowest took only 2.2 seconds.
+
+| When | What happens |
+|---|---|
+| Before the first attempt | three good looks in a row |
+| Before every other attempt | one good look. If it fails, no new attempt starts until there are three in a row |
+| While waiting | a look every 10 minutes |
+| After 3 hours of waiting | the run stops |
+
+No limit is raised, and no other program is touched.
+
+**A command that hits a time limit** is repeated with the same files when the attempt is over
+and the computer is ready:
+
+- It finishes: the computer was at fault. The attempt does not count and runs again.
+- It hits the limit again: the game is at fault, for example an endless loop. The attempt counts.
+
+This is decided before the game is scored, so nobody knows whether it would have passed. If a hidden
+check hits its limit of 120 seconds, the game is scored again on a ready computer, and that result counts.
+Every such command is stored with the result, and spoiled attempts are kept in `not-counted`.
+
+A run also pauses at **any** warning about the plan's limits, or when 80% of one is used, even if paid extra usage is off.
+
+| Time limit | Smolcade | Phaser |
+|---|---|---|
+| `check` and `sim` | 60 seconds for the command | 30 seconds for each part of up to 2,000 ticks |
+| `test` | 60 seconds for all tests | 60 seconds for each test |
+
 ### What each engine's agent gets to read
 
 Smolcade's guide is now one complete game, Lawn, with its tests. Phaser's agents
@@ -703,8 +743,7 @@ who Smolcade is for.
 - At the limit, the run pauses and says when the limit resets. Unfinished attempts
   are thrown away and run again later.
 - **It never uses paid extra usage knowingly.** Claude Code reports whether extra
-  usage is off. If it is on or unknown, the run pauses at the first warning or at
-  80% of a limit.
+  usage is off. Whether it is or not, the run pauses at the first warning or at 80% of any limit.
 - Other work with the same plan shares the limits.
 
 ## Known biases

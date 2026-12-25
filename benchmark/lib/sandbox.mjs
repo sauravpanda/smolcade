@@ -60,5 +60,5 @@ export async function run(command, args, options, seconds = 60) {
   clearTimeout(timer);
   await stop();
   if (timedOut) output += `\nerror: stopped after ${seconds} seconds`;
-  return { ok: code === 0 && !timedOut, output };
+  return { ok: code === 0 && !timedOut, output, timedOut };
 }

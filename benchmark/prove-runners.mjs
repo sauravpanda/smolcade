@@ -220,8 +220,7 @@ async function throughClaudeCode({ expect, temp }) {
   await pauses("extra-used", "paid extra usage pauses at once", { headers: limits({ status: "rejected", used: 1, extra: "allowed" }) });
   const silent = await uncounted("silent", docs({ headers: {} }));
   expect(silent instanceof claudeCode.PlanLimit && model.requests.length <= 2, "a run pauses if the limits are not reported at all", String(silent));
-  const mild = await limited("extra-off", (n) => (n < 3 ? docs({ headers: limits(warning) })() : finish));
-  expect(mild.ending === "finished", "a warning alone does not pause if extra usage is off");
+  await pauses("extra-off", "a warning pauses if extra usage is off, too", { headers: limits(warning) });
   const pause = new AbortController();
   const other = await uncounted("other", (n) => { if (n === 2) pause.abort(); return docs()(); }, { signal: pause.signal });
   expect(other instanceof claudeCode.PlanLimit, "the other running attempt pauses too", String(other));

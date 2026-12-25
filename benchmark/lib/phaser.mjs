@@ -86,6 +86,7 @@ export const reuse = {
 /** Opens games from one folder. Each game gets a page of its own. After `patience` seconds without an answer a game counts as stuck. */
 export function open(folder, { patience = 30 } = {}) {
   let browser;
+  let timedOut = false; // a game was stopped for taking too long
   const source = (file) => readFileSync(join(folder, file), "utf8");
 
   async function newGame(seed = 1, { tests = false } = {}) {
@@ -118,6 +119,7 @@ export function open(folder, { patience = 30 } = {}) {
         }
       } catch (error) {
         if (!error.stuck) throw error; // a fault in the rig, not in the game
+        timedOut = true;
         await mine.process.stop();
         return { error: (stuck = error.message) };
       }
@@ -163,7 +165,7 @@ export function open(folder, { patience = 30 } = {}) {
     if (reuse.on && browser && !browser.dead) reuse.spare.push(browser);
     else return browser?.process.stop();
   };
-  return { newGame, close };
+  return { newGame, close, timedOut: () => timedOut };
 }
 
 const COMMANDS = {
@@ -293,7 +295,7 @@ export async function command(folder, name, args) {
       if (!existsSync(join(folder, file))) return { ok: false, output: `error: ${file} does not exist yet` };
     }
     const output = await COMMANDS[name](session, args);
-    return { ok: !/^error: /m.test(output), output };
+    return { ok: !/^error: /m.test(output), output, timedOut: session.timedOut() };
   } finally {
     await session.close();
   }
