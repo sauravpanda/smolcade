@@ -10,7 +10,7 @@ Measured on 24 December 2026 on one Apple M1 Max running macOS 27.0.1.
 | Did the random spin fix endless rallies? | Yes | Stuck games fell from 98.3% to 0% |
 | Do error messages help fix typos? | Mostly | All 1,000 typos caught; 75.6% got the right suggestion |
 | Does the browser build match the native version? | Yes, after fixing the maths | Pong: 0 of 200 differed. All-maths script: 100 of 100 differed before the fix, 0 of 100 after |
-| Do agents do better with Smolcade than Phaser? | **Not known yet** | Two pilots, no answer: first the games were too easy, then our limit was too low |
+| Do agents do better with Smolcade than Phaser? | **No sign of it so far** | Three pilots, no full run: equal success, 30% more tokens with Smolcade |
 
 Rerun experiments 1 to 4 in about a minute:
 
@@ -229,11 +229,47 @@ the gap (10 points, 95% range: 8 behind to 27 ahead) could easily be luck.
 held down while a game ends. They failed 3 Phaser games and no Smolcade games,
 and the descriptions only hinted at the rule. The next pilot states it plainly.
 
-**Next.** A higher limit for both engines, then a third pilot with the same games.
+**Next.** A higher limit for both engines: see experiment 10.
+
+## 10. Third pilot: the same games with a higher limit
+
+**What we did.** Ran the 14 games of experiment 9 again, 84 attempts, with up to
+64,000 tokens per reply. The rule for going on was fixed before the run.
+
+| | Smolcade | Phaser |
+|---|---|---|
+| Correct games | 40 of 42 | 39 of 42 |
+| Tokens per attempt | 156,000 | 120,000 |
+| Replies per attempt | 5.0 | 3.8 |
+
+**Success: no difference seen.** The gap is 2 points (95% range: 10 behind to
+15 ahead). One check wrongly failed 3 Phaser games and was corrected; before that,
+Phaser had 36.
+
+**Tokens: Smolcade used 30% more** (95% range over games like these: 3% to 62% more).
+Our target was half as many.
+
+**Where the extra tokens come from.** We read the saved conversations:
+
+- **More replies.** Every reply reads the whole conversation again, about 25,700 tokens
+  with either engine. So the 1.2 extra replies explain most of the gap.
+- **Extra reading.** In 18 of 42 attempts the agent looked up the Smolcade documents. No
+  Phaser agent did.
+- **Long object lists.** `game.json` listed 51 objects on average, and 89% were numbered
+  copies such as `cell1`, `cell2`. Minesweeper needed about 128. Smolcade cannot create
+  objects during play yet, so agents must write them all out.
+
+This explains what happened, but it does not prove that fixing it closes the gap.
+
+**In plain words.** A small model makes games like these about equally well with both
+engines, and Smolcade costs more. 94% success is too high for a useful full run, so the
+rule says stop. These games also leave out things Smolcade cannot do yet.
+
+**Next.** Improve the engine where the tokens went, then measure again.
 
 ## Not proven yet
 
 - That the browser version matches in real Safari, Firefox or on phones.
 - That results match on Windows, or on GitHub's own Linux machines.
-- That agents succeed more often with Smolcade. The [benchmark](benchmark/README.md)
-  is built and tested, but until it runs, this is a hope and not a result.
+- That agents do better with Smolcade, in success or in tokens. The pilots point the
+  other way on tokens. The [benchmark](benchmark/README.md) has not had a full run.

@@ -43,12 +43,18 @@ Steps 1 and 2 decide whether the approach works.
 
 Done when Pong plays on a phone and every recorded hash matches.
 
-## 3. Benchmark against Phaser: third pilot next
+## 3. Benchmark against Phaser: stopped, no advantage shown
 
 The method, limits and cost are in [benchmark/README.md](benchmark/README.md).
 It runs on a Claude plan, without the API. The first pilot's games were too easy.
 The second pilot's were harder, but most attempts hit our limit on the length of one
-reply. Next: a higher limit, a third pilot, then the full run.
+reply. With a higher limit, the third pilot succeeded 94% of the time with both engines
+together, and Smolcade used 30% more tokens. By the rule fixed beforehand there is no
+full run with these games.
+
+**Next: change the design, then measure again.** Aim at fewer replies per game, and at
+not having to list every object by hand (milestone 4). Details: experiment 10 in
+[EXPERIMENTS.md](EXPERIMENTS.md).
 
 - 10 games, each built by the same small model with each engine.
 - Same prompts, token limit and number of attempts. Several runs per game.
@@ -65,7 +71,8 @@ If neither holds, change the design before adding features.
 
 ## 4. Platformer and top-down shooter
 
-- Create and remove objects during play, in an order that stays repeatable.
+- Create and remove objects during play, in an order that stays repeatable. In the
+  third pilot, agents listed 51 objects per game by hand, mostly numbered copies.
 - Decide on collision help for platforms, then sprites and sound, only as these
   two games need them.
 
