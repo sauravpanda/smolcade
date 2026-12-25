@@ -40,7 +40,7 @@ async function pretendModel() {
     }
     const usage = { input_tokens: 100, cache_creation_input_tokens: 200, cache_read_input_tokens: 700, output_tokens: 50, ...step.usage };
     const stop_reason = step.stop ?? "tool_use";
-    const prefix = body.stream ? PREFIX : "";
+    const prefix = body.tools?.some((t) => t.name.startsWith(PREFIX)) ? PREFIX : "";
     const content = step.tools?.map(([name, input], i) => ({ type: "tool_use", id: `t${n}_${i}`, name: prefix + name, input }))
       ?? [{ type: "text", text: "Done." }];
     const message = { id: `msg_${n}`, type: "message", role: "assistant", model: step.model ?? SETTINGS.model, stop_sequence: null };
@@ -149,8 +149,9 @@ async function common({ expect, temp, kind, model, attempt, look = () => {} }) {
     const error = await attempt(name, options).then(() => undefined, (e) => e);
     return existsSync(join(temp, `${kind}-${name}/result.json`)) ? undefined : error;
   };
-  const capped = await limited("tokens", docs({ usage: { input_tokens: 90_000 } }));
-  expect(capped.ending === "token limit" && capped.turns === 7 && capped.asked === 7 && !capped.success,
+  const most = Math.ceil(SETTINGS.maxTokens / 150_950); // 950 more tokens in every reply
+  const capped = await limited("tokens", docs({ usage: { input_tokens: 150_000 } }));
+  expect(capped.ending === "token limit" && capped.turns === most && capped.asked === most && !capped.success,
     "an attempt stops at the token limit, and asks for nothing more", JSON.stringify(capped));
   const turns = await limited("turns", docs());
   expect(turns.ending === "turn limit" && turns.asked === SETTINGS.maxTurns,
@@ -203,6 +204,9 @@ async function throughClaudeCode({ expect, temp }) {
     expect(whole, `${engine}: our prompt arrives letter for letter`);
   };
   const { limited, uncounted } = await common({ expect, temp, kind: "CC", model, attempt, look });
+
+  const full = await limited("full", docs({ usage: { cache_read_input_tokens: 190_000 } }));
+  expect(full.ending === "conversation too long" && full.asked === 1, "a conversation that is too long for Claude Code ends the attempt, which counts", JSON.stringify(full));
 
   console.log("\nThe plan's limits pause a run, and never count as a failed game");
   const pauses = async (name, what, step) => {
@@ -258,6 +262,9 @@ async function throughClaudeCode({ expect, temp }) {
 export async function runners(tools) {
   console.log("\nAttempts run through Claude Code, against a pretend model on this computer");
   await throughClaudeCode(tools);
-  console.log("\nAttempts run through the API client, against the same pretend model");
+}
+
+export async function apiRunner(tools) {
+  console.log("\nAttempts run through the API client, against a pretend model of its own");
   await throughApi(tools);
 }

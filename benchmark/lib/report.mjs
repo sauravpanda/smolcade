@@ -20,6 +20,8 @@ export function report(results, planned = results.length) {
     row("95% range", engines.map((r) => rateRange(wins(r), r.length).map(percent).join(" to "))),
     row("Tokens per attempt", engines.map((r) => thousands(mean(r, "tokens")))),
     row("Fixes per attempt", engines.map((r) => mean(r, "fixes").toFixed(1))),
+    ...[...new Set(results.map((r) => r.ending))].filter((e) => e !== "finished").sort().map((ending) =>
+      row(`Ended by: ${ending}`, engines.map((r) => r.filter((a) => a.ending === ending).length))),
     row("Stopped by a limit", engines.map((r) => r.filter((a) => /limit|too long/.test(a.ending)).length)),
     row("Cost per attempt at API prices", engines.map((r) => `$${mean(r, "dollars").toFixed(4)}`)),
     "",

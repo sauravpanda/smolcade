@@ -184,6 +184,8 @@ export async function attempt({ client, env = {}, signal, onPlan = () => {}, ...
     },
     assistant({ message, error }) {
       if (error === "rate_limit") throw new PlanLimit("the plan's usage limit was reached" + resets(plan));
+      // It takes a conversation of about 180,000 tokens. That is a limit like the others, so the attempt counts.
+      if (error === "invalid_request" && a.used.turns && /^Prompt is too long/.test(message.content[0]?.text)) return stop("conversation too long");
       if (error) throw new Error(`Claude Code: ${error} ${JSON.stringify(message.content)}`);
       a.messages.push({ role: "assistant", content: message.content });
     },

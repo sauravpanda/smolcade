@@ -32,7 +32,7 @@ Swap neighbouring gems to make lines of three or more, using the pointer.
 
 - All rounds of a swap happen at once, within the same tick as the touch.
 - A game has 12 moves. At `moves_left` 0 the game is over, and touches do nothing. Pressing `a` at any time starts a new game.
-- Draw each gem as a square in the colour of its number, and mark the selected one. Show the score and the moves left as text, left of the board (x below 96).
+- Draw each gem as a square in the colour of its number, and mark the selected one, so that the mark can be seen on every square of the board. Show the score and the moves left as text, left of the board (x below 96).
 
 `state` must hold:
 

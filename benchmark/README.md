@@ -6,7 +6,7 @@ fewer tokens, when it uses Smolcade instead of Phaser?
 **Status.** There is no answer yet. In the [first pilot](#the-first-pilot) the
 games were too easy. In the [second](#the-second-pilot), only 5 of the 10 games
 needed were suitable, and nearly every failure came from one limit of the rig.
-That limit should be raised before a full run.
+That limit is now higher, and a third pilot follows.
 
 ## What counts as success
 
@@ -34,7 +34,7 @@ check passes.
 | Model | `claude-haiku-5-5`, effort `medium` (its default) |
 | Games | 10, each with both engines |
 | Runs | 40 per game and engine, so 800 attempts |
-| Limits per attempt | 40 replies, 600,000 tokens, 16,000 tokens per reply |
+| Limits per attempt | 40 replies, 2,000,000 tokens, 64,000 tokens per reply |
 | Run through | Claude Code, signed in with a claude.ai plan |
 | Phaser | 4.3.0, the newest version on 24 December 2026 |
 
@@ -42,6 +42,9 @@ check passes.
 replies. Text that is read again from the cache counts each time. A **fix** is
 an edit made after `check`, `test` or `sim` reported a failure. The game in the
 folder is scored when the attempt ends, even if a limit ended it.
+
+One more limit comes from Claude Code: it takes a conversation of about 180,000
+tokens. Reaching it also ends the attempt and counts.
 
 ### The games
 
@@ -268,7 +271,8 @@ the description does not mention.
 
 ## How the games are chosen
 
-This rule was committed before any of the new games was written or run.
+The first rule was committed before any of the new games was written or run. The
+fallback was added after the second pilot and before the third.
 
 1. Write 14 harder candidate games. The easy ones above are out.
 2. Run each candidate 3 times with each engine, 84 attempts in all.
@@ -280,14 +284,23 @@ This rule was committed before any of the new games was written or run.
 
 `node select.mjs <run>` applies the rule. **It never looks at the difference
 between the engines or at the tokens**, so it cannot pick games that suit one of
-them. If fewer than 10 games are left, the rule is not loosened.
+them.
+
+**The fallback.** If fewer than 10 games are left, look at all 14 games and both
+engines together:
+
+- If 25% to 85% of all attempts succeeded, use **all 14 games**, without choosing.
+- Otherwise there is no full run.
+
+**After the third pilot nothing changes any more**: no game, check, prompt or limit.
+The only exception is a check that is proven wrong.
 
 If a check turns out to be wrong, it is corrected for both engines. The finished
 games of all 6 attempts are then scored again. That is fair because the model never
 sees the checks. If a description has to change, the 6 attempts are run again.
 Pilot attempts never count towards the verdict.
 
-**The price of choosing like this.** The results will describe games of medium
+**The price of choosing like this.** With the first rule, the results will describe games of medium
 difficulty for this model only. They say nothing about games that nearly always
 work or nearly never work. With 6 attempts per game the choice is also rough: a
 game that truly works 90% of the time still gets in nearly half the time.
@@ -365,19 +378,35 @@ plainly, so they stay.
 **This lowered the number of games that fit from 6 to 5**, since Snake fell from 2 to
 0.
 
-### What we propose
+## What was settled before the third pilot
 
-1. Raise the limit for one reply from 16,000 to 64,000 tokens, for both engines.
-   The limits of 600,000 tokens and 40 replies per attempt stay.
-2. Run the same 14 games again, 84 attempts, with the same rule for choosing. The
-   second pilot is then ignored, also for games that did badly in it.
-3. If 10 games fit, start the full run with them.
+All of this was committed before the run, and is the same for both engines. The
+second pilot is ignored for choosing games.
 
-**This may show that the games are too easy again**, because 18 of the 24 finished
-games were correct. Those were mostly the easier ones, so it is not certain. If
-fewer than 10 games fit because most always succeed, small models can make such
-games with both engines. Then the honest question is rule 2, the tokens, and not
-rule 1.
+**Limits.**
+
+| Limit | Before | Now | Why |
+|---|---|---|---|
+| Tokens in one reply | 16,000 | 64,000 | It stopped 60 of 84 attempts |
+| Tokens in one attempt | 600,000 | 2,000,000 | Later replies read the first one again. With first replies 48,000 tokens longer, 3 of the 24 finished attempts would have gone over 600,000 |
+| Replies | 40 | 40 | No attempt in either pilot needed more than 10 |
+
+Claude Code really allows 64,000 tokens in one reply for this model. We asked for a
+list that is longer, and the answer was cut at exactly 64,000 tokens. With a shorter
+list it wrote 32,316 tokens and finished.
+
+**The rule about buttons** now stands in the task for all games. A press counts only
+at the moment the button goes down. A press made when it does nothing is not
+remembered, even if the button is still held later, unless the description says so.
+Before, the descriptions only implied this, and the checks for it failed 3 Phaser
+games. We compared the rule with every line about buttons in all 24 descriptions.
+None contradicts it. Snake and Chase say themselves which presses they remember, and
+that none after the end count.
+
+**The other checks added after the second pilot** were compared with the text too.
+Two descriptions now say plainly what is checked: in Gems the mark can be seen on
+every square, and in Stack the well can be seen while it is empty. No check had to
+be dropped.
 
 ## Tokens and cost
 
@@ -466,7 +495,7 @@ Endless loops are stopped: at once in Smolcade, after 30 to 60 seconds in Phaser
 
     node prove.mjs
 
-This takes about five minutes and calls no real model. On 25 December 2026 everything
+This takes about four minutes and calls no real model. On 25 December 2026 everything
 held:
 
 | What was tried | Smolcade | Phaser |
