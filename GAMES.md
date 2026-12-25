@@ -64,6 +64,13 @@ end
 
 `update()` runs once per tick, 60 ticks per second.
 After each update the engine adds `vx`, `vy` (pixels per tick) to `x`, `y`.
+Leave them at 0 for what must stop at walls and floors, and use `move`. With gravity in `state.vy`:
+
+```lua
+local _, stop = move(player, dx, state.vy, "wall")   -- the floor is a wall too
+state.grounded = stop ~= nil and state.vy > 0
+if stop then state.vy = 0 end
+```
 
 | API | Meaning |
 |---|---|
@@ -76,7 +83,8 @@ After each update the engine adds `vx`, `vy` (pixels per tick) to `x`, `y`.
 | `input.down("up")` | Held now. Buttons: `up down left right a b` |
 | `input.pressed("a")` | Only on the tick it goes down |
 | `input.pointer()` | `x, y` while touching or mouse button held, else `nil`. Can be off screen |
-| `hit(a, b)` | Do two entities overlap? Ignores `visible` |
+| `hit(a, b)` | Do two entities overlap? Edges that only touch do not count. Ignores `visible` |
+| `move(e, dx, dy, "wall")` | Move by `dx`, then by `dy`, up to the first entity whose name starts with `wall`, at any speed. Returns what stopped it each way, or `nil` |
 | `emit("bounce")` | Record an event for tests and `sim` |
 | `screen.w`, `screen.h` | Screen size |
 | `math.random(lo, hi)` | Seeded: same seed, same game |
@@ -105,7 +113,7 @@ test("each press of a sows once", function()
 end)
 ```
 
-Each test starts a fresh game with seed 1. `step(30)` holds nothing, `"up+a"` holds two buttons,
+Tests may also set entities and `state`. Each test starts a fresh game with seed 1. `step(30)` holds nothing, `"up+a"` holds two buttons,
 `"@160,90"` touches x 160, y 90, and `"@160,90+a"` does both.
 Two steps in a row with the same button or touch are one long press. Put `step(1)` between them to let go.
 

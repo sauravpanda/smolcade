@@ -4,7 +4,7 @@
 //
 //     cargo build --release
 //     WASI_SDK_PATH=/path/to/wasi-sdk crates/web/build.sh
-//     node crates/web/tests/objects.mjs
+//     node crates/web/tests/objects.mjs [folder ...]
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -14,21 +14,23 @@ const SEEDS = 100;
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const wasm = readFileSync(root + "target/wasm32-unknown-unknown/web/smolcade_web.wasm");
 
-const BITS = { none: 0, up: 1, down: 2, left: 4, right: 8, a: 16 };
+const BITS = { none: 0, up: 1, down: 2, left: 4, right: 8, a: 16, "right+a": 24, "up+left": 5, "@40,30": 0, "@200.5,150": 0 };
+const pointer = (held) => (held.startsWith("@") ? held.slice(1).split(",").map(Number) : null);
 const BUTTONS = Object.keys(BITS);
 let state = 1;
 const random = (n) => (state = (state * 48271) % 2147483647) % n;
 
 async function compare(folder, ticks) {
+  if (process.argv.length > 2 && !process.argv.includes(folder)) return;
   const json = readFileSync(`${root}${folder}/game.json`, "utf8");
   const lua = readFileSync(`${root}${folder}/main.lua`, "utf8");
   const results = new Set();
   let different = 0;
   for (let seed = 1; seed <= SEEDS; seed++) {
     const script = Array.from({ length: 20 }, () => [BUTTONS[random(BUTTONS.length)], 1 + random(60)]);
-    const held = script.flatMap(([button, count]) => Array(count).fill(BITS[button]));
+    const held = script.flatMap(([button, count]) => Array(count).fill(button));
     const game = await loadGame(wasm, json, lua, BigInt(seed));
-    for (let t = 0; t < ticks; t++) game.tick(held[t] ?? 0);
+    for (let t = 0; t < ticks; t++) game.tick(BITS[held[t] ?? "none"], pointer(held[t] ?? "none"));
 
     const input = script.map((part) => part.join(":")).join(",");
     const args = ["sim", root + folder, "--ticks", ticks, "--seed", seed, "--input", input, "--json"];
@@ -41,5 +43,8 @@ async function compare(folder, ticks) {
 }
 
 await compare("games/lawn", 600);
+await compare("games/platformer", 600);
+await compare("games/shooter", 600);
+await compare("crates/core/tests/walls", 100);
 await compare("crates/core/tests/objects", 60);
 await compare("crates/core/tests/errors", 40);
