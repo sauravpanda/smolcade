@@ -1,0 +1,11 @@
+{
+  "name": "Barrage",
+  "size": [320, 180],
+  "background": "#101820",
+  "entities": {
+    "ship": { "pos": [107, 147], "size": [12, 12], "color": "#ffffff" },
+    "text_score": { "pos": [240, 20], "size": [76, 12], "text": "-" },
+    "text_lives": { "pos": [240, 40], "size": [76, 12], "text": "-" },
+    "text_bombs": { "pos": [240, 60], "size": [76, 12], "text": "-" }
+  }
+}

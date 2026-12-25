@@ -1,0 +1,70 @@
+export default [
+  {
+    mistake: "places are cut off towards 0 instead of rounded down",
+    caughtBy: "flies and splits by the rules, is over when no city stands, and stays over if a was already down",
+    phaser: [["o.x = o.start.x + Math.floor(", "o.x = o.start.x + Math.trunc("]],
+    smolcade: [["o.x = o.start_x + (o.goal_x - o.start_x) * o.made // o.moves",
+      "local way = (o.goal_x - o.start_x) * o.made\n  o.x = o.start_x + (way < 0 and -(-way // o.moves) or way // o.moves)"]],
+  },
+  {
+    mistake: "of two bases equally near, the right one fires",
+    caughtBy: "fires from the nearest base that has ammunition",
+    phaser: [["Math.abs(BASE_X[b] - x) < Math.abs(BASE_X[best] - x)", "Math.abs(BASE_X[b] - x) <= Math.abs(BASE_X[best] - x)"]],
+    smolcade: [["math.abs(base_x - x) < math.abs(BASE_X[best] - x)", "math.abs(base_x - x) <= math.abs(BASE_X[best] - x)"]],
+  },
+  {
+    mistake: "a blast that appears during the catching gets its turn only in the next step",
+    caughtBy: "cracks armour, and gives more points in a chain",
+    phaser: [["for (const blast of this.blasts) {", "for (const blast of [...this.blasts]) {"]],
+    smolcade: [["local i = 1\n  while i <= #state.blast_list do", "local i, last = 1, #state.blast_list\n  while i <= last do"]],
+  },
+  {
+    mistake: "the blast that cracked a rocket destroys it in the next step",
+    caughtBy: "cracks armour, and gives more points in a chain",
+    phaser: [["if (!reached(rocket) || rocket.crackedBy === blast) return true;", "if (!reached(rocket)) return true;"]],
+    smolcade: [["if not reached(rocket) or rocket.cracked_by == blast.id then", "if not reached(rocket) then"]],
+  },
+  {
+    mistake: "the clock goes on while things stand still",
+    caughtBy: "drops boxes from planes: ammunition on the ground, a standstill if caught",
+    phaser: [["      state.frozen--;\n", "      state.frozen--;\n      state.clock++;\n"]],
+    smolcade: [["state.frozen = state.frozen - 1", "state.frozen = state.frozen - 1\n    state.clock = state.clock + 1"]],
+  },
+  {
+    mistake: "a box can not bring a base above 8 ammunition",
+    caughtBy: "drops boxes from planes: ammunition on the ground, a standstill if caught",
+    phaser: [["if (box.y >= GROUND) state.ammo[this.nearestBase(box.x, [0, 1, 2])] += 3;",
+      "if (box.y >= GROUND) { const b = this.nearestBase(box.x, [0, 1, 2]); state.ammo[b] = Math.min(8, state.ammo[b] + 3); }"]],
+    smolcade: [["state.ammo[base] = state.ammo[base] + 3", "state.ammo[base] = math.min(8, state.ammo[base] + 3)"]],
+  },
+  {
+    mistake: "a new game goes on with the row of numbers of the last one",
+    caughtBy: "is won after three waves, with spare cities, and starts again from the beginning",
+    phaser: [["    this.number = 1;\n", "    this.number ??= 1;\n"]],
+    smolcade: [["state.frozen, state.spare, state.number, state.come = 0, 0, 1, 0", "state.frozen, state.spare, state.number, state.come = 0, 0, state.number or 1, 0"]],
+  },
+  {
+    mistake: "a cracked rocket looks the same as an armoured one",
+    caughtBy: "draws everything, and nothing that is gone",
+    phaser: [["[CRACKED]: 0xf77f00", "[CRACKED]: 0xadb5bd"]],
+    smolcade: [["\"#adb5bd\", \"#f77f00\"", "\"#adb5bd\", \"#adb5bd\""]],
+  },
+  {
+    mistake: "a box at exactly y = 80 can not be caught yet",
+    caughtBy: "drops boxes from planes: ammunition on the ground, a standstill if caught",
+    phaser: [["if (box.y < 80 ||", "if (box.y <= 80 ||"]],
+    smolcade: [["if box.y < 80 or", "if box.y <= 80 or"]],
+  },
+  {
+    mistake: "only one city is rebuilt after a wave",
+    caughtBy: "repairs as many cities as it can after a wave",
+    phaser: [["while (state.spare > 0 && this.cities.includes(false))", "if (state.spare > 0 && this.cities.includes(false))"]],
+    smolcade: [["while state.spare > 0 and state.cities:find(\".\", 1, true) do", "if state.spare > 0 and state.cities:find(\".\", 1, true) then"]],
+  },
+  {
+    mistake: "things still stand still when the next wave starts",
+    caughtBy: "starts the next wave at once, also if things stand still",
+    phaser: [["    state.frozen = 0;\n    state.ammo", "    state.ammo"]],
+    smolcade: [["state.clock, state.frozen, state.come = 0, 0, 0", "state.clock, state.come = 0, 0"]],
+  },
+];

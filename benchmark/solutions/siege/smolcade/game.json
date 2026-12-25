@@ -1,0 +1,9 @@
+{
+  "name": "Siege",
+  "size": [320, 180],
+  "background": "#101820",
+  "entities": {
+    "energy": { "pos": [206, 4], "size": [110, 12], "text": "" },
+    "wave": { "pos": [206, 19], "size": [110, 12], "text": "" }
+  }
+}

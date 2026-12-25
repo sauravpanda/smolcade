@@ -1,0 +1,43 @@
+{
+ "name": "Bubbles",
+ "size": [
+  320,
+  180
+ ],
+ "background": "#101820",
+ "entities": {
+  "text_score": {
+   "pos": [
+    2,
+    12
+   ],
+   "size": [
+    78,
+    10
+   ],
+   "text": " "
+  },
+  "text_misses": {
+   "pos": [
+    2,
+    26
+   ],
+   "size": [
+    78,
+    10
+   ],
+   "text": " "
+  },
+  "text_prizes": {
+   "pos": [
+    2,
+    40
+   ],
+   "size": [
+    78,
+    10
+   ],
+   "text": " "
+  }
+ }
+}

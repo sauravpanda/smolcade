@@ -1,0 +1,11 @@
+{
+  "name": "Swarm",
+  "size": [320, 180],
+  "background": "#101820",
+  "entities": {
+    "player": { "pos": [161, 101], "size": [6, 6], "color": "#ffffff" },
+    "health": { "pos": [4, 4], "size": [90, 12], "text": "HEALTH 6" },
+    "level": { "pos": [110, 4], "size": [90, 12], "text": "LEVEL 1" },
+    "bombs": { "pos": [216, 4], "size": [90, 12], "text": "BOMBS 1" }
+  }
+}
