@@ -43,9 +43,12 @@ Steps 1 and 2 decide whether the approach works.
 
 Done when Pong plays on a phone and every recorded hash matches.
 
-## 3. Benchmark against Phaser
+## 3. Benchmark against Phaser: rig ready, not run
 
-- About 10 games, each built by the same small model with each engine.
+The method, limits and cost are in [benchmark/README.md](benchmark/README.md).
+Next: a 20-attempt pilot, then the full run of 800 attempts, about $10.
+
+- 10 games, each built by the same small model with each engine.
 - Same prompts, token limit and number of attempts. Several runs per game.
 - Pass or fail comes from checks written before any run, not from the agent's
   own tests.
@@ -55,6 +58,7 @@ Done when Pong plays on a phone and every recorded hash matches.
 
 What counts as success, fixed before running it: at least 20
 percentage points higher success rate, or equal success with half the tokens.
+"Equal" means the 95% range rules out Smolcade being 10 or more points worse.
 If neither holds, change the design before adding features.
 
 ## 4. Platformer and top-down shooter
