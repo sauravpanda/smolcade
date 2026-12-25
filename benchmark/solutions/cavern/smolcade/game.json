@@ -1,0 +1,11 @@
+{
+  "name": "Cavern",
+  "size": [320, 180],
+  "background": "#101820",
+  "entities": {
+    "text_lives": {"pos":[4,4],"size":[72,12],"text":"","color":"#ffffff"},
+    "text_score": {"pos":[84,4],"size":[72,12],"text":"","color":"#ffffff"},
+    "text_gems": {"pos":[164,4],"size":[72,12],"text":"","color":"#ffffff"},
+    "text_keys": {"pos":[244,4],"size":[72,12],"text":"","color":"#ffffff"}
+  }
+}

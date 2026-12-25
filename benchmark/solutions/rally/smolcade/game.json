@@ -1,0 +1,9 @@
+{
+  "name": "Rally",
+  "size": [320, 180],
+  "background": "#101820",
+  "entities": {
+    "car": { "pos": [151, 141], "size": [8, 8], "color": "#ffffff" },
+    "status": { "pos": [4, 4], "size": [312, 12], "text": "-" }
+  }
+}

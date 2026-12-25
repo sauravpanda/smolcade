@@ -1,0 +1,21 @@
+{
+ "name": "Garden",
+ "size": [
+  320,
+  180
+ ],
+ "background": "#101820",
+ "entities": {
+  "t_top": {
+   "pos": [
+    20,
+    10
+   ],
+   "size": [
+    200,
+    12
+   ],
+   "text": "-"
+  }
+ }
+}

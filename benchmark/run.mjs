@@ -1,6 +1,6 @@
 // Runs the benchmark. Without --start it only shows what it would do.
 //
-//     node run.mjs --runs 40
+//     node run.mjs --runs 3 --games v2                             the 14 games of version 2
 //     node run.mjs --runs 40 --start --name full                  uses a claude.ai plan
 //     node run.mjs --runs 40 --paid --max-usd 30 --name full-api  pays for the API
 //
@@ -12,8 +12,9 @@ import { parseArgs } from "node:util";
 import { SETTINGS } from "./lib/agent.mjs";
 import * as api from "./lib/api.mjs";
 import * as claudeCode from "./lib/claude-code.mjs";
+import { pinned } from "./lib/engine.mjs";
 import { report } from "./lib/report.mjs";
-import { CANDIDATES, GAMES } from "./lib/score.mjs";
+import { CANDIDATES, GAMES, V2 } from "./lib/score.mjs";
 import { generator } from "./lib/stats.mjs";
 
 const { values: options } = parseArgs({
@@ -27,8 +28,8 @@ const { values: options } = parseArgs({
     "max-usd": { type: "string" },
   },
 });
-const runs = Number(options.runs), games = options.games.split(","), limit = Number(options["max-usd"]);
-for (const game of games) if (![...GAMES, ...CANDIDATES].includes(game)) throw new Error(`Unknown game ${game}`);
+const runs = Number(options.runs), games = options.games === "v2" ? V2 : options.games.split(","), limit = Number(options["max-usd"]);
+for (const game of games) if (![...GAMES, ...CANDIDATES, ...V2].includes(game)) throw new Error(`Unknown game ${game}`);
 if (!/^[\w-]+$/.test(options.name)) throw new Error("--name may only have letters, digits, - and _");
 
 const plan = [];
@@ -59,7 +60,7 @@ mkdirSync(base, { recursive: true });
 // The commit fixes the engine, the prompts and the checks.
 const git = (...args) => execFileSync("git", args, { cwd: import.meta.dirname, encoding: "utf8" }).trim();
 if (git("status", "--porcelain")) throw new Error("Commit all changes first, so that the results belong to one version.");
-const settings = { ...SETTINGS, runner: client.version ?? "API", runs, games, commit: git("rev-parse", "HEAD") };
+const settings = { ...SETTINGS, runner: client.version ?? "API", runs, games, commit: git("rev-parse", "HEAD"), engines: pinned() };
 const settingsFile = join(base, "settings.json");
 if (existsSync(settingsFile) && readFileSync(settingsFile, "utf8") !== JSON.stringify(settings)) {
   throw new Error(`${base} was made with other settings. Use another --name.`);

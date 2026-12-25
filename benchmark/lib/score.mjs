@@ -13,6 +13,11 @@ export const CANDIDATES = [
   "merge", "draughts", "reversi", "mines", "gems", "kalah", "snake", "stack", "chase", "bombs", "lift", "defend", "invaders", "climber",
 ];
 
+/** Version 2: a separate set, with things that come and go. Never mixed with the games above. */
+export const V2 = [
+  "swarm", "barrage", "runner", "rocks", "cavern", "sparks", "depths", "kitchen", "garden", "missiles", "bubbles", "siege", "digger", "rally",
+];
+
 /** A check failed because of the game, not because of the rig. */
 class Fail extends Error {}
 
@@ -114,20 +119,27 @@ export const tools = {
   },
 };
 
-/** Runs every hidden check. A game succeeds only if all of them pass. */
-export async function score(game, engine, folder) {
-  const { shape, checks } = await import(join(import.meta.dirname, `../games/${game}/checks.mjs`));
-  const session = engines[engine].open(folder);
+const START = "starts, with a 320 by 180 screen";
+const checksOf = async (game) => import(join(import.meta.dirname, `../games/${game}/checks.mjs`));
+export const checkNames = async (game) => [START, ...Object.keys((await checksOf(game)).checks)];
+
+/** Runs every hidden check. A game succeeds only if all of them pass. `only` names a single check, for prove.mjs. */
+export async function score(game, engine, folder, only) {
+  const { shape, checks } = await checksOf(game);
+  // A busy computer must not fail a correct game, so scoring waits longer than the agent's own commands do.
+  const session = engines[engine].open(folder, { patience: 120 });
   const results = [];
   const all = {
-    async "starts, with a 320 by 180 screen"(g) {
+    async [START](g) {
       await g.step(1);
       tools.same(await g.size(), [320, 180], "the screen size");
     },
     ...checks,
   };
+  if (only && !(only in all)) throw new Error(`${game} has no check called "${only}"`);
   try {
     for (const [name, body] of Object.entries(all)) {
+      if (only && name !== only) continue;
       let playing;
       try {
         playing = await session.newGame(1);

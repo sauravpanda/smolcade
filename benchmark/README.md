@@ -3,11 +3,13 @@
 **The question.** Does a small AI model make working games more often, or with
 fewer tokens, when it uses Smolcade instead of Phaser?
 
-**Status.** There is no answer yet. In the [first pilot](#the-first-pilot) the
-games were too easy. In the [second](#the-second-pilot), nearly every failure came from one
-limit of the rig. With a higher limit, the [third](#the-third-pilot) showed that the
-harder games are too easy as well: 94% of all attempts succeeded. By the rule fixed
-before that pilot, **there is no full run with these games**.
+**Status.** There is no answer yet. The benchmark has two versions:
+
+- **Version 1** has 24 games. Three pilots showed that they are too easy: 94% of
+  the attempts in the [third](#the-third-pilot) succeeded. By the rule fixed before that pilot, there
+  is no full run with them. It is frozen.
+- **[Version 2](#version-2)** has 14 new and longer games. Its rules are fixed, and no
+  model has played it yet.
 
 ## What counts as success
 
@@ -33,7 +35,7 @@ check passes.
 | Setting | Value |
 |---|---|
 | Model | `claude-haiku-5-5`, effort `medium` (its default) |
-| Games | not settled: the third pilot found too few of medium difficulty |
+| Games | version 1: too easy for a full run. Version 2: chosen by its pilot |
 | Runs | 20 or 40 per game and engine, see [below](#how-many-runs-are-needed) |
 | Limits per attempt | 40 replies, 2,000,000 tokens, 64,000 tokens per reply |
 | Run through | Claude Code, signed in with a claude.ai plan |
@@ -100,8 +102,8 @@ the pilot, whichever engine they might favour.
 
 - **Same task.** The description and the general rules are the same for both
   engines, letter for letter. Only the engine's guide and file names differ.
-- **Same limits and tools.** Both can write, edit, read, `check`, `test`, `sim`
-  and open documents.
+- **Same limits and tools.** Both can write, edit, read, `check`, `test` and `sim`.
+  Phaser can also open documents. [All differences](#what-each-engines-agent-gets-to-read) are listed.
 - **Phaser gets a good workflow.** It has Phaser's own guides for AI agents, all
   33 of them, with the core one in the prompt. It can also search Phaser's type
   definitions. Its `check`, `test` and `sim` do what Smolcade's do, and report
@@ -149,6 +151,14 @@ random numbers, sends normal keyboard and mouse events, and reads the picture
 Phaser drew. Smolcade is played through its core with the same inputs. Its
 picture is drawn from its list of rectangles, where text counts as a solid box whose
 colour depends on the text, so that a changed number looks different.
+
+Painting without a graphics card is slow. When many ticks run in a row, every tick
+is played in full but only the last one is painted, since nobody can look at the
+others. 1,000 ticks with 130 shapes took 20 seconds before and 1.3 seconds now, on a busy computer. 532
+pictures from all 38 games were the same both ways. Before this, long tests could hit Phaser's time limit.
+
+A game may have its own function called `step`, `test` or `assert`. Until version 2
+this broke Phaser's `test` and `sim` without a hint. None of the attempts in the pilots of version 1 failed for this.
 
 ## How many runs are needed?
 
@@ -238,7 +248,178 @@ prompts and the limits did not change.
 Both habits are now part of the proof, in both engines. We read only the games that
 failed. Later we also looked for checks that are too kind, see the next section.
 
-## How the checks were tested
+## Version 2
+
+Version 1 is everything above and below that speaks of 24 games. It is frozen,
+with its results: its games, checks and limits stay as they are. Its prompts are
+in commit `54eaf09`, because the engine and its guide have changed since.
+
+Version 2 is a separate set of 14 games. **No model has been run on it yet.**
+Everything in this section was committed before the first attempt.
+
+### Why there is a version 2, and what we knew
+
+- Version 1 was too easy: 79 of 84 attempts of the third pilot succeeded, so it
+  could not show a difference in success.
+- **We also knew the token counts.** In that pilot Smolcade used 30% more
+  tokens per attempt than Phaser (156,000 against 120,000).
+- Since then Smolcade can create and remove things during play, and its guide
+  was rewritten around one complete game. Version 2 measures this newer engine.
+  So a better result than in version 1 would come from the engine, the guide and
+  the games together, and could not be put down to one of them.
+
+The choice of games does not depend on the token counts:
+
+- The kinds of games were fixed by what version 1 left out: shots, waves,
+  things that come and go, scrolling levels, and longer games with several rules
+  acting together. Version 1 avoided them, because Smolcade could not create things during play.
+- All 14 descriptions were written first and all 14 go into the pilot. None was
+  dropped or swapped.
+- The selection rule sees only how often a game succeeds, with both engines added
+  together. It never sees tokens or the difference between the engines.
+
+One thing cannot be ruled out: the people and the model that wrote the games knew the result
+of version 1. That is why each game says which engine it might favour.
+
+### The games of version 2
+
+| Game | What it adds | Might favour |
+|---|---|---|
+| `barrage` | squads of enemies, shots, things to collect, a boss with three phases | Phaser, slightly |
+| `bubbles` | bubbles that pop, fall and are caught, rows that shift | neither |
+| `cavern` | a cave four screens wide, jumping, creatures, crates, keys | Phaser, slightly |
+| `depths` | two floors, monsters, a bag of items, turn by turn | neither |
+| `digger` | falling boulders, monsters, explosions and slime in a scrolling cave | neither |
+| `garden` | weeds, animals, prices and rent, played with the pointer | neither |
+| `kitchen` | orders, cooking times, a belt and impatient customers | neither |
+| `missiles` | rockets that split, chains of blasts, planes, three waves | Phaser, slightly |
+| `rally` | a winding road, traffic, oil, ramps and police | Phaser, slightly |
+| `rocks` | rocks that break up, edges that join, a visitor that shoots | neither |
+| `runner` | a scrolling track, two jumps, ducking, birds and coins | Phaser, slightly |
+| `siege` | defenders, attackers in lanes, energy to collect, three waves | neither |
+| `sparks` | chain reactions of bursts and sparks, three levels | neither |
+| `swarm` | up to about 70 monsters, shots and gems at once, upgrades | Phaser, slightly |
+
+Eight games favour neither engine and six favour Phaser a little. None was
+judged to favour Smolcade. Where games lean, it is because Phaser has seen more
+of them: display objects with depth, cameras, pools of things.
+All games move in fixed steps (`depths` in turns), and most of them in whole squares, so that
+a check can say exactly what is right. This leaves out smooth movement and physics, which
+help neither `move` in Smolcade nor Arcade Physics in Phaser.
+
+"Favours" is a judgement made before any run, not a measurement. How hard the
+games are is a guess as well. They were written for a success rate of 25% to
+85%, by having more rules act together. The pilot will show whether that worked.
+
+Every value that a check looks at is stated in the description. The descriptions
+name no engine and no feature of one.
+
+### The rules of version 2
+
+| Rule | Value |
+|---|---|
+| What counts as success | the [two rules above](#what-counts-as-success), unchanged |
+| An attempt succeeds | only if every hidden check passes, unchanged |
+| Limits per attempt | 40 replies, 2,000,000 tokens, 64,000 tokens per reply, unchanged |
+| Model | `claude-haiku-5-5`, effort `medium`, unchanged |
+| Pilot | 14 games, 3 runs with each engine, 84 attempts |
+| Choosing the games | [the rule below](#how-the-games-are-chosen), unchanged: keep games with 2 to 5 successes in 6, both engines together. If more than 10 are left, take the 10 closest to 3, ties by name |
+| The fallback | if fewer than 10 are left: all 14 games, if 25% to 85% of all attempts succeeded. Otherwise there is no full run |
+| Engine | Smolcade at commit `1c80bde`, Phaser 4.3.0 |
+
+Pilot attempts never count towards the verdict. After the pilot no game, check,
+prompt or limit changes, except a check that is proven wrong. It is then
+corrected for both engines, and the finished games are scored again.
+
+**The engine is pinned.** The commit is in [lib/engine.mjs](lib/engine.mjs). A run
+refuses to start if the engine or `GAMES.md` differs from it. It builds both
+programs itself, and stores the commit and the fingerprints of the programs with
+the results.
+
+### What each engine's agent gets to read
+
+Smolcade's guide is now one complete game, Lawn, with its tests. Phaser's agents
+now get **the same game written for Phaser, with the same two tests**, in place of
+a smaller example. `node prove.mjs fairness` takes both games out of the prompts,
+runs them and their tests. The old document about Pong is gone.
+
+| | Smolcade | Phaser |
+|---|---|---|
+| Example in the prompt | Lawn, complete, in three files | Lawn, complete, in two files |
+| Guide in the prompt | `GAMES.md`, the whole manual | our page about the rig, and Phaser's own core guide for AI agents |
+| Characters in the system prompt | 5,840 | 14,132 |
+| Characters that describe the tools | 1,303 | 2,310 |
+| More to open | nothing | `read_docs`: Phaser's 33 guides. `search_api`: its type definitions |
+| Stopping at walls | `move`, with an example in the guide | Arcade Physics, with an example of the same length in our page, and Phaser's own guide to it |
+| `check` | loads the game and draws the screen as text | the same |
+| `test` | a failure shows its line, the tick and `state` | the same |
+| `sim` | state, everything on screen, events, printed text, a picture as text | state, everything on screen, the log, a picture as text |
+| Letters in the picture | first letter of a thing's name | a letter for each colour, with a list below |
+| Advice on how to work | write all files, then `check` and `test` together | the same |
+| A mistake in the code | file and line, often with a hint how to fix it | file and line, with the browser's message |
+
+The differences that are left, and whom they may help:
+
+- **Phaser's prompt is much longer.** It is read again in every reply, so it costs tokens.
+  Most of it is Phaser's own guide, which we did not shorten. This helps Smolcade
+  in the count of tokens. Phaser users would have it too.
+- **Phaser has documents to open, and Smolcade has none.** They help with questions,
+  and cost tokens only when opened.
+- **The model has seen Phaser before**, and has never seen Smolcade.
+- **`move` stops at walls at any speed.** Arcade Physics can pass through a thin wall
+  when something is very fast. Our page says nothing about this.
+- **Smolcade needs one file more**, because it lists its first things in `game.json`.
+
+**43.0 counts as 43.** Smolcade gives the place of a touch as a decimal number, so
+a list written as text can say `43.0` where JavaScript writes `43`. The
+checks of version 2 read both as the same number, in both engines. It is a matter of
+notation, not of play. Without this, Smolcade's agents could fail games they had built correctly.
+
+### Is the example too close to a game?
+
+An example that is close to a game would give its solution away. We compared Lawn
+with all 14: driving freely over a field, clearing squares by touching them, and
+sowing one with a button. Only `digger` shares anything, since walking into earth
+clears it. Its weight lies on falling boulders, monsters, slime and the exit,
+none of which are in Lawn. No game had to change. Agents of both engines see Lawn, so
+what is left helps both.
+
+The repository also has a platformer and a shooter for Smolcade, in `games/`.
+**Agents never see them.** `cavern` and `runner` are of the same kind as the
+platformer, and `swarm` and `barrage` of the same kind as the shooter. The rules
+differ: ours move in whole squares and fixed steps, with gravity in whole numbers, while those two move
+smoothly and use `move`. The games of version 2 were written before these two
+came to `main`, and nothing was taken from one to the other.
+
+### How the checks of version 2 were tested
+
+1. The author of a game wrote the description, the checks, a correct game for each engine, and
+   broken ones with one small mistake each.
+2. **To find unfair checks**, a fresh agent that saw only the description built
+   the game in Phaser. Its game was scored, and every failed check was judged
+   against the text. The agent also listed what the text left open. Most of these agents also
+   listed the names of the files in this folder, but opened none of them.
+3. **To find lenient checks**, another agent planted new mistakes in the correct
+   games and looked for ones that no check noticed.
+
+| | Found |
+|---|---|
+| Games built from the description alone | 14 of 14 passed every check, on the first try. They pass the later, stricter checks too |
+| Places the text left open | about 100 doubts were listed. Where our games decided something the text did not say, the text now says it. One was a real gap: in `bubbles`, a bubble in the last row when a new row comes |
+| New mistakes planted | 168, 12 in each game |
+| Caught at once | 100 |
+| Got past, although truly wrong | 62. **The checks were too lenient.** 59 of these are caught now |
+| Still get past | 3: one in `rocks` (the last life is lost in the very step that clears the last wave) and two in `bubbles` (a falling frozen bubble drawn as a normal one; 1,500 points in the very step that loses the game). Each needs a very long or very rare game |
+| Make no difference in any game we could find | 6 |
+
+So a game that passes is very probably right, but not certainly. The agent that built the 14
+games is much stronger than the model of the benchmark. Its success shows that
+the descriptions are clear, not that the games are easy.
+
+These agents worked outside the rig, and none was the small model of the benchmark.
+So nobody knows yet how it will do.
+
+## How the checks of version 1 were tested
 
 Before the second pilot, every check was tested in both directions, for the first
 ten games and the 14 new ones.
@@ -530,7 +711,7 @@ who Smolcade is for.
 
 | Favours Smolcade | Favours Phaser |
 |---|---|
-| The games fit what Smolcade can do | Models have seen a lot of Phaser code, and no Smolcade |
+| The games of version 1 fit what Smolcade could do then | Models have seen a lot of Phaser code, and no Smolcade |
 | Its guide is shorter, which saves tokens in every reply | It gets better test tools than Phaser users normally have |
 | Keeping values in `state` is already its style | It has far more documents to read |
 | Speeds are given in pixels per tick first | |
@@ -572,20 +753,27 @@ Endless loops are stopped: at once in Smolcade, after 30 to 60 seconds in Phaser
 
     node prove.mjs
 
-This takes about four minutes and calls no real model. On 25 December 2026 everything
-held:
+This calls no real model. It took 2 minutes and 32 seconds on a Mac with 10 cores that other
+programs kept busy. The aim was 90 seconds, and **that has not been reached**. The proof needs about
+8 minutes of processor time, spread over all cores, so a quiet computer should be faster. We have
+not measured that. On 25 December 2026 everything held:
 
 | What was tried | Smolcade | Phaser |
 |---|---|---|
-| Correct games that pass every check | 24 of 24 | 24 of 24 |
+| Correct games of version 1 that pass every check | 24 of 24 | 24 of 24 |
+| Correct games of version 2 that pass every check | 14 of 14 | 14 of 14 |
 | Correct games written in a second style | 2 of 2 | 2 of 2 |
 | Correct games with the habits seen in the pilots | 2 of 2 | 2 of 2 |
-| Broken games that fail, on the right check | 94 of 94 | 94 of 94 |
+| Broken games of version 1 that fail, on the right check | 94 of 94 | 94 of 94 |
+| Broken games of version 2 that fail, on the right check | 153 of 153 | 153 of 153 |
+
+A broken game is played only against the check that must notice it. If it crashes
+instead of playing wrongly, that does not count. `node prove.mjs siege` proves one game.
 
 The second style lets the engine move things: velocities in Smolcade, Arcade
 Physics in Phaser. It shows that the checks accept more than one way of writing a
 game. Each broken game has one small mistake, the same in both engines. They are
-listed in [solutions/broken.mjs](solutions/broken.mjs).
+listed in [solutions/broken.mjs](solutions/broken.mjs), and for version 2 in `solutions/<game>/broken.mjs`.
 
 It also shows that agent code cannot get out. Whole attempts then run through the
 real Claude Code, and through the API client, against a pretend model on the same
@@ -609,12 +797,13 @@ pilot found two such cases, the third one more. After every run, read the failed
 Needs macOS, Node 22 or later, Rust, Claude Code, and Chromium's headless shell.
 Set `BENCH_CHROMIUM` to its path if Playwright did not install it.
 
-    cargo build --release                       # in the repository root
+    cargo fetch                                 # in the repository root, once; run.mjs builds both programs itself
     cd benchmark
-    cargo build --release --manifest-path driver/Cargo.toml
+    cargo fetch --manifest-path driver/Cargo.toml
     npm ci --ignore-scripts
     node prove.mjs                              # uses no plan and no money
     node run.mjs --runs 40                      # only shows what it would do
+    node run.mjs --runs 3 --games v2            # the pilot of version 2, also only shown
 
 Sign in with `claude auth login` and a claude.ai plan. Then:
 
@@ -622,6 +811,10 @@ Sign in with `claude auth login` and a claude.ai plan. Then:
     node run.mjs --runs 40 --start --name full
     node rescore.mjs pilot                      # after a check was corrected
     node select.mjs pilot-2                     # which games fit the rule
+    node run.mjs --runs 3 --games v2 --start --name v2-pilot
+
+Run it on a quiet computer. On a very busy one a correct game can hit a time
+limit: a command of the agent may take 30 seconds. The hidden checks wait 120 seconds.
 
 Two attempts run at a time; `--parallel` changes that. Running a command again
 continues where it stopped. That needs the same commit and the same version of

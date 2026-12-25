@@ -1,0 +1,21 @@
+{
+ "name": "Rocks",
+ "size": [
+  320,
+  180
+ ],
+ "background": "#101820",
+ "entities": {
+  "text_info": {
+   "pos": [
+    4,
+    4
+   ],
+   "size": [
+    312,
+    10
+   ],
+   "text": "SCORE 0"
+  }
+ }
+}

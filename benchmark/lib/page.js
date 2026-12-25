@@ -67,8 +67,27 @@
   const getContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (type, options) {
     if (type.includes("webgl")) options = { ...options, preserveDrawingBuffer: true };
-    return getContext.call(this, type, options);
+    const context = getContext.call(this, type, options);
+    if (context && type.includes("webgl") && !painted.has(context)) paintOnlyWhatIsSeen(context);
+    return context;
   };
+
+  // Painting without a graphics card is slow, and of many ticks in a row only the last is ever
+  // looked at. So the others run in full, but their triangles are not painted on the screen.
+  // Pictures that a game paints for itself, and pictures that are not cleared each tick, are always painted.
+  let unseen = false;
+  const painted = new WeakSet();
+  function paintOnlyWhatIsSeen(gl) {
+    painted.add(gl);
+    let target = null;
+    const bind = gl.bindFramebuffer.bind(gl);
+    gl.bindFramebuffer = (where, buffer) => { target = buffer; bind(where, buffer); };
+    const skip = () => unseen && target === null && games[0]?.config.clearBeforeRender !== false && !games[0]?.renderer.snapshotState?.callback;
+    for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"]) {
+      const draw = gl[name]?.bind(gl);
+      if (draw) gl[name] = (...args) => { if (!skip()) draw(...args); };
+    }
+  }
 
   function frame() {
     now += FRAME;
@@ -148,19 +167,37 @@
   const check = () => { if (failure) throw new Error(failure); };
 
   window.state = {};
-  window.test = (name, body) => tests.push({ name, body });
-  window.assert = (value, message) => { if (!value) throw new Error(message ?? "assertion failed"); };
-  window.step = (n, input = "none") => {
+  // A game may use these names for functions of its own, so nothing here relies on the globals.
+  const test = (name, body) => tests.push({ name, body });
+  const assert = (value, message) => { if (!value) throw new Error(message ?? "assertion failed"); };
+  const step = (n, input = "none", last = true) => {
     apply(input);
     for (let i = 0; i < n; i++) {
       tick++;
+      unseen = !last || i < n - 1;
       try { frame(); } catch (error) { fail(error); }
       check();
     }
   };
 
+  Object.assign(window, { test, assert, step: (n, input) => step(n, input) });
+
+  // A picture travels as one text, "colour count" for each run of equal pixels. A list of numbers takes 200 ms.
+  const pack = ({ size, pixels }) => {
+    const runs = [];
+    for (let i = 0, start = 0; i < pixels.length; i++) {
+      if (pixels[i + 1] !== pixels[i]) {
+        runs.push(pixels[i], i + 1 - start);
+        start = i + 1;
+      }
+    }
+    return { size, runs: runs.join(" ") };
+  };
+
   const bench = {
     log, tests, describe,
+    helpers: { test, assert, step: (n, input) => step(n, input) },
+    now: () => ({ tick, state: state() }),
     watch() {
       const Game = Phaser.Game;
       Phaser.Game = class extends Game {
@@ -186,11 +223,30 @@
     },
     play({ n = 0, input = "none", trace = false, screen = false }) {
       const states = [];
-      if (trace) for (let i = 0; i < n; i++) { step(1, input); states.push(state()); }
+      if (trace) for (let i = 0; i < n; i++) { step(1, input, i === n - 1); states.push(state()); }
       else { if (n) step(n, input); states.push(state()); }
-      return { states, screen: screen ? bench.screen() : null };
+      return { states, screen: screen ? pack(bench.screen()) : null };
     },
     screen() {
+      const { width, height } = games[0].scale;
+      const { canvas, renderer } = games[0];
+      if (renderer?.gl && canvas.width === width && canvas.height === height) {
+        // Straight from the drawing buffer, bottom row first. Gives the same pixels as the copy below, only faster.
+        const { gl } = renderer;
+        const bound = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+        const data = new Uint8Array(4 * width * height);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, bound);
+        const pixels = [];
+        for (let y = height - 1; y >= 0; y--) {
+          for (let i = 4 * width * y, end = i + 4 * width; i < end; i += 4) pixels.push((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+        }
+        return { size: [width, height], pixels };
+      }
+      return bench.copied();
+    },
+    copied() {
       const { width, height } = games[0].scale;
       const copy = document.createElement("canvas");
       copy.width = width;

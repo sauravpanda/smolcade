@@ -1,0 +1,8 @@
+{
+  "name": "Digger",
+  "size": [320, 180],
+  "background": "#101820",
+  "entities": {
+    "status": { "pos": [4, 4], "size": [312, 12], "color": "#ffffff", "text": "-" }
+  }
+}

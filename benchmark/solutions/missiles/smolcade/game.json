@@ -1,0 +1,10 @@
+{
+  "name": "Missiles",
+  "size": [320, 180],
+  "background": "#101820",
+  "entities": {
+    "text_ammo": {"pos":[4,171],"size":[96,8],"text":"","color":"#ffffff"},
+    "text_wave": {"pos":[112,171],"size":[96,8],"text":"","color":"#ffffff"},
+    "text_score": {"pos":[220,171],"size":[96,8],"text":"","color":"#ffffff"}
+  }
+}

@@ -54,7 +54,7 @@ class Browser {
     });
   }
 
-  send(method, params = {}, sessionId, seconds = 30) {
+  send(method, params = {}, sessionId, seconds = this.patience) {
     if (this.dead) return Promise.reject(new Error("The browser stopped."));
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
@@ -73,15 +73,26 @@ class Browser {
   }
 }
 
-/** Opens games from one folder. Each game gets a page of its own. */
-export function open(folder) {
+/**
+ * prove.mjs plays hundreds of our own games, so there a browser is used again for the
+ * next folder. Real attempts never do this: each one gets a browser of its own.
+ */
+export const reuse = {
+  on: false,
+  spare: [],
+  stop: () => Promise.all(reuse.spare.splice(0).map((browser) => browser.process.stop())),
+};
+
+/** Opens games from one folder. Each game gets a page of its own. After `patience` seconds without an answer a game counts as stuck. */
+export function open(folder, { patience = 30 } = {}) {
   let browser;
   const source = (file) => readFileSync(join(folder, file), "utf8");
 
   async function newGame(seed = 1, { tests = false } = {}) {
     const main = source("main.js");
-    if (!browser || browser.dead) browser = new Browser();
+    if (!browser || browser.dead) browser = reuse.spare.pop() ?? new Browser();
     const mine = browser;
+    mine.patience = patience;
     const { browserContextId } = await mine.send("Target.createBrowserContext");
     const { targetId } = await mine.send("Target.createTarget", { url: "about:blank", browserContextId });
     const { sessionId } = await mine.send("Target.attachToTarget", { targetId, flatten: true });
@@ -125,18 +136,20 @@ export function open(folder) {
       ["__bench.watch()"],
       [main, "main.js"],
       ["__bench.boot()"],
-      ...(tests ? [[source("tests.js"), "tests.js"]] : []),
+      ...(tests ? [[`(({ test, assert, step }) => { ${source("tests.js")}\n})(__bench.helpers)`, "tests.js"]] : []),
     ];
     for (const [script, file] of setup) {
       const { error } = await evaluate(script, { file });
       if (error) { failed = error; break; }
     }
     return {
+      source,
       evaluate,
       failed,
       async play(request) {
         if (failed) return { error: failed };
         const { value, error } = await evaluate(`__bench.play(${JSON.stringify(request)})`);
+        if (value?.screen) value.screen = unpack(value.screen);
         if (error) failed = error;
         return error ? { error } : value;
       },
@@ -146,15 +159,20 @@ export function open(folder) {
       close: () => mine.dead || mine.send("Target.disposeBrowserContext", { browserContextId }).catch(() => {}),
     };
   }
-  return { newGame, close: () => browser?.process.stop() };
+  const close = () => {
+    if (reuse.on && browser && !browser.dead) reuse.spare.push(browser);
+    else return browser?.process.stop();
+  };
+  return { newGame, close };
 }
 
 const COMMANDS = {
   async check({ newGame }) {
     const game = await newGame();
-    const { error } = await game.play({ n: 60 });
+    const { error, screen } = await game.play({ n: 60, screen: true });
     const log = await game.log();
-    return error ? fail(error, log) : [...log, "ok: the game loads and runs"].join("\n");
+    return error ? fail(error, log)
+      : [...log, "ok: the game loads and runs", "The screen after 60 ticks without input:", drawAscii(screen)].join("\n");
   },
 
   async test({ newGame }) {
@@ -170,7 +188,7 @@ const COMMANDS = {
         `(async () => { try { await __bench.tests[${i}].body(); } catch (e) { throw new Error(__bench.describe(e)); } })()`,
         { seconds: 60 });
       if (error) failed++;
-      lines.push(error ? `FAIL  ${name}\n      ${error}` : `pass  ${name}`);
+      lines.push(error ? `FAIL  ${name}\n      ${error}${await where(game, error)}` : `pass  ${name}`);
       await game.close();
     }
     lines.push(failed ? `error: ${failed} of ${lines.length} tests failed` : `${lines.length} passed`);
@@ -217,23 +235,47 @@ const COMMANDS = {
   },
 };
 
+/** The picture as the page packed it, see pack() there. */
+function unpack({ size, runs }) {
+  const numbers = runs.split(" ").map(Number), pixels = [];
+  for (let i = 0; i < numbers.length; i += 2) for (let n = numbers[i + 1]; n > 0; n--) pixels.push(numbers[i]);
+  return { size, pixels };
+}
+
+/** The line of a failed test, and the state it failed in. */
+async function where(game, error) {
+  const line = game.source("tests.js").split("\n")[/tests\.js:(\d+)/.exec(error)?.[1] - 1]?.trim();
+  const { value } = await game.evaluate("__bench.now()");
+  return (line ? `\n      line: ${line}` : "") + (value ? `\n      at tick ${value.tick}, state: ${JSON.stringify(value.state)}` : "");
+}
+
 const fail = (message, log = []) => [...log, `error: ${message}`].join("\n");
 
 function drawAscii({ size: [width, height], pixels }) {
   const columns = 64, cell = width / columns, rows = Math.round(height / cell / 2);
   const background = commonest(pixels);
+  // A letter for each colour, the most used first. Colours of a few pixels, as in text, are only "#".
+  const counts = new Map();
+  for (const p of pixels) if (p !== background) counts.set(p, (counts.get(p) ?? 0) + 1);
+  const letters = new Map([...counts].filter(([, n]) => n >= 30).sort((a, b) => b[1] - a[1]).slice(0, 26)
+    .map(([p], i) => [p, String.fromCharCode(65 + i)]));
   const lines = [];
   for (let r = 0; r < rows; r++) {
     let line = "";
     for (let c = 0; c < columns; c++) {
-      let filled = false;
+      const here = new Map();
       for (let y = Math.floor((r * height) / rows); y < ((r + 1) * height) / rows; y++) {
-        for (let x = Math.floor(c * cell); x < (c + 1) * cell; x++) filled ||= pixels[y * width + x] !== background;
+        for (let x = Math.floor(c * cell); x < (c + 1) * cell; x++) {
+          const p = pixels[y * width + x];
+          if (p !== background) here.set(p, (here.get(p) ?? 0) + 1);
+        }
       }
-      line += filled ? "#" : ".";
+      const [most] = [...here].reduce((best, entry) => (entry[1] > best[1] ? entry : best), [null, 0]);
+      line += most === null ? "." : letters.get(most) ?? "#";
     }
     lines.push(line);
   }
+  if (letters.size) lines.push([...letters].map(([p, letter]) => `${letter} is #${p.toString(16).padStart(6, "0")}`).join(", "));
   return lines.join("\n");
 }
 

@@ -33,10 +33,6 @@ export const FILES = {
 const skills = join(root, "node_modules/phaser/skills");
 const withoutHeader = (markdown) => markdown.replace(/^---\n[\s\S]*?\n---\n/, "").trim();
 const docs = {
-  smolcade: {
-    names: () => ["pong"],
-    read: () => FILES.smolcade.map((f) => `### ${f}\n\n${text(`../games/pong/${f}`)}`).join("\n"),
-  },
   phaser: {
     names: () => readdirSync(skills).filter((name) => existsSync(join(skills, name, "SKILL.md"))),
     read: (name) => withoutHeader(readFileSync(join(skills, name, "SKILL.md"), "utf8")),
@@ -73,9 +69,10 @@ export function toolList(engine) {
     tool("read_file", "Read a file you have written.", object({ file })),
     tool("run", "Run the game without a screen: `check` finds crashes, `test` runs your tests, `sim` plays and shows what happened.",
       object({ command, args: string("Options for sim, separated by spaces") }, ["command"])),
-    tool("read_docs", "Open one of the engine's documents.", object({ name: { type: "string", enum: docs[engine].names() } })),
+    // Smolcade has no more documents: its whole manual is in the prompt.
     ...(engine === "phaser"
-      ? [tool("search_api", "Search Phaser's type definitions for a word or phrase.", object({ query: string("Such as setInteractive") }))]
+      ? [tool("read_docs", "Open one of the engine's documents.", object({ name: { type: "string", enum: docs.phaser.names() } })),
+        tool("search_api", "Search Phaser's type definitions for a word or phrase.", object({ query: string("Such as setInteractive") }))]
       : []),
   ];
 }

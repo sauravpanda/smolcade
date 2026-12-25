@@ -2,24 +2,31 @@
 //
 //     node prove.mjs             everything
 //     node prove.mjs scoring     one part: fairness, statistics, isolation, runners, api or scoring
+//     node prove.mjs swarm       one game: its solutions and its planted mistakes
 import { AsyncLocalStorage } from "node:async_hooks";
+import { once } from "node:events";
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { availableParallelism, homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { format } from "node:util";
-import { prompt } from "./lib/agent.mjs";
+import { Worker } from "node:worker_threads";
+import { FILES, prompt } from "./lib/agent.mjs";
+import { SMOLCADE, changed, pinned } from "./lib/engine.mjs";
+import { plain } from "./lib/twin.mjs";
 import * as phaser from "./lib/phaser.mjs";
 import * as smolcade from "./lib/smolcade.mjs";
 import * as sandbox from "./lib/sandbox.mjs";
-import { CANDIDATES, GAMES, score } from "./lib/score.mjs";
+import { CANDIDATES, GAMES, V2, checkNames, engines, score } from "./lib/score.mjs";
 import { attemptsNeeded, differenceRange, generator, judge, rateRange } from "./lib/stats.mjs";
 import { apiRunner, runners } from "./prove-runners.mjs";
 import { select } from "./select.mjs";
 import { BROKEN, VARIANTS } from "./solutions/broken.mjs";
 
 const ENGINES = ["smolcade", "phaser"];
-const ALL = [...GAMES, ...CANDIDATES];
+const ALL = [...GAMES, ...CANDIDATES, ...V2];
+/** The engines a game has a solution for. Some games of version 2 wait for Smolcade to create objects. */
+const solved = (game) => ENGINES.filter((engine) => existsSync(join(solution(game, engine), MAIN[engine])));
 const MAIN = { smolcade: "main.lua", phaser: "main.js" };
 const solution = (game, engine) => join(import.meta.dirname, "solutions", game, engine);
 const temp = mkdtempSync(join(tmpdir(), "bench-prove-"));
@@ -34,23 +41,49 @@ const lines = new AsyncLocalStorage();
 const print = console.log;
 console.log = (...values) => (lines.getStore() ? lines.getStore().push(format(...values)) : print(...values));
 
-/** Runs jobs a few at a time and keeps their order. */
-async function pool(jobs, size = Math.max(4, availableParallelism() - 2)) {
-  const results = [];
-  let next = 0;
-  await Promise.all(Array.from({ length: size }, async () => {
-    while (next < jobs.length) {
-      const i = next++;
-      results[i] = await jobs[i]();
-    }
-  }));
-  return results;
+/** Scores games in several threads. Each has its own browser, so that starting one costs little. */
+class Scorers {
+  constructor() {
+    this.idle = Array.from({ length: Math.max(4, availableParallelism()) }, () => new Worker(new URL("./lib/score-worker.mjs", import.meta.url)));
+    this.waiting = [];
+  }
+  /** All checks of a game, each on whatever thread is free. The result is the same as from score(). */
+  async score(game, engine, folder, only) {
+    if (only) return this.play(game, engine, folder, only);
+    const names = await checkNames(game);
+    const checks = (await Promise.all(names.map((name) => this.play(game, engine, folder, name)))).flatMap((r) => r.checks);
+    return { success: checks.every((c) => c.passed), passed: checks.filter((c) => c.passed).length, checks };
+  }
+  async play(...job) {
+    const worker = this.idle.pop() ?? await new Promise((ready) => this.waiting.push(ready));
+    worker.postMessage(job);
+    const [{ result, error }] = await once(worker, "message");
+    const next = this.waiting.shift();
+    if (next) next(worker);
+    else this.idle.push(worker);
+    if (error) throw error;
+    return result;
+  }
+  stop() {
+    return Promise.all(this.idle.map((worker) => {
+      worker.postMessage(null);
+      return once(worker, "exit");
+    }));
+  }
 }
 const failed = (result) => result.checks.filter((c) => !c.passed);
 const explain = (result) => failed(result).map((c) => `${c.name}: ${c.why}`).join("\n      ");
 
-async function scoring() {
-  const right = ALL.flatMap((game) => ENGINES.map((engine) => async () => ({
+async function scoring(games = ALL) {
+  const scorers = new Scorers();
+  const score = (...job) => scorers.score(...job);
+  const planted = [...BROKEN];
+  for (const game of V2) {
+    const path = join(import.meta.dirname, "solutions", game, "broken.mjs");
+    if (existsSync(path)) planted.push(...(await import(path)).default.map((entry) => ({ game, ...entry })));
+  }
+  const mine = (list) => list.filter((entry) => games.includes(entry.game));
+  const right = games.flatMap((game) => solved(game).map((engine) => async () => ({
     game, engine, result: await score(game, engine, solution(game, engine)),
   })));
   const changed = (entry, engine) => async () => {
@@ -63,16 +96,18 @@ async function scoring() {
       code = code.replace(find, () => replacement);
     }
     writeFileSync(path, code);
-    return { ...entry, engine, result: await score(entry.game, engine, folder) };
+    // A planted mistake meets the check that must notice it. A harmless change meets them all.
+    return { ...entry, engine, result: await score(entry.game, engine, folder, entry.caughtBy) };
   };
-  const wrong = BROKEN.flatMap((entry) => ENGINES.map((engine) => changed(entry, engine)));
-  const variants = VARIANTS.flatMap((entry) => ENGINES.map((engine) => changed(entry, engine)));
+  const wrong = mine(planted).flatMap((entry) => ENGINES.filter((e) => entry[e]).map((engine) => changed(entry, engine)));
+  const variants = mine(VARIANTS).flatMap((entry) => ENGINES.map((engine) => changed(entry, engine)));
   // The same games built the way each engine moves things by itself.
-  const other = ["smolcade", "phaser"].flatMap((engine) => ["catch", "dodge"].map((game) => async () => ({
+  const other = ["smolcade", "phaser"].flatMap((engine) => ["catch", "dodge"].filter((game) => games.includes(game)).map((game) => async () => ({
     game, engine, result: await score(game, engine, `${solution(game, engine)}-velocity`),
   })));
   const empty = ENGINES.map((engine) => () => score("catch", engine, temp));
-  const results = await pool([...right, ...other, ...variants, ...wrong, ...empty]);
+  const results = await Promise.all([...right, ...other, ...variants, ...wrong, ...empty].map((job) => job()));
+  await scorers.stop();
 
   console.log("\nCorrect games pass every hidden check");
   for (const { game, engine, result } of results.splice(0, right.length)) {
@@ -88,8 +123,9 @@ async function scoring() {
   }
   console.log("\nBroken games fail, on the check that should notice");
   for (const { game, engine, mistake, caughtBy, result } of results.splice(0, wrong.length)) {
-    expect(!result.success && failed(result).some((c) => c.name === caughtBy),
-      `${game}, ${engine}: ${mistake} (${result.passed} of ${result.checks.length} pass)`, `not caught by "${caughtBy}"`);
+    const why = failed(result).find((c) => c.name === caughtBy)?.why;
+    // A game that merely crashes would prove nothing.
+    expect(why && !why.startsWith("the game stopped with"), `${game}, ${engine}: ${mistake}`, why ?? `not caught by "${caughtBy}"`);
   }
   expect(results.every((r) => !r.success && r.passed === 0), "an empty folder passes nothing, in both engines");
 }
@@ -144,11 +180,56 @@ async function isolation() {
   server.close();
 }
 
-function fairness() {
+async function fairness() {
   console.log("\nBoth engines get the same task, and no hints about the checks");
   expect(ALL.every((g) => prompt(g, "smolcade").user === prompt(g, "phaser").user), `the task text is identical for all ${ALL.length} games`);
   const leaks = ALL.flatMap((g) => ENGINES.map((e) => prompt(g, e))).filter((p) => /checks\.mjs|solutions\//.test(p.system + p.user));
   expect(leaks.length === 0, "no prompt mentions the checks or the solutions");
+
+  expect(plain({ list: "43.0,-2.0 1.05 10.50 7" }).list === "43,-2 1.05 10.50 7", "43.0 in a text counts as 43, and no other number changes");
+
+  console.log("\nThe engine is the pinned one, and both guides show the same working game");
+  expect(changed().length === 0, `the engine and its guide are those of commit ${SMOLCADE.slice(0, 7)}`, changed().join(", "));
+  const used = pinned();
+  expect(/^[0-9a-f]{64}$/.test(used.programs.cli) && /^[0-9a-f]{64}$/.test(used.programs.driver) && prompt("catch", "phaser").system.includes(`# Phaser ${used.phaser}`),
+    "both programs were built from it, and a run records their fingerprints");
+  const blocks = (engine, language) => [...prompt("catch", engine).system.matchAll(new RegExp(`\`\`\`${language}\\n([\\s\\S]*?)\`\`\``, "g"))].map((m) => m[1]);
+  const [luaMain, luaWalls, luaTests] = blocks("smolcade", "lua"), [jsMain, jsWalls, jsTests] = blocks("phaser", "js");
+  const lawns = { smolcade: [blocks("smolcade", "json")[0], luaMain, luaTests], phaser: [jsMain, jsTests] };
+  const walls = {
+    smolcade: [
+      '{"name":"Walls","size":[320,180],"background":"#101820","entities":{"player":{"pos":[20,100],"size":[10,10]},"wall1":{"pos":[0,150],"size":[320,30]},"wall2":{"pos":[100,130],"size":[20,20]}}}',
+      `local player, dx = entities.player, 2\nstate.vy = 0\nfunction update()\nstate.vy = state.vy + 0.2\n${luaWalls}\nstate.x, state.y = player.x, player.y\nend`,
+      'test("walls", function() step(90) assert(state.grounded and state.x == 90 and state.y == 140) end)',
+    ],
+    phaser: [
+      `class Walls extends Phaser.Scene {\ncreate() {\nconst box = (x, y, w, h) => this.add.rectangle(x, y, w, h, 0xffffff).setOrigin(0);\n` +
+      `this.player = box(20, 100, 10, 10); this.floor = box(0, 150, 320, 30); this.block = box(100, 130, 20, 20);\n` +
+      `${jsWalls.split("// In update():")[0]}}\nupdate() {\n${jsWalls.split("// In update():")[1]}Object.assign(state, { x: this.player.x, y: this.player.y });\n}\n}\n` +
+      `new Phaser.Game({ width: 320, height: 180, scene: Walls, ${/In the config: (.*)/.exec(jsWalls)[1]} });`,
+      'test("walls", () => { step(90); assert(state.grounded && Math.abs(state.x - 90) < 0.5 && Math.abs(state.y - 140) < 0.5, JSON.stringify(state)); });',
+    ],
+  };
+  for (const engine of ENGINES) {
+    const folder = mkdtempSync(join(temp, "lawn-"));
+    FILES[engine].forEach((file, i) => writeFileSync(join(folder, file), lawns[engine][i]));
+    const [checked, tested] = await Promise.all(["check", "test"].map((name) => engines[engine].command(folder, name, [])));
+    expect(checked.ok && tested.ok && tested.output.includes("2 passed") && checked.output.includes("The screen after 60 ticks"),
+      `${engine}: the game in the guide loads, is drawn and passes its two tests`, checked.output + tested.output);
+    writeFileSync(join(folder, FILES[engine].at(-1)), engine === "phaser" ? 'test("x", () => { step(5); assert(false); });' : 'test("x", function() step(5) assert(false) end)');
+    const wrong = await engines[engine].command(folder, "test", []);
+    expect(!wrong.ok && /line: test\("x"/.test(wrong.output) && /at tick 5, state: \{.*"mowed":4/.test(wrong.output), `${engine}: a failed test shows its line and the state`, wrong.output);
+    FILES[engine].forEach((file, i) => writeFileSync(join(folder, file), walls[engine][i]));
+    const stopped = await engines[engine].command(folder, "test", []);
+    expect(stopped.ok, `${engine}: the guide's example for walls and floors stops a player at both`, stopped.output);
+    // A game may well call its own function step, without breaking the tools.
+    const [main, tests] = FILES[engine].slice(-2);
+    if (engine === "smolcade") writeFileSync(join(folder, "game.json"), lawns.smolcade[0]);
+    writeFileSync(join(folder, tests), lawns[engine].at(-1));
+    writeFileSync(join(folder, main), lawns[engine].at(-2) + ["step", "test", "assert"].map((name) => (engine === "phaser" ? `\nfunction ${name}() {}` : `\nfunction ${name}() end`)).join(""));
+    const own = await engines[engine].command(folder, "test", []);
+    expect(own.ok && own.output.includes("2 passed"), `${engine}: a game may have its own functions step, test and assert`, own.output);
+  }
 }
 
 /** Makes up many benchmarks with a known truth and sees what the rules say. */
@@ -206,6 +287,7 @@ function statistics() {
 try {
   const parts = { fairness, statistics, isolation, runners: () => runners({ expect, temp }), api: () => apiRunner({ expect, temp }), scoring };
   const chosen = process.argv.slice(2);
+  for (const name of chosen) if (ALL.includes(name)) parts[name] = () => scoring([name]);
   for (const name of chosen) if (!(name in parts)) throw new Error(`There is no part called ${name}`);
   await Promise.all(Object.entries(parts).filter(([name]) => !chosen.length || chosen.includes(name)).map(async ([, part]) => {
     const kept = [];

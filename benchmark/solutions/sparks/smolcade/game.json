@@ -1,0 +1,10 @@
+{
+  "name": "Sparks",
+  "size": [320, 180],
+  "background": "#101820",
+  "entities": {
+    "score_text": { "pos": [4, 4], "size": [110, 12], "text": "" },
+    "touches_text": { "pos": [118, 4], "size": [90, 12], "text": "" },
+    "count_text": { "pos": [212, 4], "size": [104, 12], "text": "" }
+  }
+}
