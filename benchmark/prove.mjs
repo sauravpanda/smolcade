@@ -1,4 +1,4 @@
-// Proves that the rig works, without calling a model. Takes about a minute.
+// Proves that the rig works, without calling a model. Takes about five minutes.
 //
 //     node prove.mjs             everything
 //     node prove.mjs scoring     one part: fairness, statistics, isolation, runners or scoring
@@ -10,12 +10,14 @@ import { prompt } from "./lib/agent.mjs";
 import * as phaser from "./lib/phaser.mjs";
 import * as smolcade from "./lib/smolcade.mjs";
 import * as sandbox from "./lib/sandbox.mjs";
-import { GAMES, score } from "./lib/score.mjs";
+import { CANDIDATES, GAMES, score } from "./lib/score.mjs";
 import { attemptsNeeded, differenceRange, generator, judge, rateRange } from "./lib/stats.mjs";
 import { runners } from "./prove-runners.mjs";
+import { select } from "./select.mjs";
 import { BROKEN, VARIANTS } from "./solutions/broken.mjs";
 
 const ENGINES = ["smolcade", "phaser"];
+const ALL = [...GAMES, ...CANDIDATES];
 const MAIN = { smolcade: "main.lua", phaser: "main.js" };
 const solution = (game, engine) => join(import.meta.dirname, "solutions", game, engine);
 const temp = mkdtempSync(join(tmpdir(), "bench-prove-"));
@@ -41,7 +43,7 @@ const failed = (result) => result.checks.filter((c) => !c.passed);
 const explain = (result) => failed(result).map((c) => `${c.name}: ${c.why}`).join("\n      ");
 
 async function scoring() {
-  const right = GAMES.flatMap((game) => ENGINES.map((engine) => async () => ({
+  const right = ALL.flatMap((game) => ENGINES.map((engine) => async () => ({
     game, engine, result: await score(game, engine, solution(game, engine)),
   })));
   const changed = (entry, engine) => async () => {
@@ -137,8 +139,8 @@ async function isolation() {
 
 function fairness() {
   console.log("\nBoth engines get the same task, and no hints about the checks");
-  expect(GAMES.every((g) => prompt(g, "smolcade").user === prompt(g, "phaser").user), "the task text is identical for all 10 games");
-  const leaks = GAMES.flatMap((g) => ENGINES.map((e) => prompt(g, e))).filter((p) => /checks\.mjs|solutions\//.test(p.system + p.user));
+  expect(ALL.every((g) => prompt(g, "smolcade").user === prompt(g, "phaser").user), `the task text is identical for all ${ALL.length} games`);
+  const leaks = ALL.flatMap((g) => ENGINES.map((e) => prompt(g, e))).filter((p) => /checks\.mjs|solutions\//.test(p.system + p.user));
   expect(leaks.length === 0, "no prompt mentions the checks or the solutions");
 }
 
@@ -176,6 +178,14 @@ function statistics() {
   expect(!judge([...made("smolcade", 60, 100), ...made("phaser", 45, 100)]).success, "15 points more success does not");
   expect(judge([...made("smolcade", 90, 45), ...made("phaser", 88, 100)]).cheaper, "equal success with 45% of the tokens counts as a win");
   expect(!judge([...made("smolcade", 70, 45), ...made("phaser", 88, 100)]).success, "fewer tokens with less success does not");
+
+  // Games a to l pass 0, 1, 2 ... 6 of 6 and some more; which engine passes must not matter.
+  const passes6 = { a: 0, b: 1, c: 2, d: 3, e: 4, f: 5, g: 6, h: 3, i: 3, j: 3, k: 3, l: 5, m: 5, n: 5 };
+  const pilot = (first) => Object.entries(passes6).flatMap(([game, n]) =>
+    Array.from({ length: 6 }, (_, i) => ({ game, engine: (i < 3) === first ? "smolcade" : "phaser", success: i < n, tokens: i })));
+  const picked = select(pilot(true)).chosen;
+  expect(picked.join("") === "dhijkceflm", "the pilot keeps the 10 games closest to half, by name when equal, and none outside 2 to 5 of 6", picked.join(""));
+  expect(select(pilot(false)).chosen.join() === picked.join(), "and it makes no difference which engine succeeded");
 }
 
 try {

@@ -69,6 +69,13 @@ export const checks = {
     near(again.bird_y, 90, 20, "bird_y after pressing a");
     near(again.pipe_x, 325, 12, "pipe_x after pressing a");
   },
+  async "starts again with score 0"(g) {
+    const states = await fly(g, 200);
+    same(states.at(-1).score, 1, "the score after the first pair");
+    for (let i = 0; i < 80; i++) await g.step(1);
+    const again = await g.press("a");
+    same([again.over, again.score], [false, 0], "over and score after pressing a");
+  },
   async "ends at the top of the screen"(g) {
     let s = await g.step(1);
     for (let i = 0; i < 20 && !s.over; i++) s = await g.press("a");

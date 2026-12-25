@@ -1,0 +1,442 @@
+{
+ "name": "Gems",
+ "size": [
+  320,
+  180
+ ],
+ "background": "#101820",
+ "entities": {
+  "a_mark": {
+   "pos": [
+    100,
+    16
+   ],
+   "size": [
+    26,
+    26
+   ],
+   "color": "#ffffff",
+   "visible": false
+  },
+  "score": {
+   "pos": [
+    4,
+    40
+   ],
+   "size": [
+    88,
+    14
+   ],
+   "color": "#ffffff",
+   "text": "Score 0"
+  },
+  "moves": {
+   "pos": [
+    4,
+    64
+   ],
+   "size": [
+    88,
+    14
+   ],
+   "color": "#ffffff",
+   "text": "Moves 12"
+  },
+  "gem_1": {
+   "pos": [
+    103,
+    19
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_2": {
+   "pos": [
+    129,
+    19
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_3": {
+   "pos": [
+    155,
+    19
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_4": {
+   "pos": [
+    181,
+    19
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_5": {
+   "pos": [
+    207,
+    19
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_6": {
+   "pos": [
+    233,
+    19
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_7": {
+   "pos": [
+    103,
+    45
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_8": {
+   "pos": [
+    129,
+    45
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_9": {
+   "pos": [
+    155,
+    45
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_10": {
+   "pos": [
+    181,
+    45
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_11": {
+   "pos": [
+    207,
+    45
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_12": {
+   "pos": [
+    233,
+    45
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_13": {
+   "pos": [
+    103,
+    71
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_14": {
+   "pos": [
+    129,
+    71
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_15": {
+   "pos": [
+    155,
+    71
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_16": {
+   "pos": [
+    181,
+    71
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_17": {
+   "pos": [
+    207,
+    71
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_18": {
+   "pos": [
+    233,
+    71
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_19": {
+   "pos": [
+    103,
+    97
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_20": {
+   "pos": [
+    129,
+    97
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_21": {
+   "pos": [
+    155,
+    97
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_22": {
+   "pos": [
+    181,
+    97
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_23": {
+   "pos": [
+    207,
+    97
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_24": {
+   "pos": [
+    233,
+    97
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_25": {
+   "pos": [
+    103,
+    123
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_26": {
+   "pos": [
+    129,
+    123
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_27": {
+   "pos": [
+    155,
+    123
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_28": {
+   "pos": [
+    181,
+    123
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_29": {
+   "pos": [
+    207,
+    123
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_30": {
+   "pos": [
+    233,
+    123
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_31": {
+   "pos": [
+    103,
+    149
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_32": {
+   "pos": [
+    129,
+    149
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_33": {
+   "pos": [
+    155,
+    149
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_34": {
+   "pos": [
+    181,
+    149
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_35": {
+   "pos": [
+    207,
+    149
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  },
+  "gem_36": {
+   "pos": [
+    233,
+    149
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#ffffff"
+  }
+ }
+}

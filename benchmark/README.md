@@ -3,8 +3,10 @@
 **The question.** Does a small AI model make working games more often, or with
 fewer tokens, when it uses Smolcade instead of Phaser?
 
-**Status.** The rig works, and a [pilot](#the-pilot) of 20 attempts has run. The
-games turned out too easy, so there is no answer yet.
+**Status.** There is no answer yet. In the [first pilot](#the-first-pilot) the
+games were too easy. In the [second](#the-second-pilot), only 5 of the 10 games
+needed were suitable, and nearly every failure came from one limit of the rig.
+That limit should be raised before a full run.
 
 ## What counts as success
 
@@ -62,6 +64,34 @@ none needs images, sound, physics or a camera. Phaser is built for those, so the
 result says nothing about games that need them. Pong is left out because
 Smolcade was designed around it.
 
+### The harder candidates
+
+They need the same few things from the engine: rectangles, text, buttons, a
+pointer and a fixed set of objects. They are hard because more rules work
+together, the logic is longer, and the edge cases are exact. All of that is
+written in the descriptions. The last column is our guess, made before any run.
+
+| Game | What is hard about it | Which engine it might favour |
+|---|---|---|
+| [merge](games/merge/spec.md) | sliding tiles that merge once, a stone, taking back | neither |
+| [draughts](games/draughts/spec.md) | forced captures, chains, kings, draws | Phaser: many squares, made in a loop |
+| [reversi](games/reversi/spec.md) | catching in 8 directions, a computer player, passes | Phaser: many squares |
+| [mines](games/mines/spec.md) | opening whole areas, flags, opening around a number | Phaser: 63 squares with text |
+| [gems](games/gems/spec.md) | swaps, lines, falling, several rounds | Phaser: many squares |
+| [kalah](games/kalah/spec.md) | sowing, captures, extra moves, taking back | neither |
+| [snake](games/snake/spec.md) | remembered presses, portals, food places | Phaser: a body that grows |
+| [stack](games/stack/spec.md) | falling pieces, blocked turns, a held piece | Phaser: 96 squares |
+| [chase](games/chase/spec.md) | two ghosts with their own rules, power dots | Phaser: a maze of many parts |
+| [bombs](games/bombs/spec.md) | blasts that set off bombs, crates, monsters | Phaser: a maze of many parts |
+| [lift](games/lift/spec.md) | direction, doors, passengers, waiting times | Smolcade, a little: only ticks and few things to draw |
+| [defend](games/defend/spec.md) | waves, targets, towers that rest, selling | Smolcade, a little: only ticks |
+| [invaders](games/invaders/spec.md) | a marching formation, shields, two waves | Phaser: many objects |
+| [climber](games/climber/spec.md) | exact jumps, a moving platform, late jumps | Smolcade: its own fixed ticks |
+
+Smolcade must list every object in `game.json`, while Phaser code can make them in
+a loop. That is why games with many squares may suit Phaser. All 14 went into
+the pilot, whichever engine they might favour.
+
 ## Fairness rules
 
 - **Same task.** The description and the general rules are the same for both
@@ -79,7 +109,7 @@ Smolcade was designed around it.
 - **No faking.** The checks also look at the screen, so reporting a ball without
   drawing it fails.
 - **Neutral positions.** Phaser places things by their centre and Smolcade by
-  their corner. Five games use centres, four use corners and one uses a grid.
+  their corner. Of the first ten games five use centres, four use corners and one uses a grid. The harder ones mostly use grids.
 - **Hidden checks.** The model is told that hidden tests exist, but never sees
   them. They were written before any run. The commit of the run is stored with its
   results.
@@ -113,7 +143,8 @@ Phaser runs in a real Chromium browser that has no window. The rig replaces the
 page's clock, so one step is exactly one tick of 1/60 second. It also seeds the
 random numbers, sends normal keyboard and mouse events, and reads the picture
 Phaser drew. Smolcade is played through its core with the same inputs. Its
-picture is drawn from its list of rectangles, where text counts as a solid box.
+picture is drawn from its list of rectangles, where text counts as a solid box whose
+colour depends on the text, so that a changed number looks different.
 
 ## How many runs are needed?
 
@@ -132,9 +163,15 @@ We checked this by making up 4,000 benchmarks for each cell, with a known truth:
 |---|---|---|---|---|
 | 20 points better | there is a difference | 82% | 98% | 100% |
 | 20 points better | rule 1 holds | 53% | 51% | 51% |
+| 30 points better | there is a difference | 100% | 100% | 100% |
 | 30 points better | rule 1 holds | 94% | 98% | 100% |
 | equally good | equal, for rule 2 | 30% | 52% | 81% |
 | equally good | rule 1 holds, by luck | 0% | 0% | 0% |
+
+**How big should the full run be?** We recommend 10 games with 40 runs each, 800
+attempts. Even 10 runs per game notice a 30-point difference nearly always, and 20
+runs a 20-point difference. The 40 are needed for rule 2, which must show that the
+engines are equally good. If only the first rule matters, 20 runs are enough.
 
 **In plain words.** If Smolcade is exactly 20 points better, rule 1 is a coin
 flip, whatever the number of runs. Half the time the measured value lands just
@@ -143,7 +180,7 @@ below 20. To pass reliably, the true advantage must be well above 20 points.
 The number of runs is fixed in advance. Nobody may look at half the results and
 decide to stop or go on.
 
-## The pilot
+## The first pilot
 
 On 25 December 2026 we ran each game once with each engine, 20 attempts in all.
 **These results do not count towards the verdict.** They were for finding faults
@@ -180,18 +217,181 @@ prompts and the limits did not change.
 | aims with the part of the paddle that is hit | It missed bounces where the game puts the ball on top of the paddle, because the ball then stays level for one tick. Seen with Smolcade | A level tick is allowed |
 
 Both habits are now part of the proof, in both engines. We read only the games that
-failed, so a check that is too kind could still be hiding.
+failed. Later we also looked for checks that are too kind, see the next section.
+
+## How the checks were tested
+
+Before the second pilot, every check was tested in both directions, for the first
+ten games and the 14 new ones.
+
+**Do they reject correct games?**
+
+- Each check was compared line by line with its description. No check looks at a
+  value that the description does not state.
+- Fresh AI agents wrote each new game in both engines. They saw only the
+  description and the engine's guide, not the checks. All 28 games pass every check.
+- That work found one real fault: Mines promised 10 mines, but one layout had 9.
+  It also found rules that could be read in two ways, which are now stated.
+
+**Do they accept wrong games?**
+
+- Two other agents planted 70 mistakes in the 14 new games, before reading the
+  checks. The checks missed 29 of them. After new checks were added, all 70 are
+  noticed, in both engines.
+- We read games that passed the first pilot and planted 27 mistakes in copies of
+  them. The old checks missed 25. The new ones miss 1.
+- All 20 games of the first pilot still pass, so its result does not change.
+- Games that passed the second pilot showed five more gaps, [listed
+  below](#what-was-changed-after-the-second-pilot).
+
+Most gaps were of three kinds: something not reset in a new game, a number or
+object on the screen that no longer changed, and rules tried in only one place.
+The first ten games got these extra checks, the same for both engines:
+
+| Game | Now also checked |
+|---|---|
+| catch | the score starts again at 0, and the text changes with it |
+| dodge | blocks 1 and 3 are dangerous too, the player is put back, the text changes |
+| breakout | the ball after a miss, that the brick that was hit disappears, lives after a win |
+| crossing | cars 2 to 4 are dangerous too, cars and score are put back, no hop when over |
+| flappy | the score starts again at 0 |
+| sokoban | the number of moves on the screen changes, a pushed box is redrawn |
+| tictactoe | a win with the ninth mark, clearing by a touch beside the board, X and O look different |
+| memory | different numbers look different, a card is turned back |
+| whack | touches just beside the mole, the score starts again at 0, the texts and the mole change |
+| sorter | drops and touches just outside, `b` resets the mistakes, colours, blocks lie above bins |
+
+**What the checks still cannot see.** They compare pictures and cannot read. A
+number that is wrong but changes at the right moment passes, and so does a game
+that writes X for both players in two colours. They also ignore extra things that
+the description does not mention.
+
+## How the games are chosen
+
+This rule was committed before any of the new games was written or run.
+
+1. Write 14 harder candidate games. The easy ones above are out.
+2. Run each candidate 3 times with each engine, 84 attempts in all.
+3. For each game, count how many of its 6 attempts succeed, **with both engines
+   added together**.
+4. Keep the games where 2, 3, 4 or 5 of the 6 succeed.
+5. If more than 10 are left, take the 10 closest to 3 of 6. Ties go by name in
+   the alphabet.
+
+`node select.mjs <run>` applies the rule. **It never looks at the difference
+between the engines or at the tokens**, so it cannot pick games that suit one of
+them. If fewer than 10 games are left, the rule is not loosened.
+
+If a check turns out to be wrong, it is corrected for both engines. The finished
+games of all 6 attempts are then scored again. That is fair because the model never
+sees the checks. If a description has to change, the 6 attempts are run again.
+Pilot attempts never count towards the verdict.
+
+**The price of choosing like this.** The results will describe games of medium
+difficulty for this model only. They say nothing about games that nearly always
+work or nearly never work. With 6 attempts per game the choice is also rough: a
+game that truly works 90% of the time still gets in nearly half the time.
+
+## The second pilot
+
+On 25 December 2026 all 14 candidates ran 3 times with each engine, 84 attempts.
+**These results do not count towards the verdict either.**
+
+**With both engines added together, 18 of 84 attempts succeeded (21%).** It was 23
+before the checks were [corrected](#what-was-changed-after-the-second-pilot).
+
+| Game | Successes of 6 | As first scored | |
+|---|---|---|---|
+| merge | 5 | 5 | fits |
+| reversi | 4 | 4 | fits |
+| gems | 3 | 4 | fits |
+| kalah | 3 | 3 | fits |
+| lift | 3 | 3 | fits |
+| snake | 0 | 2 | does not fit |
+| mines, stack | 0 | 1 | do not fit |
+| bombs, chase, climber, defend, draughts, invaders | 0 | 0 | do not fit |
+
+**Only 5 games fit the rule, and 10 are needed.** The rule was not loosened, and
+the list of games for the full run was not changed.
+
+### Why attempts failed
+
+**60 of the 66 failures were stopped by the limit of 16,000 tokens for one
+reply.** Thinking counts towards it. Each of those attempts ended in its first
+reply, while the model was still thinking or had written only part of its files.
+No finished game was scored.
+
+| | Both engines | Smolcade | Phaser |
+|---|---|---|---|
+| Attempts | 84 | 42 | 42 |
+| Stopped by the reply limit | 60 | 32 | 28 |
+| Finished their game | 24 | 10 | 14 |
+| Finished and correct | 18 | 7 | 11 |
+| Finished and correct, as first scored | 23 | 9 | 14 |
+
+So this pilot mostly measured whether the model gets its first reply done within
+16,000 tokens, not whether it can make the game. **Neither the chosen games nor
+the difference between the engines can be trusted.** The limit also treats the
+engines differently: all 10 Smolcade attempts that finished had first asked for a
+document, which splits the work into two replies. No Phaser attempt did that. The
+model itself allows 128,000 tokens per reply
+([official limits](https://platform.claude.com/docs/en/models/haiku-5-5/overview),
+read on 25 December 2026).
+
+The other six failures are real mistakes. We read each one. In two of them, both
+made with Smolcade, squares hide what should be seen, because Smolcade draws in the
+order of the names. Its guide says so.
+
+### What was changed after the second pilot
+
+No correct game was rejected. A fresh AI agent also read 8 of the 23 games that had
+passed and played them next to our solutions. **Four of the 8 broke a rule of their
+description**, so the checks were still too kind. The descriptions, prompts and
+limits did not change, so no attempt had to be run again. All finished games were
+scored again with `node rescore.mjs pilot-2`. The first results are kept.
+
+| Game | Now also checked, for both engines | Why | Games that fail now |
+|---|---|---|---|
+| gems | the selected gem is marked anywhere on the board, not only in a corner | "mark the selected one". In one game most marks were hidden | 1 Smolcade |
+| stack | the well can be seen | "Draw the well". One game drew only the pieces | 1 Smolcade |
+| snake, chase, lift, defend, invaders | the button for a new game is held down while the game ends, and must not start one | "does nothing during a game". Two snake games started again at once | 2 Phaser |
+| snake, chase | a direction still held at the start of a new game is forgotten | "Directions pressed after the end are not remembered" | the same 2 |
+| mines | `b` still held at the start of a new game changes nothing | "`b` do nothing" after the end, "A new game starts in open mode" | 1 Phaser |
+
+**The changes about held buttons mostly hit Phaser.** Its usual way of reading a key
+keeps an old press until someone asks for it. The descriptions state these rules
+plainly, so they stay.
+
+**This lowered the number of games that fit from 6 to 5**, since Snake fell from 2 to
+0.
+
+### What we propose
+
+1. Raise the limit for one reply from 16,000 to 64,000 tokens, for both engines.
+   The limits of 600,000 tokens and 40 replies per attempt stay.
+2. Run the same 14 games again, 84 attempts, with the same rule for choosing. The
+   second pilot is then ignored, also for games that did badly in it.
+3. If 10 games fit, start the full run with them.
+
+**This may show that the games are too easy again**, because 18 of the 24 finished
+games were correct. Those were mostly the easier ones, so it is not certain. If
+fewer than 10 games fit because most always succeed, small models can make such
+games with both engines. Then the honest question is rule 2, the tokens, and not
+rule 1.
 
 ## Tokens and cost
 
-Measured in the pilot, and multiplied. Harder games will need more.
+The two pilots are measured. The full runs are estimates, from the 24 attempts of
+the second pilot that finished: 71,000 tokens with Phaser, 192,000 with Smolcade,
+and 74 and 100 seconds. With a higher reply limit, hard games will need more.
 
 | Size of run | Attempts | Tokens | Time, 2 at once | Same work at API prices |
 |---|---|---|---|---|
-| Pilot (measured) | 20 | 0.95 million | 6 minutes | $0.11 |
-| 10 runs per game | 200 | 9.5 million | 1 hour | $1.10 |
-| 20 runs per game | 400 | 19 million | 2 hours | $2.30 |
-| 40 runs per game | 800 | 38 million | 4 hours | $4.60 |
+| First pilot (measured) | 20 | 0.95 million | 6 minutes | $0.11 |
+| Second pilot (measured) | 84 | 4.2 million | 51 minutes | $0.80 |
+| 10 runs per game | 200 | 26 million | 2.5 hours | $2.70 |
+| 20 runs per game | 400 | 53 million | 5 hours | $5.40 |
+| 40 runs per game | 800 | 105 million | 10 hours | $10.70 |
 
 The API prices for Haiku 5.5 are $0.10 per million tokens read and $0.50 per
 million written. Cached text costs $0.01 to read again and $0.125 to store
@@ -202,9 +402,9 @@ read on 24 December 2026).
 limits instead. The dollars show what the same work would cost through the API.
 
 **How much of the plan is that?** Claude Code reports whole percentages only. The
-weekly limit stood at 1% before and after the pilot, so the pilot used less than
-about 1 point. 800 attempts would then use less than about 40 points, and probably
-far less.
+weekly limit stood at 1% before and after the second pilot, so 4.2 million tokens
+used less than about 1 point. 800 attempts would then use less than about 25 points,
+and probably far less.
 
 **Why Haiku 5.5.** It is the smallest current Claude model, and small models are
 who Smolcade is for.
@@ -266,15 +466,15 @@ Endless loops are stopped: at once in Smolcade, after 30 to 60 seconds in Phaser
 
     node prove.mjs
 
-This takes about a minute and calls no real model. On 25 December 2026 everything
+This takes about five minutes and calls no real model. On 25 December 2026 everything
 held:
 
 | What was tried | Smolcade | Phaser |
 |---|---|---|
-| Correct games that pass every check | 10 of 10 | 10 of 10 |
+| Correct games that pass every check | 24 of 24 | 24 of 24 |
 | Correct games written in a second style | 2 of 2 | 2 of 2 |
 | Correct game with the habits seen in the pilot | 1 of 1 | 1 of 1 |
-| Broken games that fail, on the right check | 11 of 11 | 11 of 11 |
+| Broken games that fail, on the right check | 93 of 93 | 93 of 93 |
 
 The second style lets the engine move things: velocities in Smolcade, Arcade
 Physics in Phaser. It shows that the checks accept more than one way of writing a
@@ -294,9 +494,9 @@ computer. They show that:
 - only a claude.ai plan is accepted, and no API key is passed on or sent
 - reaching the plan's limit pauses the run, and never counts as a failed game
 
-**Limits of the proof.** The same author wrote the games and the checks. A
-correct game that reads a rule differently could still fail. The pilot found two
-such cases. After every run, read the failed checks by hand.
+**Limits of the proof.** One AI model wrote the descriptions, the checks and the
+games. A correct game that reads a rule differently could still fail. The first
+pilot found two such cases. After every run, read the failed checks by hand.
 
 ## Running it
 
@@ -314,6 +514,8 @@ Sign in with `claude auth login` and a claude.ai plan. Then:
 
     node run.mjs --runs 1 --start --name pilot
     node run.mjs --runs 40 --start --name full
+    node rescore.mjs pilot                      # after a check was corrected
+    node select.mjs pilot-2                     # which games fit the rule
 
 Two attempts run at a time; `--parallel` changes that. Running a command again
 continues where it stopped. That needs the same commit and the same version of

@@ -36,22 +36,32 @@ export function open(folder) {
   return { newGame, close: () => Promise.all([...running].map((stop) => stop())) };
 }
 
-/** Draws the rectangles as the browser player does. Text counts as a solid box. */
+/**
+ * Draws the rectangles as the browser player does. Text becomes a solid box, in
+ * which each character shifts the colour a little, so that 1 and 2 look different.
+ * Text in the colour of what is behind it stays invisible.
+ */
 function paint({ size: [width, height], background, entities }) {
   const color = (text) => parseInt(text.slice(1), 16);
   const pixels = Array(width * height).fill(color(background));
   const shown = Object.values(entities).filter((e) => e.visible);
-  const fill = (x, y, w, h, c) => {
+  const fill = (x, y, w, h, c, shift = 0) => {
     for (let py = Math.max(0, Math.round(y)); py < Math.min(height, Math.round(y + h)); py++) {
-      for (let px = Math.max(0, Math.round(x)); px < Math.min(width, Math.round(x + w)); px++) pixels[py * width + px] = c;
+      for (let px = Math.max(0, Math.round(x)); px < Math.min(width, Math.round(x + w)); px++) {
+        const at = py * width + px;
+        if (pixels[at] !== c) pixels[at] = c ^ shift;
+      }
     }
   };
   for (const e of shown) if (!e.text) fill(e.x, e.y, e.w, e.h, color(e.color));
   for (const e of shown) {
     if (!e.text.trim()) continue;
     const h = Math.min(e.h, e.w / (0.6 * e.text.length));
-    const w = 0.6 * h * e.text.length;
-    fill(e.x + (e.w - w) / 2, e.y + (e.h - h) / 2, w, h, color(e.color));
+    const w = 0.6 * h;
+    const left = e.x + (e.w - w * e.text.length) / 2;
+    [...e.text].forEach((letter, i) => {
+      if (letter !== " ") fill(left + i * w, e.y + (e.h - h) / 2, w, h, color(e.color), letter.codePointAt(0) & 127);
+    });
   }
   return { size: [width, height], pixels };
 }

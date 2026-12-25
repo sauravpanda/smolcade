@@ -63,5 +63,11 @@ export const checks = {
     }
     assert((await at(1, 3)) < 0.5, "the player should no longer be drawn where it started");
     assert((await g.drawn(160, 10, 320, 20)) > 0.001, "the moves should be drawn at the top");
+    // Pushes the first box one square on. Then its old place looks like the player, not like a box.
+    await g.redraws([160, 10, 320, 20], () => walk(g, "UR"), "the number of moves");
+    const look = await g.look();
+    const picture = (c, r) => look(70 + 20 * c, 30 + 20 * r, 14, 14);
+    assert(picture(4, 2) !== picture(4, 1), "the box should be drawn where it was pushed to");
+    assert(picture(3, 2) !== picture(3, 4), "the box should no longer be drawn where it was");
   },
 };

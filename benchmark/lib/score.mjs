@@ -8,6 +8,10 @@ export const engines = { smolcade, phaser };
 export const GAMES = [
   "catch", "dodge", "breakout", "crossing", "flappy", "sokoban", "tictactoe", "memory", "whack", "sorter",
 ];
+/** Harder games. A pilot decides which of them are kept, see the README. */
+export const CANDIDATES = [
+  "merge", "draughts", "reversi", "mines", "gems", "kalah", "snake", "stack", "chase", "bombs", "lift", "defend", "invaders", "climber",
+];
 
 /** A check failed because of the game, not because of the rig. */
 class Fail extends Error {}
@@ -18,6 +22,7 @@ const matches = {
   string: (v) => typeof v === "string",
 };
 function matchesType(value, type) {
+  if (type.listOf) return Array.isArray(value) && value.every((v) => matchesType(v, type.listOf)); // of any length
   if (Array.isArray(type)) return Array.isArray(value) && value.length === type.length && type.every((t, i) => matchesType(value[i], t));
   return matches[type](value);
 }
@@ -69,14 +74,25 @@ class Player {
     }
     return filled / total;
   }
-  /** A text that changes whenever anything in the rectangle looks different. */
-  async picture(x, y, w, h) {
+  /** The screen as it is now: look(x, y, w, h) gives a text that changes whenever anything in that rectangle looks different. */
+  async look() {
     const { screen } = await this.request({ n: 0, screen: true });
-    const rows = [];
-    for (let py = Math.round(y - h / 2); py < y + h / 2; py++) {
-      rows.push(screen.pixels.slice(py * screen.size[0] + Math.round(x - w / 2), py * screen.size[0] + Math.round(x + w / 2)));
-    }
-    return rows.join();
+    return (x, y, w, h) => {
+      const rows = [];
+      for (let py = Math.round(y - h / 2); py < y + h / 2; py++) {
+        rows.push(screen.pixels.slice(py * screen.size[0] + Math.round(x - w / 2), py * screen.size[0] + Math.round(x + w / 2)));
+      }
+      return rows.join();
+    };
+  }
+  async picture(x, y, w, h) {
+    return (await this.look())(x, y, w, h);
+  }
+  /** Something in a rectangle, such as a number, must look different after `change`. */
+  async redraws(area, change, what) {
+    const before = await this.picture(...area);
+    await change();
+    if ((await this.picture(...area)) === before) throw new Fail(`${what} should look different after it changed`);
   }
   async size() {
     return (await this.request({ n: 0, screen: true })).screen.size;

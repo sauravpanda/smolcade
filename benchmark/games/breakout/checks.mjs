@@ -81,6 +81,11 @@ export const checks = {
     for (; s.lives === 3 && ticks < 1500; ticks += 2) s = await g.step(2, dodge());
     same([s.lives, s.over], [2, false], "lives and over after the first miss");
     near(s.ball_y, 138, 8, "ball_y after a miss");
+    const start = await g.step(1);
+    const later1 = await g.step(10);
+    near(later1.ball_x - start.ball_x, 20, 3, "the ball's move right in 10 ticks after a miss");
+    near(later1.ball_y - start.ball_y, -20, 3, "the ball's move down in 10 ticks after a miss");
+    s = later1;
     for (; !s.over && ticks < 5000; ticks += 2) s = await g.step(2, dodge());
     same([s.lives, s.over, s.won], [0, true, false], "lives, over and won after three misses");
     const later = await g.step(30, "left");
@@ -89,13 +94,15 @@ export const checks = {
     same([again.bricks, again.lives, again.over], [10, 3, false], "bricks, lives and over after pressing a");
   },
   async "is won when the last brick is gone"(g) {
-    const s = (await play(g, 15000)).at(-1);
+    let s = await g.step(1);
+    for (let i = 0; i < 750 && s.lives === 3; i++) s = await g.step(2, s.ball_x < 160 ? "right" : "left");
+    s = (await play(g, 15000)).at(-1);
     // The description does not say what `over` is after a win, so it is not checked.
     same([s.bricks, s.won], [0, true], "bricks and won after clearing the bricks");
     const later = await g.step(30);
     near(later.ball_y, s.ball_y, 5, "ball_y after winning");
     const again = await g.press("a");
-    same([again.bricks, again.won], [10, false], "bricks and won after pressing a");
+    same([again.bricks, again.won, again.lives], [10, false, 3], "bricks, won and lives after pressing a");
   },
   async "draws the bricks, the paddle, the ball and the lives"(g) {
     const s = await g.step(10, "right");
@@ -105,5 +112,11 @@ export const checks = {
       assert((await g.drawn(x, y, 40, 6)) > 0.9, `a brick should be drawn at ${x},${y}`);
     }
     assert((await g.drawn(160, 15, 320, 30)) > 0.001, "the lives should be drawn at the top");
+    let ball = s;
+    for (let i = 0; i < 60 && ball.bricks === 10; i++) ball = await g.step(1);
+    await g.step(12);
+    const gone = [];
+    for (const x of [32, 96, 160, 224, 288]) for (const y of [40, 56]) if ((await g.drawn(x, y, 40, 6)) < 0.5) gone.push([x, y]);
+    assert(gone.length === 1 && Math.abs(gone[0][0] - ball.ball_x) < 40, `only the brick that was hit should disappear, got ${JSON.stringify(gone)}`);
   },
 };

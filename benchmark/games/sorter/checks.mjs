@@ -56,6 +56,11 @@ export const checks = {
     s = await drag(g, START[2], [100, 90]);
     at(s.blocks[2], START[2], "block 3 after a drop beside the bins");
     same([s.sorted, s.mistakes], [0, 2], "sorted and mistakes after a drop beside the bins");
+    s = await drag(g, START[0], [BIN[0][0] + 24, BIN[0][1]]);
+    at(s.blocks[0], START[0], "block 1 after a drop just beside its bin");
+    same([s.sorted, s.mistakes], [0, 3], "sorted and mistakes after a drop just beside the bin");
+    s = await g.press("b");
+    same([s.sorted, s.mistakes], [0, 0], "sorted and mistakes after pressing b");
   },
   async "keeps sorted blocks in their bins"(g) {
     await g.step(2);
@@ -68,6 +73,8 @@ export const checks = {
   },
   async "ignores a touch that starts beside the blocks"(g) {
     await g.step(2);
+    same((await g.step(3, "@75,40")).held, 0, "held after touching just beside block 1");
+    await g.step(4);
     await g.step(3, "@110,40");
     let s = await g.step(10, "@160,40");
     same(s.held, 0, "held after sliding onto a block");
@@ -95,6 +102,22 @@ export const checks = {
   async "draws the bins, the blocks and the mistakes"(g) {
     await g.step(2);
     for (const p of [...START, ...BIN]) assert((await g.drawn(...p, 14, 14)) > 0.9, `something should be drawn at ${p}`);
+    // Red, green or blue must be the strongest part of each colour.
+    const colour = async (p) => {
+      const value = Number(await g.picture(...p, 1, 1));
+      const parts = [value >> 16, (value >> 8) & 255, value & 255];
+      return parts.indexOf(Math.max(...parts));
+    };
+    for (const i of [0, 1, 2]) {
+      const name = ["red", "green", "blue"][i];
+      same(await colour(START[i]), i, `the strongest part (0 red, 1 green, 2 blue) of the ${name} block's colour`);
+      same(await colour(BIN[i]), i, `the strongest part (0 red, 1 green, 2 blue) of the ${name} bin's colour`);
+    }
+    await g.step(3, "@60,40");
+    await g.step(3, `@${BIN[1].join(",")}`);
+    same(await colour(BIN[1]), 0, "the strongest part of the colour where the red block is held over the green bin");
+    const top = [40, 10, 80, 20];
+    await g.redraws(top, () => g.step(4), "the number of mistakes");
     await g.step(3, "@60,40");
     await g.step(3, "@110,90");
     assert((await g.drawn(110, 90, 12, 12)) > 0.9, "a held block should be drawn at the pointer");

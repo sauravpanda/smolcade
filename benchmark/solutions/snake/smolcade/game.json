@@ -1,0 +1,254 @@
+{
+ "name": "Snake",
+ "size": [
+  320,
+  180
+ ],
+ "background": "#101820",
+ "entities": {
+  "a_portal1": {
+   "pos": [
+    221,
+    39
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#b065f0"
+  },
+  "a_portal2": {
+   "pos": [
+    81,
+    139
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#b065f0"
+  },
+  "b_wall1": {
+   "pos": [
+    161,
+    39
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#9aa5b1"
+  },
+  "b_wall2": {
+   "pos": [
+    161,
+    59
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#9aa5b1"
+  },
+  "b_wall3": {
+   "pos": [
+    141,
+    139
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#9aa5b1"
+  },
+  "b_wall4": {
+   "pos": [
+    221,
+    119
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#9aa5b1"
+  },
+  "c_food": {
+   "pos": [
+    181,
+    99
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#ff4d5e"
+  },
+  "d_body2": {
+   "pos": [
+    41,
+    19
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#3fbf5f",
+   "visible": false
+  },
+  "d_body3": {
+   "pos": [
+    41,
+    19
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#3fbf5f",
+   "visible": false
+  },
+  "d_body4": {
+   "pos": [
+    41,
+    19
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#3fbf5f",
+   "visible": false
+  },
+  "d_body5": {
+   "pos": [
+    41,
+    19
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#3fbf5f",
+   "visible": false
+  },
+  "d_body6": {
+   "pos": [
+    41,
+    19
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#3fbf5f",
+   "visible": false
+  },
+  "d_body7": {
+   "pos": [
+    41,
+    19
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#3fbf5f",
+   "visible": false
+  },
+  "d_body8": {
+   "pos": [
+    41,
+    19
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#3fbf5f",
+   "visible": false
+  },
+  "d_body9": {
+   "pos": [
+    41,
+    19
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#3fbf5f",
+   "visible": false
+  },
+  "d_body10": {
+   "pos": [
+    41,
+    19
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#3fbf5f",
+   "visible": false
+  },
+  "d_body11": {
+   "pos": [
+    41,
+    19
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#3fbf5f",
+   "visible": false
+  },
+  "d_body12": {
+   "pos": [
+    41,
+    19
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#3fbf5f",
+   "visible": false
+  },
+  "d_body13": {
+   "pos": [
+    41,
+    19
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#3fbf5f",
+   "visible": false
+  },
+  "e_head": {
+   "pos": [
+    101,
+    99
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#ffe14d"
+  },
+  "score": {
+   "pos": [
+    40,
+    3
+   ],
+   "size": [
+    60,
+    12
+   ],
+   "text": "0",
+   "color": "#ffffff"
+  }
+ }
+}
