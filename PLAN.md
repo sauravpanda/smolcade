@@ -32,14 +32,12 @@ Steps 1 and 2 decide whether the approach works.
 
 1. **Build the core for `wasm32-unknown-unknown`: done.** 200 Pong games match
    native exactly. The file is 205 KB compressed.
-2. **Close the known determinism gap.** Lua's `^` operator calls the platform's
-   C `pow`, unlike `math.sin` and friends, which already use `libm`. Route it
-   through `libm`, and check how numbers are turned into text (`..`,
-   `string.format`) for the same problem.
-3. **Prove web and native match.** Record `sim` hashes for several input
-   scripts and seeds. Run them natively on macOS and Linux and in a browser, in CI.
-4. **Draw and play.** Canvas drawing for rectangles and text, a fixed 60 ticks
-   per second whatever the display rate, keyboard, and touch.
+2. **Close the known determinism gap: done.** Powers, number text and table
+   layout no longer depend on the platform.
+3. **Prove web and native match: done locally.** Still to do: build the browser
+   version and run the comparison in CI, once CI runs.
+4. **Draw and play: done.** Keyboard, mouse and touch work at a fixed 60 ticks per
+   second. Still to do: try real phones, Safari and Firefox.
 5. **Close the tooling gap.** `sim --input` and `step` cannot send pointer input,
    so agents cannot test touch controls yet.
 
