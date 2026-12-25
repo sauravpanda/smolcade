@@ -137,3 +137,240 @@ fn seed_controls_the_run() {
     assert_eq!(hash(1), hash(1));
     assert_ne!(hash(1), hash(2));
 }
+
+/// The numbers a script left in `state.out`.
+fn numbers(lua: &str) -> Vec<f64> {
+    let state = run(&format!("state.out = {{}}\n{lua}\nfunction update() end"))
+        .state()
+        .unwrap();
+    let out = state["out"].as_array().unwrap();
+    out.iter().map(|v| v.as_f64().unwrap()).collect()
+}
+
+fn assert_same_bits(got: &[f64], want: &[f64], what: &str) {
+    assert_eq!(got.len(), want.len(), "{what}");
+    for (i, (got, want)) in got.iter().zip(want).enumerate() {
+        assert_eq!(got.to_bits(), want.to_bits(), "{what}, result {i}: {got}");
+    }
+}
+
+#[test]
+fn power_operator_uses_libm_in_every_form() {
+    let want = libm::pow(0.37, 0.4);
+    for source in [
+        "0.37 ^ 0.4", // folded by the compiler
+        "x ^ 0.4",
+        "0.37 ^ y",
+        "x ^ y",
+        "'0.37' ^ y",
+        "math.pow(x, y)",
+    ] {
+        let lua = format!("local x, y = 0.37, 0.4 x = x + 0 y = y + 0 state.out[1] = {source}");
+        assert_same_bits(&numbers(&lua), &[want], source);
+    }
+
+    let lua = "for i = 1, 60 do for j = -30, 30 do
+           state.out[#state.out + 1] = (i / 7) ^ (j / 9)
+         end end";
+    let want: Vec<f64> = (1..=60)
+        .flat_map(|i| (-30..=30).map(move |j| (i, j)))
+        .map(|(i, j)| libm::pow(f64::from(i) / 7.0, f64::from(j) / 9.0))
+        .collect();
+    assert_same_bits(&numbers(lua), &want, "x ^ y");
+
+    assert_same_bits(
+        &numbers("state.out = {2 ^ 3 ^ 2, -2 ^ 2, 2 ^ -1, 2 * 3 ^ 2}"),
+        &[512.0, -4.0, 0.5, 18.0],
+        "precedence",
+    );
+    let error = failure("function update()\n local a = 2 ^ 0.5\n local b = a ^ {}\nend");
+    assert!(error.starts_with("main.lua:3: attempt to"), "{error}");
+}
+
+#[test]
+fn deprecated_math_functions_use_libm() {
+    type Unary = fn(f64) -> f64;
+    let functions: [(&str, Unary); 4] = [
+        ("sinh", libm::sinh),
+        ("cosh", libm::cosh),
+        ("tanh", libm::tanh),
+        ("log10", libm::log10),
+    ];
+    for (name, f) in functions {
+        let lua = format!("for i = 1, 2000 do state.out[i] = math.{name}(i / 97) end");
+        let want: Vec<f64> = (1..=2000).map(|i| f(f64::from(i) / 97.0)).collect();
+        assert_same_bits(&numbers(&lua), &want, name);
+    }
+}
+
+#[test]
+fn text_never_shows_addresses_or_the_sign_of_nan() {
+    let game = run(r#"function update()
+           local t, nan = {}, 0/0
+           state.pointers = string.format("%s|%s|%p|%12p|%-12p|", t, print, t, t, t)
+           state.nan = nan .. " " .. -nan .. " " .. tostring(-nan)
+           state.format = string.format("%f|%+f|%06.2f|%-6g|%G", -nan, nan, -nan, nan, -nan)
+         end"#);
+    let state = game.state().unwrap();
+    assert_eq!(
+        state["pointers"],
+        "table: (hidden)|function: (hidden)|(hidden)|    (hidden)|(hidden)    |"
+    );
+    assert_eq!(state["nan"], "nan nan nan");
+    assert_eq!(state["format"], "nan|nan|   nan|nan   |NAN");
+    assert_eq!(
+        failure("function update() error({}) end"),
+        "table: (hidden)"
+    );
+}
+
+#[test]
+fn hex_floats_do_not_use_the_c_library() {
+    let game = run("function update()
+           state.a = string.format('%a %A %q', 1, 0.1, 5e-324)
+           state.ok = pcall(string.format, '%.3a', 0.1)
+         end");
+    let state = game.state().unwrap();
+    assert_eq!(state["a"], "0x1p+0 0X1.999999999999AP-4 0x1p-1074");
+    assert_eq!(state["ok"], false);
+}
+
+#[test]
+fn binary_strings_are_not_available() {
+    for name in ["pack", "unpack", "packsize", "dump"] {
+        let error = failure(&format!("function update()\n string.{name}('d', 1) end"));
+        let expected = format!("main.lua:2: string.{name}() is not available");
+        assert!(error.starts_with(&expected), "{error}");
+    }
+}
+
+/// Which hole `#t` finds depends on the table's layout, which Lua seeds from
+/// the clock and memory addresses by default.
+#[test]
+fn length_of_tables_with_holes_is_repeatable() {
+    let lua = "local sum = 0
+         for trial = 1, 3000 do
+           local t = {}
+           for k = 1, math.random(3, 40) do
+             local key = math.random(1, 12)
+             if math.random() < 0.5 then key = 'k' .. math.random(1, 40) end
+             if math.random() < 0.4 then t[key] = nil else t[key] = 1 end
+             if math.random() < 0.3 then t[math.random(1, 12)] = nil end
+           end
+           sum = (sum * 31 + #t) % 1000000007
+         end
+         state.sum = sum
+         function update() end";
+    assert_eq!(run(lua).state().unwrap()["sum"], 26752230);
+}
+
+/// When the collector runs depends on object sizes, so scripts must not see it.
+#[test]
+fn garbage_collection_is_not_observable() {
+    for (field, value) in [("__gc", "print"), ("__mode", "'k'")] {
+        let error = failure(&format!(
+            "function update()\n setmetatable({{}}, {{{field} = {value}}}) end"
+        ));
+        let expected = format!("main.lua:2: {field} is not available");
+        assert!(error.starts_with(&expected), "{error}");
+    }
+    let game = run("function update()
+           local t = setmetatable({}, {__index = {a = 1}})
+           state.a = t.a + getmetatable(setmetatable(t, {__index = {}, b = 2})).b
+           setmetatable(t, nil)
+         end");
+    assert_eq!(game.state().unwrap()["a"], 3);
+}
+
+/// Everything that still goes through the C library, on values spread over the
+/// whole range of doubles, plus reading and writing hex floats. The hash was
+/// made on macOS; CI checks it on Linux.
+#[test]
+fn numbers_and_text_match_the_pinned_hash() {
+    let lua = r#"
+         local hash = 0
+         local function add(text)
+           for i = 1, #text do hash = (hash ~ text:byte(i)) * 0x100000001b3 end
+         end
+         local formats = {"%.14g", "%.17g", "%.3f", "%.99f", "%e", "%+.0f", "%#.5G", "%a", "%q"}
+         local function any()
+           return (math.random() - 0.5) * 2.0 ^ math.random(-1080, 1024)
+         end
+         local function near() return math.random(-99999, 99999) / 2 ^ math.random(0, 12) end
+         local function bytes()
+           local t = {}
+           for i = 1, math.random(0, 4) do t[i] = string.char(math.random(0, 3) * 85) end
+           return table.concat(t)
+         end
+         local function trial()
+           for _, x in ipairs({any(), near()}) do
+             for _, f in ipairs(formats) do
+               local text = string.format(f, x)
+               add(text)
+               if f ~= "%q" then add(string.format("%q", tonumber(text))) end
+             end
+             local y = near()
+             add(x .. " " .. x % y .. " " .. math.fmod(x, y) .. " " .. x // y)
+             add(math.sqrt(math.abs(x)) .. " " .. math.floor(y) .. " " .. math.ceil(y))
+             add(string.format("%q", math.abs(y) ^ (y / 1e4)))
+             local m, e = math.frexp(x)
+             add(string.format("%q %d %q", m, e, math.ldexp(m, e - 3)))
+           end
+           -- More digits than a double holds, so reading must round.
+           local digits = {}
+           for d = 1, 30 do digits[d] = math.random(0, 9) end
+           digits = table.concat(digits)
+           add(string.format("%q %q", tonumber("0." .. digits), tonumber("0x1." .. digits)))
+           add(string.format("%q", tonumber(digits .. "e" .. math.random(-340, 280))))
+           local a, b = bytes(), bytes()
+           add(tostring(a < b) .. tostring(a <= b) .. a:upper() .. a:lower())
+         end
+         for c = 0, 255 do
+           for _, class in ipairs({"%a", "%c", "%d", "%g", "%l", "%p", "%s", "%u", "%w", "%x"}) do
+             add(tostring(string.char(c):find(class)))
+           end
+         end
+         function update()
+           for i = 1, 10 do trial() end
+           state.hash = string.format("%016x", hash)
+         end"#;
+    let mut game = Game::new(JSON, lua, 1).unwrap();
+    for _ in 0..80 {
+        game.tick(Input::default()).unwrap();
+    }
+    assert_eq!(game.state().unwrap()["hash"], "bdf673755b5e72e4");
+}
+
+/// Final hashes of Pong runs, made on macOS. CI checks them on Linux.
+#[test]
+fn pong_matches_the_pinned_hashes() {
+    let read = |file| {
+        let games = concat!(env!("CARGO_MANIFEST_DIR"), "/../../games/pong/");
+        std::fs::read_to_string(format!("{games}{file}")).unwrap()
+    };
+    let (json, lua) = (read("game.json"), read("main.lua"));
+    let idle = |_| Input::default();
+    let weave = |tick: u32| Input {
+        buttons: [1, 0, 2, 3][tick as usize / 25 % 4],
+        pointer: None,
+    };
+    let touch = |tick: u32| Input {
+        buttons: 0,
+        pointer: (tick % 200 < 150).then(|| (12.5, f64::from(tick * 7 % 1801) / 10.0)),
+    };
+    type Player = fn(u32) -> Input;
+    let runs: [(u64, u32, Player, u64); 4] = [
+        (1, 600, idle, 0x90e6_9302_d65c_1733),
+        (7, 5_000, weave, 0xfb46_7db6_6224_f21c),
+        (42, 20_000, touch, 0x3508_102d_dbe2_49d3),
+        (u64::MAX, 20_000, weave, 0x3f86_a2cf_f017_e830),
+    ];
+    for (seed, ticks, player, want) in runs {
+        let mut game = Game::new(&json, &lua, seed).unwrap();
+        for tick in 0..ticks {
+            game.tick(player(tick)).unwrap();
+        }
+        let got = game.hash().unwrap();
+        assert_eq!(got, want, "seed {seed}, {ticks} ticks: got {got:#018x}");
+    }
+}

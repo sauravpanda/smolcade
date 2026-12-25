@@ -26,6 +26,12 @@ fn err<T>(message: impl Into<String>) -> mlua::Result<T> {
     Err(mlua::Error::runtime(message.into()))
 }
 
+/// Lua's `^` operator, called from C (see `lua_config.h`).
+#[unsafe(no_mangle)]
+extern "C" fn smolcade_pow(x: f64, y: f64) -> f64 {
+    libm::pow(x, y)
+}
+
 /// Handle given to scripts, so every field access can be checked.
 struct EntityRef {
     name: String,
@@ -288,13 +294,17 @@ fn setup(world: &Shared, budget: &Rc<Cell<u32>>) -> mlua::Result<Lua> {
 
     // libc math functions round differently per platform, so use libm everywhere.
     let math: Table = globals.raw_get("math")?;
-    let unary: [(&str, Unary); 6] = [
+    let unary: [(&str, Unary); 10] = [
         ("sin", libm::sin),
         ("cos", libm::cos),
         ("tan", libm::tan),
         ("asin", libm::asin),
         ("acos", libm::acos),
         ("exp", libm::exp),
+        ("sinh", libm::sinh),
+        ("cosh", libm::cosh),
+        ("tanh", libm::tanh),
+        ("log10", libm::log10),
     ];
     for (name, f) in unary {
         math.raw_set(name, lua.create_function(move |_, x: f64| Ok(f(x)))?)?;
@@ -308,6 +318,15 @@ fn setup(world: &Shared, budget: &Rc<Cell<u32>>) -> mlua::Result<Lua> {
         lua.create_function(|_, (x, base): (f64, Option<f64>)| {
             Ok(base.map_or(libm::log(x), |b| libm::log(x) / libm::log(b)))
         })?,
+    )?;
+    math.raw_set(
+        "pow",
+        lua.create_function(|_, (x, y): (f64, f64)| Ok(libm::pow(x, y)))?,
+    )?;
+    // C leaves the exponent of inf and nan undefined.
+    math.raw_set(
+        "frexp",
+        lua.create_function(|_, x: f64| Ok(libm::frexp(x)))?,
     )?;
 
     let w = world.clone();
