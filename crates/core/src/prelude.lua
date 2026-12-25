@@ -73,6 +73,26 @@ function math.randomseed()
   error("math.randomseed() is not needed: the engine seeds math.random(). Use `smolcade sim --seed N`.", 2)
 end
 
+-- Both show when garbage is collected, which depends on object sizes.
+local raw_setmetatable = setmetatable
+function setmetatable(t, meta)
+  if raw_type(meta) == "table" then
+    for _, field in ipairs({ "__gc", "__mode" }) do
+      if rawget(meta, field) ~= nil then
+        error(field .. " is not available: garbage collection differs between platforms.", 2)
+      end
+    end
+  end
+  return raw_setmetatable(t, meta)
+end
+
+-- Binary data shows the platform: type sizes, byte order, the sign of nan.
+for _, name in ipairs({ "pack", "unpack", "packsize", "dump" }) do
+  string[name] = function()
+    error("string." .. name .. "() is not available: its result depends on the platform.", 2)
+  end
+end
+
 for _, name in ipairs({ "next", "load", "loadfile", "dofile", "collectgarbage", "__random_float" }) do
   _G[name] = nil
 end

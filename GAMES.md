@@ -37,7 +37,7 @@ After each update the engine adds `vx`, `vy` (pixels per tick) to `x`, `y`.
 | `math.random(lo, hi)` | Seeded: the same seed gives the same game |
 | `print(...)` | Debug output, shown by `sim` |
 
-Standard `math`, `string`, `table`, `utf8`, `pairs` and `ipairs` work. There is no `os`, `io` or `require`.
+Standard `math`, `string`, `table`, `utf8`, `pairs` and `ipairs` work. There is no `os`, `io` or `require`. To keep games identical on every platform, `string.pack`, `string.dump`, `__gc` and `__mode` are not available either, and `%p` prints `(hidden)`.
 Reading an unknown name is an error, so declare variables with `local`.
 
 ## tests.lua: how you know it works

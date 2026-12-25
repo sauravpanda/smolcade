@@ -89,16 +89,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "luajit-src"
-version = "210.7.5+63c8f1a"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a98fb6f037124098f4c2283286a0431a4bb0b1d243b90ca1a4d34dd268ea5b96"
-dependencies = [
- "cc",
- "which",
-]
-
-[[package]]
 name = "maybe-dangling"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -135,8 +125,6 @@ dependencies = [
  "cc",
  "cfg-if",
  "libc",
- "lua-src",
- "luajit-src",
  "pkg-config",
 ]
 
@@ -285,7 +273,9 @@ name = "smolcade-core"
 version = "0.0.1"
 dependencies = [
  "libm",
+ "lua-src",
  "mlua",
+ "mlua-sys",
  "serde",
  "serde_json",
 ]
@@ -313,15 +303,6 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
-
-[[package]]
-name = "which"
-version = "8.0.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "02dcfab1bfc27ac683a5d3575510a6790986484b7ff56ccfc0aece0ec490f7db"
-dependencies = [
- "libc",
-]
 
 [[package]]
 name = "windows-link"
