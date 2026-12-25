@@ -1,0 +1,78 @@
+-- Replaces the parts of Lua whose behavior can differ between runs or platforms.
+local raw_next, raw_type, raw_tostring = next, type, tostring
+local floor = math.floor
+
+local function key_less(a, b)
+  local ta, tb = raw_type(a), raw_type(b)
+  if ta ~= tb then return ta < tb end
+  if ta == "number" or ta == "string" then return a < b end
+  return false
+end
+
+-- Stable merge sort. Lua's own sort picks random pivots for large tables.
+local function sort(list, less)
+  less = less or function(a, b) return a < b end
+  local n = #list
+  local from, to = list, {}
+  local width = 1
+  while width < n do
+    for start = 1, n, width * 2 do
+      local mid = math.min(start + width, n + 1)
+      local stop = math.min(start + width * 2, n + 1)
+      local i, j = start, mid
+      for k = start, stop - 1 do
+        if i < mid and (j >= stop or not less(from[j], from[i])) then
+          to[k] = from[i]; i = i + 1
+        else
+          to[k] = from[j]; j = j + 1
+        end
+      end
+    end
+    from, to = to, from
+    width = width * 2
+  end
+  if from ~= list then for i = 1, n do list[i] = from[i] end end
+end
+table.sort = sort
+
+-- Lua's table order depends on a per-process hash seed, so visit keys sorted.
+function pairs(t)
+  local keys = {}
+  for k in raw_next, t do
+    local kind = raw_type(k)
+    if kind ~= "number" and kind ~= "string" then
+      error("pairs() only supports number and string keys, got a " .. kind .. " key", 2)
+    end
+    keys[#keys + 1] = k
+  end
+  sort(keys, key_less)
+  local i = 0
+  return function()
+    i = i + 1
+    while keys[i] ~= nil and t[keys[i]] == nil do i = i + 1 end
+    if keys[i] ~= nil then return keys[i], t[keys[i]] end
+  end
+end
+
+-- Default tostring() leaks memory addresses for tables and functions.
+function tostring(v)
+  local kind = raw_type(v)
+  if kind == "table" or kind == "function" or kind == "userdata" then return "<" .. kind .. ">" end
+  return raw_tostring(v)
+end
+
+local random_float = __random_float
+function math.random(lo, hi)
+  if lo == nil then return random_float() end
+  if hi == nil then lo, hi = 1, lo end
+  lo, hi = floor(lo), floor(hi)
+  if hi < lo then error("math.random(lo, hi) needs lo <= hi, got " .. lo .. ", " .. hi, 2) end
+  return lo + floor(random_float() * (hi - lo + 1))
+end
+function math.randomseed()
+  error("math.randomseed() is not needed: the engine seeds math.random(). Use `smolcade sim --seed N`.", 2)
+end
+
+for _, name in ipairs({ "next", "load", "loadfile", "dofile", "collectgarbage", "__random_float" }) do
+  _G[name] = nil
+end

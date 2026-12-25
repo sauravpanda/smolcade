@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/cli"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.88"
+authors = ["Saurav Panda"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/sauravpanda/smolcade"
+
+[workspace.dependencies]
+smolcade-core = { path = "crates/core", version = "0.0.1" }

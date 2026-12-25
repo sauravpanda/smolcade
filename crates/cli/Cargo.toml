@@ -1,0 +1,16 @@
+[package]
+name = "smolcade"
+description = "A small, deterministic 2D game engine built for AI agents to write games with"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+readme = "../../README.md"
+keywords = ["game-engine", "2d", "deterministic", "lua", "ai-agents"]
+categories = ["game-engines"]
+
+[dependencies]
+smolcade-core.workspace = true
+serde_json = "1"

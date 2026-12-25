@@ -1,0 +1,144 @@
+# Smolcade experiments
+
+What we tested, how, and how sure we can be.
+Measured on 24 December 2026 on one Apple M1 Max running macOS 27.0.1.
+
+| Question | Answer | Evidence |
+|---|---|---|
+| Does the same game always replay the same way? | Yes, on this Mac | 0 of 900 reruns differed |
+| Is it fast enough for agents to test with? | Yes | About 400,000 ticks per second, 6,700 times real time |
+| Did the random spin fix endless rallies? | Yes | Stuck games fell from 98.3% to 0% |
+| Do error messages help fix typos? | Mostly | All 1,000 typos caught; 75.6% got the right suggestion |
+| Will the browser match the native version? | Not tested; one risk found | 9.6% of sampled powers differ between maths libraries |
+| Do agents do better with Smolcade than Phaser? | **Not tested yet** | Milestone 3 in [PLAN.md](PLAN.md) |
+
+Rerun experiments 1 to 4 in about a minute:
+
+    cargo build --release && python3 experiments/run.py
+
+Raw numbers are in [experiments/results.json](experiments/results.json).
+
+## How to read the numbers
+
+**95% range** means: given how much we sampled, the true value is probably in
+this range. A narrow range means a more certain answer. Zero failures never
+proves zero risk, so those results get a range too.
+
+**Control** means a comparison that should come out differently. It shows the
+test is able to notice a problem.
+
+## 1. Does the same game always replay the same way?
+
+**Why it matters.** An agent can only trust a test that gives the same answer
+every time.
+
+**What we did.** Made 100 Pong games, each with its own random seed and button
+presses. Ran each one 10 times, in a new process each time, for 5,000 ticks
+(83 seconds of play). Compared the complete final reports.
+
+**Result.** 0 of 900 reruns differed from the first run of the same game.
+
+**Control.** All 100 games gave different results from each other, so the
+comparison does notice differences.
+
+**Limits.** One computer, one game. It says nothing yet about other systems or
+browsers.
+
+## 2. How fast is it?
+
+**What we did.** Timed 200,000 ticks (55 minutes of play) 40 times, one run at
+a time, including start-up.
+
+| | Ticks per second |
+|---|---|
+| Average | 402,056 |
+| 95% range for the average | 394,779 to 409,333 |
+| Slowest run | 327,468 |
+| Fastest run | 427,382 |
+
+**In plain words.** An hour of Pong takes about half a second to simulate.
+
+**Limits.** Pong is tiny and nothing is drawn. Bigger games will be slower.
+
+## 3. Did the random spin fix endless rallies?
+
+**Why it matters.** A dead-centre hit could start a rally that never ended. The
+fix adds a little random spin to every bounce.
+
+**What we did.** Played the same 300 seeds with the spin and with it removed.
+Each game ran 10 minutes with nobody touching the controls. We called a game
+"stuck" if nobody scored in the last 5 minutes.
+
+| | Without spin | With spin |
+|---|---|---|
+| Stuck games | 295 of 300 (98.3%) | 0 of 300 (0%) |
+| 95% range | 96.2% to 99.3% | 0% to 1.3% |
+| Typical points scored | 15 | 182 |
+| Fewest points in any game | 0 | 150 |
+
+**In plain words.** The two ranges are nowhere near each other, so this is not
+luck. The spin is what stops the rallies.
+
+**Limits.** We recreated the old version by deleting the spin from today's
+code. The original version was never saved. The player never moved, so this
+does not cover every way of playing.
+
+## 4. Do error messages help fix typos?
+
+**Why it matters.** Good errors let an agent fix a mistake in one step.
+
+**What we did.** Made 1,000 random one-slip typos in real names (a letter
+swapped, dropped, added or changed), 250 for each kind of name. Checked what
+the error said.
+
+| The error... | Result | 95% range |
+|---|---|---|
+| caught the mistake | 100% | 99.6% to 100% |
+| gave the right line | 100% | 99.6% to 100% |
+| listed the right name among the valid ones | 100% | 99.6% to 100% |
+| suggested exactly the right name | 75.6% | 72.8% to 78.2% |
+| suggested a **wrong** name | 13.9% | 11.9% to 16.2% |
+
+The other 10.5% got the list of names but no suggestion. Length matters most:
+
+| Real name | Right suggestion | 95% range |
+|---|---|---|
+| 4 letters or more, like `player` | 86.1% | 83.4% to 88.5% |
+| Under 4 letters, like `vx` | 51.8% | 46.2% to 57.3% |
+
+**In plain words.** For short names the guess is close to a coin flip. Typing
+`v` for `vx` suggests `h`. Some of these cannot be guessed by anyone.
+
+**Worth trying.** Give no guess when several names are equally close, since the
+valid names are listed anyway. That should cut the wrong suggestions.
+
+**Limits.** These typos are random. Mistakes made by real models will be
+different, and may be easier or harder.
+
+## 5. Is there a risk to browser and native matching?
+
+**Why it matters.** Milestone 2 needs identical results in both.
+
+**What we did.** Lua's `^` (power) operator uses the maths library of whatever
+system it runs on. The engine's other maths, such as `math.sin`, uses one
+library everywhere. We compared the two on 198,801 powers.
+
+**Result.** 19,138 (9.6%) differed, for example in the 16th decimal place:
+
+    0.37 ^ 0.4 = 0.6718629455476418   (macOS)
+    0.37 ^ 0.4 = 0.6718629455476419   (shared library)
+
+**In plain words.** Differences this small can grow over thousands of ticks and
+make two versions of a game disagree. Pong does not use `^`, but other games
+will.
+
+**Limits.** This shows two libraries disagree. It is not a browser test. The
+inputs were an even grid, not a random sample, so there is no 95% range. This
+was a one-off check and is not part of `run.py`.
+
+## Not proven yet
+
+- That the browser version works or matches. It does not build yet.
+- That results match on Linux, Windows or other Macs.
+- That agents succeed more often with Smolcade. Until the Phaser benchmark
+  runs, this is a hope and not a result.

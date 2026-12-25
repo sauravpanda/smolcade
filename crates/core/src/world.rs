@@ -1,0 +1,233 @@
+use crate::{Error, suggest::hint};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+pub const BUTTONS: [&str; 6] = ["up", "down", "left", "right", "a", "b"];
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GameDef {
+    name: String,
+    size: [f64; 2],
+    #[serde(default = "black")]
+    background: String,
+    entities: BTreeMap<String, EntityDef>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EntityDef {
+    pos: [f64; 2],
+    size: [f64; 2],
+    #[serde(default)]
+    velocity: [f64; 2],
+    #[serde(default = "white")]
+    color: String,
+    #[serde(default = "yes")]
+    visible: bool,
+    #[serde(default)]
+    text: String,
+}
+
+fn black() -> String {
+    "#000000".into()
+}
+fn white() -> String {
+    "#ffffff".into()
+}
+fn yes() -> bool {
+    true
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Entity {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    pub vx: f64,
+    pub vy: f64,
+    pub color: String,
+    pub visible: bool,
+    pub text: String,
+}
+
+impl Entity {
+    pub fn overlaps(&self, o: &Entity) -> bool {
+        self.x < o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y < self.y + self.h
+    }
+}
+
+/// Input for one tick. `buttons` has one bit per entry of [`BUTTONS`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Input {
+    pub buttons: u8,
+    pub pointer: Option<(f64, f64)>,
+}
+
+#[derive(Clone, Debug)]
+pub struct World {
+    pub name: String,
+    pub size: [f64; 2],
+    pub background: String,
+    pub entities: BTreeMap<String, Entity>,
+    pub tick: u64,
+    pub events: Vec<(u64, String)>,
+    pub log: Vec<String>,
+    pub(crate) input: Input,
+    pub(crate) previous_buttons: u8,
+    pub(crate) rng: u64,
+}
+
+impl World {
+    pub(crate) fn parse(json: &str, seed: u64) -> Result<World, Error> {
+        let def: GameDef = serde_json::from_str(json).map_err(|e| json_error(&e))?;
+        let fail = |m: String| Error(format!("game.json: {m}"));
+        if !def.size.iter().all(|v| *v >= 1.0) {
+            return Err(fail(format!(
+                "`size` must be [width, height] of at least 1, got {:?}",
+                def.size
+            )));
+        }
+        check_color(&def.background).map_err(|m| fail(format!("`background`: {m}")))?;
+        let mut entities = BTreeMap::new();
+        for (name, e) in def.entities {
+            check_color(&e.color).map_err(|m| fail(format!("entity `{name}`: {m}")))?;
+            if e.size.iter().any(|v| *v < 0.0) {
+                return Err(fail(format!(
+                    "entity `{name}`: `size` cannot be negative, got {:?}",
+                    e.size
+                )));
+            }
+            entities.insert(
+                name,
+                Entity {
+                    x: e.pos[0],
+                    y: e.pos[1],
+                    w: e.size[0],
+                    h: e.size[1],
+                    vx: e.velocity[0],
+                    vy: e.velocity[1],
+                    color: e.color,
+                    visible: e.visible,
+                    text: e.text,
+                },
+            );
+        }
+        Ok(World {
+            name: def.name,
+            size: def.size,
+            background: def.background,
+            entities,
+            tick: 0,
+            events: vec![],
+            log: vec![],
+            input: Input::default(),
+            previous_buttons: 0,
+            rng: seed,
+        })
+    }
+
+    /// SplitMix64, mapped to [0, 1).
+    pub(crate) fn random(&mut self) -> f64 {
+        self.rng = self.rng.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.rng;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    pub(crate) fn finish_tick(&mut self) {
+        for e in self.entities.values_mut() {
+            e.x += e.vx;
+            e.y += e.vy;
+        }
+        self.previous_buttons = self.input.buttons;
+        self.tick += 1;
+    }
+
+    /// FNV-1a over everything that affects the simulation.
+    pub(crate) fn hash(&self, state_json: &str) -> u64 {
+        let mut h = 0xcbf2_9ce4_8422_2325u64;
+        let mut add = |bytes: &[u8]| {
+            for b in (bytes.len() as u64).to_le_bytes().iter().chain(bytes) {
+                h = (h ^ u64::from(*b)).wrapping_mul(0x100_0000_01b3);
+            }
+        };
+        add(&self.tick.to_le_bytes());
+        add(&self.rng.to_le_bytes());
+        for (name, e) in &self.entities {
+            add(name.as_bytes());
+            for v in [e.x, e.y, e.w, e.h, e.vx, e.vy] {
+                add(&v.to_bits().to_le_bytes());
+            }
+            add(e.color.as_bytes());
+            add(&[u8::from(e.visible)]);
+            add(e.text.as_bytes());
+        }
+        for (tick, name) in &self.events {
+            add(&tick.to_le_bytes());
+            add(name.as_bytes());
+        }
+        add(state_json.as_bytes());
+        h
+    }
+
+    /// Text picture of the screen: each entity is drawn as its first letter.
+    pub fn ascii(&self, columns: usize) -> String {
+        let cell_w = self.size[0] / columns as f64;
+        let cell_h = cell_w * 2.0;
+        let rows = (self.size[1] / cell_h).ceil() as usize;
+        let mut grid = vec![vec!['.'; columns]; rows];
+        for (name, e) in self.entities.iter().filter(|(_, e)| e.visible) {
+            let mark = name.chars().next().unwrap_or('?');
+            for (r, row) in grid.iter_mut().enumerate() {
+                for (c, cell) in row.iter_mut().enumerate() {
+                    let (x, y) = (c as f64 * cell_w, r as f64 * cell_h);
+                    if x < e.x + e.w && e.x < x + cell_w && y < e.y + e.h && e.y < y + cell_h {
+                        *cell = mark;
+                    }
+                }
+            }
+        }
+        grid.into_iter()
+            .map(|r| r.into_iter().collect::<String>() + "\n")
+            .collect()
+    }
+}
+
+pub(crate) fn check_color(c: &str) -> Result<(), String> {
+    let hex = c.strip_prefix('#').unwrap_or("");
+    if hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Ok(());
+    }
+    Err(format!("color must look like \"#ff8800\", got \"{c}\""))
+}
+
+/// Parses "up+a" (or "none") into button bits.
+pub fn parse_buttons(text: &str) -> Result<u8, Error> {
+    if text == "none" {
+        return Ok(0);
+    }
+    text.split('+').try_fold(0, |bits, name| {
+        let i = BUTTONS.iter().position(|b| *b == name);
+        i.map(|i| bits | 1 << i)
+            .ok_or_else(|| Error(format!("Unknown button `{name}`.{}", hint(name, BUTTONS))))
+    })
+}
+
+/// serde lists the valid fields for an unknown one; turn that into a suggestion.
+fn json_error(e: &serde_json::Error) -> Error {
+    let text = e.to_string();
+    let quoted: Vec<&str> = text.split('`').skip(1).step_by(2).collect();
+    let message = match quoted.split_first() {
+        Some((name, options)) if text.starts_with("unknown field") => {
+            format!(
+                "Unknown field `{name}`.{}",
+                hint(name, options.iter().copied())
+            )
+        }
+        _ => text.split(" at line ").next().unwrap_or(&text).to_string(),
+    };
+    Error(format!("game.json:{}:{}: {message}", e.line(), e.column()))
+}
