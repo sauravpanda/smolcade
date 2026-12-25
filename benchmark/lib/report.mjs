@@ -33,6 +33,7 @@ export function report(results, planned = results.length) {
     `- **Tokens:** Smolcade used ${percent(verdict.ratio)} of Phaser's tokens (95% range: ${verdict.ratioRange.map(percent).join(" to ")}).`,
     "",
     results.length < planned ? "**No verdict yet: the run is not complete.**"
+      : planned < games.length * 2 * 10 ? "**No verdict: that needs at least 10 runs per game.**"
       : verdict.better ? "**The claim holds: at least 20 points more success.**"
       : verdict.cheaper ? "**The claim holds: equal success with at most half the tokens.**"
       : "**The claim is not shown. The design should change before features are added.**",
