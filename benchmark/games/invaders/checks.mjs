@@ -1,5 +1,5 @@
 import { tools } from "../../lib/score.mjs";
-import { Twin, apart, byKind, chooser, must } from "../../lib/twin.mjs";
+import { Twin, apart, byKind, chooser, must, endsWhileHeld } from "../../lib/twin.mjs";
 const { assert, same } = tools;
 
 export const shape = {
@@ -226,6 +226,13 @@ export const checks = {
     for (const [n, hold] of [[6, "left+a"], [6, "right+a"], [6, "a"], [12, "right+a"], [6, "right"], [6, "left+a"], [12, "a"], [6, "left+a"], [6, "left"]]) await steps(t, n, hold);
     must(t.model.seen.has("hit in the step of a drop"), "no such hit");
     await steps(t, 3);
+  },
+  async "stays over if b was already down when the game ended"(g) {
+    const t = twin(g);
+    await t.start();
+    await endsWhileHeld(t, "b", 10);
+    await t.act(restart, 3, 2);
+    await steps(t, 2);
   },
   async "draws everything"(g) {
     const t = twin(g);

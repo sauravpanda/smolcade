@@ -665,6 +665,41 @@ export const BROKEN = [
     smolcade: [["entities[\"coin_\" .. i].visible = not state.coins[i]", "if state.coins[i] then entities[\"coin_\" .. i].visible = false end"]],
     phaser: [["view.setVisible(!this.coins[i])", "{ if (this.coins[i]) view.setVisible(false); }"]],
   },
+  {
+    game: "snake",
+    mistake: "a that is already down when the game ends starts a new one",
+    caughtBy: "ignores buttons that were already down when a game ends or starts",
+    smolcade: [["if input.pressed(\"a\") then new_game() end", "if input.down(\"a\") then new_game() end"]],
+    phaser: [["if (pressed.a) this.start();", "if (this.keys.a.isDown) this.start();"]],
+  },
+  {
+    game: "chase",
+    mistake: "a that is already down when the game ends starts a new one",
+    caughtBy: "ignores buttons that were already down when a game ends or starts",
+    smolcade: [["if input.pressed(\"a\") then new_game() end", "if input.down(\"a\") then new_game() end"]],
+    phaser: [["const again = JustDown(this.keys.a);", "const again = this.keys.a.isDown;"]],
+  },
+  {
+    game: "mines",
+    mistake: "b that is still down when a new game starts turns on flag mode",
+    caughtBy: "starts in open mode, even if b is still down from before",
+    smolcade: [["  if input.pressed(\"a\") then new_game() end", "  if input.pressed(\"a\") then\n    new_game()\n    state.flag_mode = input.down(\"b\")\n  end"]],
+    phaser: [["if (pressedA) this.startGame();", "if (pressedA) {\n      this.startGame();\n      state.flag_mode = this.keyB.isDown;\n    }"]],
+  },
+  {
+    game: "stack",
+    mistake: "the well is not drawn",
+    caughtBy: "draws the well, the pieces and the score",
+    smolcade: [["  report()\n  draw()\nend", "  report()\n  draw()\n  entities.a_well.visible = false\nend"]],
+    phaser: [["H * CELL, 0x34465a).setOrigin(0);", "H * CELL, 0x34465a).setOrigin(0).setVisible(false);"]],
+  },
+  {
+    game: "gems",
+    mistake: "only a selected gem in the top row is marked",
+    caughtBy: "draws the gems, the mark, the score and the moves",
+    smolcade: [["mark.visible = s > 0", "mark.visible = s > 0 and s <= 6"]],
+    phaser: [["this.mark.setVisible(s > 0);", "this.mark.setVisible(s > 0 && s <= 6);"]],
+  },
 ];
 
 /** Correct games written another way, as changes to the correct solutions. These must pass. */

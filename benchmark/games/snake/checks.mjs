@@ -1,5 +1,5 @@
 import { tools } from "../../lib/score.mjs";
-import { Twin, apart, byKind, chooser, must } from "../../lib/twin.mjs";
+import { Twin, apart, byKind, chooser, must, endsWhileHeld, restartWhileHeld } from "../../lib/twin.mjs";
 const { assert, same } = tools;
 
 const square = ["number", "number"];
@@ -205,6 +205,14 @@ export const checks = {
     must(t.model.over, "never bit itself");
     await t.act(restart, 3, 2);
     await checkDrawing(g, t.model);
+  },
+  async "ignores buttons that were already down when a game ends or starts"(g) {
+    const t = twin(g);
+    await t.start();
+    await steps(t, "", "", "", "up"); // to a wall
+    await endsWhileHeld(t, "a", 15);
+    await restartWhileHeld(t, "up");
+    await steps(t, "", "", "");
   },
   async "draws the walls, the portals, the food, the snake and the score"(g) {
     const t = twin(g);

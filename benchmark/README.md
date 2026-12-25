@@ -3,8 +3,10 @@
 **The question.** Does a small AI model make working games more often, or with
 fewer tokens, when it uses Smolcade instead of Phaser?
 
-**Status.** The rig works, and a [pilot](#the-pilot) of 20 attempts has run. The
-games turned out too easy, so there is no answer yet.
+**Status.** There is no answer yet. In the [first pilot](#the-first-pilot) the
+games were too easy. In the [second](#the-second-pilot), only 5 of the 10 games
+needed were suitable, and nearly every failure came from one limit of the rig.
+That limit should be raised before a full run.
 
 ## What counts as success
 
@@ -161,9 +163,15 @@ We checked this by making up 4,000 benchmarks for each cell, with a known truth:
 |---|---|---|---|---|
 | 20 points better | there is a difference | 82% | 98% | 100% |
 | 20 points better | rule 1 holds | 53% | 51% | 51% |
+| 30 points better | there is a difference | 100% | 100% | 100% |
 | 30 points better | rule 1 holds | 94% | 98% | 100% |
 | equally good | equal, for rule 2 | 30% | 52% | 81% |
 | equally good | rule 1 holds, by luck | 0% | 0% | 0% |
+
+**How big should the full run be?** We recommend 10 games with 40 runs each, 800
+attempts. Even 10 runs per game notice a 30-point difference nearly always, and 20
+runs a 20-point difference. The 40 are needed for rule 2, which must show that the
+engines are equally good. If only the first rule matters, 20 runs are enough.
 
 **In plain words.** If Smolcade is exactly 20 points better, rule 1 is a coin
 flip, whatever the number of runs. Half the time the measured value lands just
@@ -172,7 +180,7 @@ below 20. To pass reliably, the true advantage must be well above 20 points.
 The number of runs is fixed in advance. Nobody may look at half the results and
 decide to stop or go on.
 
-## The pilot
+## The first pilot
 
 On 25 December 2026 we ran each game once with each engine, 20 attempts in all.
 **These results do not count towards the verdict.** They were for finding faults
@@ -233,6 +241,8 @@ ten games and the 14 new ones.
 - We read games that passed the first pilot and planted 27 mistakes in copies of
   them. The old checks missed 25. The new ones miss 1.
 - All 20 games of the first pilot still pass, so its result does not change.
+- Games that passed the second pilot showed five more gaps, [listed
+  below](#what-was-changed-after-the-second-pilot).
 
 Most gaps were of three kinds: something not reset in a new game, a number or
 object on the screen that no longer changed, and rules tried in only one place.
@@ -282,16 +292,106 @@ difficulty for this model only. They say nothing about games that nearly always
 work or nearly never work. With 6 attempts per game the choice is also rough: a
 game that truly works 90% of the time still gets in nearly half the time.
 
+## The second pilot
+
+On 25 December 2026 all 14 candidates ran 3 times with each engine, 84 attempts.
+**These results do not count towards the verdict either.**
+
+**With both engines added together, 18 of 84 attempts succeeded (21%).** It was 23
+before the checks were [corrected](#what-was-changed-after-the-second-pilot).
+
+| Game | Successes of 6 | As first scored | |
+|---|---|---|---|
+| merge | 5 | 5 | fits |
+| reversi | 4 | 4 | fits |
+| gems | 3 | 4 | fits |
+| kalah | 3 | 3 | fits |
+| lift | 3 | 3 | fits |
+| snake | 0 | 2 | does not fit |
+| mines, stack | 0 | 1 | do not fit |
+| bombs, chase, climber, defend, draughts, invaders | 0 | 0 | do not fit |
+
+**Only 5 games fit the rule, and 10 are needed.** The rule was not loosened, and
+the list of games for the full run was not changed.
+
+### Why attempts failed
+
+**60 of the 66 failures were stopped by the limit of 16,000 tokens for one
+reply.** Thinking counts towards it. Each of those attempts ended in its first
+reply, while the model was still thinking or had written only part of its files.
+No finished game was scored.
+
+| | Both engines | Smolcade | Phaser |
+|---|---|---|---|
+| Attempts | 84 | 42 | 42 |
+| Stopped by the reply limit | 60 | 32 | 28 |
+| Finished their game | 24 | 10 | 14 |
+| Finished and correct | 18 | 7 | 11 |
+| Finished and correct, as first scored | 23 | 9 | 14 |
+
+So this pilot mostly measured whether the model gets its first reply done within
+16,000 tokens, not whether it can make the game. **Neither the chosen games nor
+the difference between the engines can be trusted.** The limit also treats the
+engines differently: all 10 Smolcade attempts that finished had first asked for a
+document, which splits the work into two replies. No Phaser attempt did that. The
+model itself allows 128,000 tokens per reply
+([official limits](https://platform.claude.com/docs/en/models/haiku-5-5/overview),
+read on 25 December 2026).
+
+The other six failures are real mistakes. We read each one. In two of them, both
+made with Smolcade, squares hide what should be seen, because Smolcade draws in the
+order of the names. Its guide says so.
+
+### What was changed after the second pilot
+
+No correct game was rejected. A fresh AI agent also read 8 of the 23 games that had
+passed and played them next to our solutions. **Four of the 8 broke a rule of their
+description**, so the checks were still too kind. The descriptions, prompts and
+limits did not change, so no attempt had to be run again. All finished games were
+scored again with `node rescore.mjs pilot-2`. The first results are kept.
+
+| Game | Now also checked, for both engines | Why | Games that fail now |
+|---|---|---|---|
+| gems | the selected gem is marked anywhere on the board, not only in a corner | "mark the selected one". In one game most marks were hidden | 1 Smolcade |
+| stack | the well can be seen | "Draw the well". One game drew only the pieces | 1 Smolcade |
+| snake, chase, lift, defend, invaders | the button for a new game is held down while the game ends, and must not start one | "does nothing during a game". Two snake games started again at once | 2 Phaser |
+| snake, chase | a direction still held at the start of a new game is forgotten | "Directions pressed after the end are not remembered" | the same 2 |
+| mines | `b` still held at the start of a new game changes nothing | "`b` do nothing" after the end, "A new game starts in open mode" | 1 Phaser |
+
+**The changes about held buttons mostly hit Phaser.** Its usual way of reading a key
+keeps an old press until someone asks for it. The descriptions state these rules
+plainly, so they stay.
+
+**This lowered the number of games that fit from 6 to 5**, since Snake fell from 2 to
+0.
+
+### What we propose
+
+1. Raise the limit for one reply from 16,000 to 64,000 tokens, for both engines.
+   The limits of 600,000 tokens and 40 replies per attempt stay.
+2. Run the same 14 games again, 84 attempts, with the same rule for choosing. The
+   second pilot is then ignored, also for games that did badly in it.
+3. If 10 games fit, start the full run with them.
+
+**This may show that the games are too easy again**, because 18 of the 24 finished
+games were correct. Those were mostly the easier ones, so it is not certain. If
+fewer than 10 games fit because most always succeed, small models can make such
+games with both engines. Then the honest question is rule 2, the tokens, and not
+rule 1.
+
 ## Tokens and cost
 
-Measured in the pilot, and multiplied. Harder games will need more.
+The two pilots are measured. The full runs are estimates, from the 24 attempts of
+the second pilot that finished: 71,000 tokens with Phaser, 192,000 with Smolcade,
+and 74 and 100 seconds. With a higher reply limit, hard games will need more.
 
 | Size of run | Attempts | Tokens | Time, 2 at once | Same work at API prices |
 |---|---|---|---|---|
-| Pilot (measured) | 20 | 0.95 million | 6 minutes | $0.11 |
-| 10 runs per game | 200 | 9.5 million | 1 hour | $1.10 |
-| 20 runs per game | 400 | 19 million | 2 hours | $2.30 |
-| 40 runs per game | 800 | 38 million | 4 hours | $4.60 |
+| First pilot (measured) | 20 | 0.95 million | 6 minutes | $0.11 |
+| Second pilot (measured) | 84 | 4.2 million | 51 minutes | $0.80 |
+| 10 runs per game | 200 | 26 million | 2.5 hours | $2.70 |
+| 20 runs per game | 400 | 53 million | 5 hours | $5.40 |
+| 40 runs per game | 800 | 105 million | 10 hours | $10.70 |
 
 The API prices for Haiku 5.5 are $0.10 per million tokens read and $0.50 per
 million written. Cached text costs $0.01 to read again and $0.125 to store
@@ -302,9 +402,9 @@ read on 24 December 2026).
 limits instead. The dollars show what the same work would cost through the API.
 
 **How much of the plan is that?** Claude Code reports whole percentages only. The
-weekly limit stood at 1% before and after the pilot, so the pilot used less than
-about 1 point. 800 attempts would then use less than about 40 points, and probably
-far less.
+weekly limit stood at 1% before and after the second pilot, so 4.2 million tokens
+used less than about 1 point. 800 attempts would then use less than about 25 points,
+and probably far less.
 
 **Why Haiku 5.5.** It is the smallest current Claude model, and small models are
 who Smolcade is for.
@@ -374,7 +474,7 @@ held:
 | Correct games that pass every check | 24 of 24 | 24 of 24 |
 | Correct games written in a second style | 2 of 2 | 2 of 2 |
 | Correct game with the habits seen in the pilot | 1 of 1 | 1 of 1 |
-| Broken games that fail, on the right check | 88 of 88 | 88 of 88 |
+| Broken games that fail, on the right check | 93 of 93 | 93 of 93 |
 
 The second style lets the engine move things: velocities in Smolcade, Arcade
 Physics in Phaser. It shows that the checks accept more than one way of writing a
@@ -414,6 +514,8 @@ Sign in with `claude auth login` and a claude.ai plan. Then:
 
     node run.mjs --runs 1 --start --name pilot
     node run.mjs --runs 40 --start --name full
+    node rescore.mjs pilot                      # after a check was corrected
+    node select.mjs pilot-2                     # which games fit the rule
 
 Two attempts run at a time; `--parallel` changes that. Running a command again
 continues where it stopped. That needs the same commit and the same version of

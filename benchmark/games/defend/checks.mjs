@@ -1,5 +1,5 @@
 import { tools } from "../../lib/score.mjs";
-import { Twin, apart, byKind, chooser, must } from "../../lib/twin.mjs";
+import { Twin, apart, byKind, chooser, must, endsWhileHeld } from "../../lib/twin.mjs";
 const { assert, same } = tools;
 
 export const shape = {
@@ -178,6 +178,13 @@ export const checks = {
     await t.step({ presses: [touch(1), mode, touch(1)], gap: 1 });
     must(t.model.towers[0].shot === 8, "the new tower did not shoot in step 8");
     await steps(t, 4);
+  },
+  async "stays over if a was already down when the game ended"(g) {
+    const t = twin(g);
+    await t.start();
+    await endsWhileHeld(t, "a", 15);
+    await t.act(newGame, 3, 2);
+    await steps(t, 2);
   },
   async "draws the path, the places, the towers, the enemies and the numbers"(g, restart) {
     let t = twin(g);

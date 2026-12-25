@@ -4,7 +4,7 @@
 //
 // It looks only at both engines added together. It never shows or uses the
 // difference between them, or the tokens.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const WANTED = 10;
@@ -23,7 +23,9 @@ export function select(results) {
 }
 
 if (process.argv[1] === import.meta.filename) {
-  const file = join(import.meta.dirname, "runs", process.argv[2], "results.json");
+  const [first, again] = ["results.json", "rescored.json"].map((name) => join(import.meta.dirname, "runs", process.argv[2], name));
+  const file = existsSync(again) ? again : first;
+  if (file === again) console.log("The games as scored again with corrected checks.");
   const { games, fitting, chosen } = select(JSON.parse(readFileSync(file, "utf8")).results);
   const total = games.reduce((sum, g) => sum + g.passed, 0);
   console.log(`Both engines together: ${total} of ${games.length * 2 * RUNS} attempts succeeded.\n`);

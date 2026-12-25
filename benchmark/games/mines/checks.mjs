@@ -196,6 +196,21 @@ export const checks = {
     must(t.model.flags(1) === 2 && t.model.number(1) === 1, "there are not too many flags");
     await touches(t, 1);
   },
+  async "starts in open mode, even if b is still down from before"(g) {
+    const t = twin(g);
+    await t.start();
+    await t.act(mode);
+    await t.act(mode);
+    await touches(t, 1); // the first square opened never has a mine
+    await touches(t, all.find((i) => t.model.mines[i]));
+    must(t.model.result === "lost", "not lost");
+    await g.step(4, "b");
+    t.model.restart();
+    t.done.push("b and then also a");
+    await g.step(3, "b+a");
+    t.compare(await g.step(4));
+    await touches(t, 1);
+  },
   async "draws the squares, the flags and the mines"(g) {
     const t = twin(g);
     await t.start();

@@ -161,8 +161,10 @@ export const checks = {
     await t.start();
     const check = () => apart(g, byKind(t.model.board, (v) => `a gem of colour ${v}`, (_, i) => centre(i)), 12);
     await check();
-    await g.redraws([...centre(0), 28, 28], () => t.act(touch(0)), "a gem that is selected");
-    await g.redraws([...centre(0), 28, 28], () => t.act(touch(0)), "a gem that is not selected any more");
+    for (const i of [0, 14, 21, 35]) {
+      await g.redraws([...centre(i), 28, 28], () => t.act(touch(i)), `gem ${i + 1}, which is selected,`);
+      await g.redraws([...centre(i), 28, 28], () => t.act(touch(i)), `gem ${i + 1}, which is not selected any more,`);
+    }
     await t.act(touch(0));
     must(!linesOf(swapped(START, 0, 1)).length, "this swap makes a line");
     await g.redraws([...centre(0), 28, 28], () => t.act(touch(1)), "a gem that is not selected any more");

@@ -228,6 +228,8 @@ export const checks = {
       const falling = t.model.piece.map(String);
       return apart(g, byKind(squares, ([c, r]) => (falling.includes(`${c},${r}`) || t.model.well[r][c] !== "." ? "a filled square" : "an empty square"), ([c, r]) => centre(c, r)), 8);
     };
+    // The piece is at the top. Below it only the well is there: its squares, or a line around it.
+    assert((await g.drawn(160, 109, 120, 134)) > 0.002, "the well should be drawn");
     const left = [50, 90, 100, 180];
     await press(t, "a");
     await check();

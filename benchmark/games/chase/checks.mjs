@@ -1,5 +1,5 @@
 import { tools } from "../../lib/score.mjs";
-import { Twin, apart, byKind, chooser, must } from "../../lib/twin.mjs";
+import { Twin, apart, byKind, chooser, must, endsWhileHeld, restartWhileHeld } from "../../lib/twin.mjs";
 const { assert, same } = tools;
 
 const square = ["number", "number"];
@@ -203,6 +203,13 @@ export const checks = {
     for (const c of "DRUUUURLLRRRRRUURRRUDUURRRDDDDLLLURUDLLLLRUDUDUULLLDDRLLLLL") await steps(t, names[c]);
     must(t.model.won && t.model.scared > 0, "the game was not won with scared ghosts");
     await t.act(restart, 3, 2);
+    await steps(t, "", "", "");
+  },
+  async "ignores buttons that were already down when a game ends or starts"(g) {
+    const t = twin(g);
+    await t.start();
+    await endsWhileHeld(t, "a", 15);
+    await restartWhileHeld(t, "up");
     await steps(t, "", "", "");
   },
   async "draws the maze, the dots, the player, the ghosts and the numbers"(g) {

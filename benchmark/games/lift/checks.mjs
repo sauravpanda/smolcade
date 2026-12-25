@@ -1,5 +1,5 @@
 import { tools } from "../../lib/score.mjs";
-import { Twin, chooser, must } from "../../lib/twin.mjs";
+import { Twin, chooser, must, endsWhileHeld } from "../../lib/twin.mjs";
 const { assert, same } = tools;
 
 export const shape = {
@@ -183,6 +183,13 @@ export const checks = {
     await steps(t, 30);
     must(seen(t.model) === before && t.model.score === 0, "the two games do not look the same");
     assert((await g.picture(160, 90, 320, 180)) !== look, "the score should look different when it is 0 again");
+  },
+  async "stays over if a was already down when the game ended"(g) {
+    const t = twin(g);
+    await t.start();
+    await endsWhileHeld(t, "a", 15);
+    await t.act(restart, 3, 2);
+    await steps(t, 2);
   },
   async "draws the buttons, the requests and the lift"(g) {
     const t = twin(g);

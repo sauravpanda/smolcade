@@ -70,6 +70,39 @@ export class Twin {
 }
 
 /**
+ * For games in which the button that starts a new game "does nothing during a
+ * game". From here on nothing is touched until the last step. The button goes down just before
+ * that step and stays down. The game must still be over afterwards.
+ */
+export async function endsWhileHeld(t, button, every) {
+  const isLast = () => {
+    const next = Object.assign(Object.create(Object.getPrototypeOf(t.model)), structuredClone({ ...t.model }));
+    next.step("none");
+    return next.over || next.won;
+  };
+  for (let i = 0; !isLast(); i++) {
+    must(i < 200, "the game never ends");
+    await t.step({ every });
+  }
+  await t.step({ hold: button, every });
+  must(t.model.over || t.model.won, "the game goes on");
+  t.done.push(`still holding ${button}`);
+  t.compare(await t.g.step(10, button));
+  t.done.push(`letting go of ${button}`);
+  t.compare(await t.g.step(5));
+}
+
+/** A direction that goes down after the end and is still down when `a` starts the next game must be forgotten. */
+export async function restartWhileHeld(t, direction) {
+  must(t.model.over || t.model.won, "the game goes on");
+  await t.g.step(4, direction);
+  t.model.restart();
+  t.done.push(`${direction} and then also a`);
+  await t.g.step(3, `${direction}+a`);
+  t.compare(await t.g.step(2));
+}
+
+/**
  * For games in real time. Runs `script`, a list of [ticks, input], and compares
  * every tick. An engine may be a few ticks early or late, so a value counts as
  * wrong only if the model does not have it within 3 ticks either way.
