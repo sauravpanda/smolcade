@@ -301,6 +301,26 @@ end state was compared with the native engine.
 `node experiments/real-browsers.mjs` repeats this. A simulator is not a real phone, so
 speed on phones is still unknown.
 
+## 13. Does the engine need to help with walls?
+
+**What we did.** Two agents built a platformer and a shooter without any help from the
+engine. Both wrote their own wall code, and it passed all their tests. Then movers walked
+at random among random walls, 4,000 walks of five seconds for each row.
+
+| Walks that ended in or behind a wall | Shooter's code | Platformer's code | New `move` |
+|---|---|---|---|
+| Whole numbers, separate walls | 2 | 0 | 0 |
+| Whole numbers, overlapping walls | 31 | 0 | 0 |
+| One decimal, separate walls | 20 | 18 | 0 |
+| One decimal, overlapping walls | 50 | 22 | 0 |
+
+**In plain words.** Wall code written by hand is wrong about 1 time in 200, which its
+author does not notice. `move` was never wrong in 16,000 walks. The table comes from the
+[pull request](https://github.com/sauravpanda/smolcade/pull/22). For this page we ran our
+own check: 3,000 fast moves with decimals into a wall, none of which went through it.
+
+Both games also end the same natively and in the browser build, in 100 of 100 games each.
+
 ## Not proven yet
 
 - That the browser version works on real phones, and that Pong plays well in Safari on

@@ -69,11 +69,13 @@ percentage points higher success rate, or equal success with half the tokens.
 "Equal" means the 95% range rules out Smolcade being 10 or more points worse.
 If neither holds, change the design before adding features.
 
-## 4. Platformer and top-down shooter
+## 4. Platformer and top-down shooter: done
 
 - Done: create and remove objects during play, in an order that stays repeatable.
-- Decide on collision help for platforms, then sprites and sound, only as these
-  two games need them.
+- Done: a platformer and a shooter, in `games/`. They showed a need for one function,
+  `move`, which stops at walls.
+- Sprites and sound: neither game needs them to work, so they wait. Sprites would help
+  most in the shooter, where you cannot see which way the player aims.
 
 ## 5. First public release
 

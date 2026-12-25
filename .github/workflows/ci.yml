@@ -32,6 +32,10 @@ jobs:
       - run: cargo run --locked -- test games/pong
       - run: cargo run --locked -- check games/lawn
       - run: cargo run --locked -- test games/lawn
+      - run: cargo run --locked -- check games/platformer
+      - run: cargo run --locked -- test games/platformer
+      - run: cargo run --locked -- check games/shooter
+      - run: cargo run --locked -- test games/shooter
 
   # The tests pin state hashes, so this also checks that a game plays out the
   # same on every platform.
