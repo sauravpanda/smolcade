@@ -61,7 +61,9 @@ export const checks = {
     let seen = 0;
     for (let i = 3; i < states.length - 8; i++) {
       const [a, b] = [states[i], states[i + 1]];
-      const turned = a.ball_y > 150 && a.ball_y > states[i - 1].ball_y && b.ball_y < a.ball_y;
+      // Some games put the ball on top of the paddle, so it may stay level for one tick.
+      const [y1, y2] = [states[i - 1].ball_y, states[i - 2].ball_y];
+      const turned = a.ball_y > 150 && a.ball_y >= y1 && a.ball_y > y2 && b.ball_y < a.ball_y;
       if (!turned) continue;
       const [c, d] = [states[i + 2], states[i + 7]];
       near((d.ball_y - c.ball_y) / 5, -2, 0.2, "the ball's speed down after the paddle");
@@ -88,7 +90,8 @@ export const checks = {
   },
   async "is won when the last brick is gone"(g) {
     const s = (await play(g, 15000)).at(-1);
-    same([s.bricks, s.won, s.over], [0, true, false], "bricks, won and over after clearing the bricks");
+    // The description does not say what `over` is after a win, so it is not checked.
+    same([s.bricks, s.won], [0, true], "bricks and won after clearing the bricks");
     const later = await g.step(30);
     near(later.ball_y, s.ball_y, 5, "ball_y after winning");
     const again = await g.press("a");

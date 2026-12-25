@@ -13,7 +13,7 @@ import * as sandbox from "./lib/sandbox.mjs";
 import { GAMES, score } from "./lib/score.mjs";
 import { attemptsNeeded, differenceRange, generator, judge, rateRange } from "./lib/stats.mjs";
 import { runners } from "./prove-runners.mjs";
-import { BROKEN } from "./solutions/broken.mjs";
+import { BROKEN, VARIANTS } from "./solutions/broken.mjs";
 
 const ENGINES = ["smolcade", "phaser"];
 const MAIN = { smolcade: "main.lua", phaser: "main.js" };
@@ -44,8 +44,8 @@ async function scoring() {
   const right = GAMES.flatMap((game) => ENGINES.map((engine) => async () => ({
     game, engine, result: await score(game, engine, solution(game, engine)),
   })));
-  const wrong = BROKEN.flatMap((entry, i) => ENGINES.map((engine) => async () => {
-    const folder = join(temp, `broken-${i}-${engine}`);
+  const changed = (entry, engine) => async () => {
+    const folder = mkdtempSync(join(temp, "changed-"));
     cpSync(solution(entry.game, engine), folder, { recursive: true });
     const path = join(folder, MAIN[engine]);
     let code = readFileSync(path, "utf8");
@@ -55,13 +55,15 @@ async function scoring() {
     }
     writeFileSync(path, code);
     return { ...entry, engine, result: await score(entry.game, engine, folder) };
-  }));
+  };
+  const wrong = BROKEN.flatMap((entry) => ENGINES.map((engine) => changed(entry, engine)));
+  const variants = VARIANTS.flatMap((entry) => ENGINES.map((engine) => changed(entry, engine)));
   // The same games built the way each engine moves things by itself.
   const other = ["smolcade", "phaser"].flatMap((engine) => ["catch", "dodge"].map((game) => async () => ({
     game, engine, result: await score(game, engine, `${solution(game, engine)}-velocity`),
   })));
   const empty = ENGINES.map((engine) => () => score("catch", engine, temp));
-  const results = await pool([...right, ...other, ...wrong, ...empty]);
+  const results = await pool([...right, ...other, ...variants, ...wrong, ...empty]);
 
   console.log("\nCorrect games pass every hidden check");
   for (const { game, engine, result } of results.splice(0, right.length)) {
@@ -70,6 +72,10 @@ async function scoring() {
   console.log("\nSo do correct games written another way, with the engine's own movement");
   for (const { game, engine, result } of results.splice(0, other.length)) {
     expect(result.success, `${game}, ${engine}: ${result.passed} of ${result.checks.length}`, explain(result));
+  }
+  console.log("\nAnd correct games with other habits, found in the pilot");
+  for (const { game, engine, change, result } of results.splice(0, variants.length)) {
+    expect(result.success, `${game}, ${engine}: ${change}`, explain(result));
   }
   console.log("\nBroken games fail, on the check that should notice");
   for (const { game, engine, mistake, caughtBy, result } of results.splice(0, wrong.length)) {

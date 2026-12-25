@@ -25,15 +25,16 @@ export function report(results, planned = results.length) {
     "",
     `- **Success:** Smolcade minus Phaser is ${points(verdict.gap)} percentage points (95% range: ${verdict.gapRange.map(points).join(" to ")}).`,
   ];
-  if (games.length > 1) {
+  const enough = planned >= games.length * 2 * 10; // ranges by resampling need several runs per game
+  if (games.length > 1 && enough) {
     const range = resampledRange(results, difference, { games: true });
     lines.push(`- **Other games like these:** the difference could be ${range.map(points).join(" to ")}.`);
   }
   lines.push(
-    `- **Tokens:** Smolcade used ${percent(verdict.ratio)} of Phaser's tokens (95% range: ${verdict.ratioRange.map(percent).join(" to ")}).`,
+    `- **Tokens:** Smolcade used ${percent(verdict.ratio)} of Phaser's tokens${enough ? ` (95% range: ${verdict.ratioRange.map(percent).join(" to ")})` : ""}.`,
     "",
     results.length < planned ? "**No verdict yet: the run is not complete.**"
-      : planned < games.length * 2 * 10 ? "**No verdict: that needs at least 10 runs per game.**"
+      : !enough ? "**No verdict: that needs at least 10 runs per game.**"
       : verdict.better ? "**The claim holds: at least 20 points more success.**"
       : verdict.cheaper ? "**The claim holds: equal success with at most half the tokens.**"
       : "**The claim is not shown. The design should change before features are added.**",
