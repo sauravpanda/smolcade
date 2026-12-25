@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smolcade: compare with native</title>
+<pre id="out" style="font-size: 16px; white-space: pre-wrap">Loading...</pre>
+<script type="module">
+  // Plays every game and sends the hashes to real-browsers.mjs.
+  const out = document.getElementById("out");
+  try {
+    const { loadGame } = await import("/crates/web/smolcade.js");
+    const { GAMES, playGame } = await import("./games.js");
+    const get = (path, as) => fetch(path).then((r) => r[as]());
+    const wasm = await get("/target/wasm32-unknown-unknown/web/smolcade_web.wasm", "arrayBuffer");
+    const files = {};
+    for (const { folder } of GAMES) {
+      files[folder] ??= await Promise.all(
+        ["game.json", "main.lua"].map((f) => get(`/${folder}/${f}`, "text")),
+      );
+    }
+    const hashes = [];
+    const start = performance.now();
+    for (const game of GAMES) {
+      hashes.push(await playGame(loadGame, wasm, files, game));
+      if (hashes.length % 10 === 0) {
+        out.textContent = `${hashes.length} of ${GAMES.length} games`;
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+    }
+    const seconds = (performance.now() - start) / 1000;
+    const body = JSON.stringify({ hashes, seconds });
+    const response = await fetch("/hashes" + location.search, { method: "POST", body });
+    out.textContent = await response.text();
+  } catch (error) {
+    out.textContent = `error: ${error.message}`;
+    fetch("/failed" + location.search, { method: "POST", body: String(error.stack ?? error) });
+  }
+</script>
+</html>

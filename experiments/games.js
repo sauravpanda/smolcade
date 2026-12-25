@@ -1,0 +1,38 @@
+// The games used to compare builds. Works in a browser and in Node.
+
+// Repeatable random numbers, so every browser plays the same games.
+let state = 1;
+const random = (n) => (state = (state * 48271) % 2147483647) % n;
+
+const key = () => ["none", "up", "down"][random(3)];
+const touch = () =>
+  random(4) === 0 ? "none" : `@${random(3201) / 10},${random(18001) / 100}`;
+
+// One game holds each thing in `steps` for a number of ticks, then nothing.
+const make = (kind, folder, count, ticks, held) =>
+  Array.from({ length: count }, (_, i) => ({
+    kind,
+    folder,
+    ticks,
+    seed: i + 1,
+    steps: Array.from({ length: 60 }, () => [held(), 1 + random(90)]),
+  }));
+
+export const GAMES = [
+  ...make("Pong by keyboard", "games/pong", 200, 5000, key),
+  ...make("Pong by touch", "games/pong", 100, 5000, touch),
+  ...make("Maths script", "experiments/maths", 100, 1000, key),
+];
+
+const BITS = { none: 0, up: 1, down: 2 };
+
+// Plays one game in the browser build and returns its state hash.
+export async function playGame(loadGame, wasm, files, { folder, ticks, seed, steps }) {
+  const game = await loadGame(wasm, ...files[folder], BigInt(seed));
+  const inputs = steps.flatMap(([held, count]) => {
+    const input = held[0] === "@" ? [0, held.slice(1).split(",").map(Number)] : [BITS[held], null];
+    return Array(count).fill(input);
+  });
+  for (let t = 0; t < ticks; t++) game.tick(...(inputs[t] ?? [0, null]));
+  return game.hash();
+}
