@@ -1,0 +1,20 @@
+//! Deterministic simulation core. No file system, clock or OS access: callers
+//! pass sources in as strings and drive the game one tick at a time.
+
+mod script;
+mod suggest;
+mod world;
+
+pub use script::{Game, TestResult};
+pub use world::{BUTTONS, Entity, Input, World, parse_buttons};
+
+/// An error meant to be read by the author of a game, human or model.
+#[derive(Debug, Clone)]
+pub struct Error(pub String);
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+impl std::error::Error for Error {}

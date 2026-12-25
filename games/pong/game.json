@@ -1,0 +1,11 @@
+{
+  "name": "Pong",
+  "size": [320, 180],
+  "background": "#101820",
+  "entities": {
+    "player": { "pos": [10, 75], "size": [6, 30], "color": "#4cc9f0" },
+    "rival": { "pos": [304, 75], "size": [6, 30], "color": "#f72585" },
+    "ball": { "pos": [157, 87], "size": [6, 6] },
+    "score": { "pos": [140, 8], "size": [40, 12], "color": "#8899aa", "text": "0 : 0" }
+  }
+}

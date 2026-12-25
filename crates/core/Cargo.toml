@@ -1,0 +1,18 @@
+[package]
+name = "smolcade-core"
+description = "Deterministic simulation core for the Smolcade game engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+readme = "../../README.md"
+keywords = ["game-engine", "2d", "deterministic", "lua", "simulation"]
+categories = ["game-engines"]
+
+[dependencies]
+libm = "0.2"
+mlua = { version = "0.12.3", features = ["lua54", "vendored"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
