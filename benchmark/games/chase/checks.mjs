@@ -42,6 +42,7 @@ class Model {
       if (this.scared > 0) {
         this.score += 10;
         this.ghosts[i] = HOMES[i];
+        this.kept = { [i]: this.ways[i] };
         this.ways[i] = FACES[i];
         this.seen.add("ghost caught");
         continue;
@@ -56,11 +57,14 @@ class Model {
   moveGhost(i) {
     const from = this.ghosts[i];
     const open = Object.keys(WAYS).filter((way) => !wall(next(from, way)));
-    const ways = open.length > 1 ? open.filter((way) => way !== BACK[this.ways[i]]) : open;
+    const allowed = (faced) => (open.length > 1 ? open.filter((way) => way !== BACK[faced]) : open);
     let target = this.player;
     if (i === 1 && this.faces) target = target.map((v, k) => v + 2 * WAYS[this.faces][k]);
     const worth = this.scared > 0 ? (way) => -distance(next(from, way), this.player) : (way) => distance(next(from, way), target);
-    const best = ways.reduce((a, b) => (worth(b) < worth(a) ? b : a));
+    const choose = (faced) => allowed(faced).reduce((a, b) => (worth(b) < worth(a) ? b : a));
+    const best = choose(this.ways[i]);
+    if (this.kept?.[i] && choose(this.kept[i]) !== best) this.seen.add("a caught ghost turns");
+    if (this.kept?.[i]) this.kept = null;
     this.ways[i] = best;
     this.ghosts[i] = next(from, best);
   }
@@ -175,11 +179,12 @@ export const checks = {
   async "scares ghosts with a power dot, and catches them"(g) {
     const t = twin(g);
     await t.start();
-    for (let i = 0; i < 150 && !t.model.seen.has("ghost caught"); i++) {
+    const { pick, chance } = chooser(2);
+    for (let i = 0; i < 400 && !t.model.seen.has("a caught ghost turns"); i++) {
       if (t.model.over || t.model.won) await t.act(restart, 3, 2);
-      await steps(t, best(t.model, 7));
+      await steps(t, chance(0.2) ? pick(["up", "down", "left", "right"]) : best(t.model, 7));
     }
-    must(t.model.seen.has("power dot") && t.model.seen.has("ghost caught"), "no ghost was caught");
+    must(t.model.seen.has("power dot") && t.model.seen.has("a caught ghost turns"), "it never mattered which way a caught ghost faced");
     await steps(t, ..."          ".split(""));
   },
   async "is won when all dots are eaten"(g) {
@@ -190,6 +195,15 @@ export const checks = {
     await g.step(40);
     await t.act(restart, 3, 2);
     await steps(t, "right", "");
+  },
+  async "starts a new game with ghosts that are not scared"(g) {
+    const t = twin(g);
+    await t.start();
+    const names = { U: "up", D: "down", L: "left", R: "right" };
+    for (const c of "DRUUUURLLRRRRRUURRRUDUURRRDDDDLLLURUDLLLLRUDUDUULLLDDRLLLLL") await steps(t, names[c]);
+    must(t.model.won && t.model.scared > 0, "the game was not won with scared ghosts");
+    await t.act(restart, 3, 2);
+    await steps(t, "", "", "");
   },
   async "draws the maze, the dots, the player, the ghosts and the numbers"(g) {
     const t = twin(g);

@@ -31,6 +31,7 @@ class Model {
     this.ring = [...ring];
     let seeds = this.ring[from], at = from;
     this.ring[from] = 0;
+    if (extra) this.seen.add("extra move used");
     if (seeds >= 11) this.seen.add("all the way round");
     while (seeds) {
       at = (at + 1) % 12;
@@ -146,9 +147,28 @@ export const checks = {
       second = !second;
     }
   },
+  async "takes back a sowing that used up an extra move"(g) {
+    const t = twin(g);
+    await t.start();
+    const { pick } = chooser(gameWith((m) => m.seen.has("extra move used")));
+    let done = 0;
+    while (!t.model.winner) {
+      const { extra } = t.model;
+      const house = pick(t.model.choices());
+      await t.act(touch(house));
+      if (!extra || t.model.winner) continue;
+      done++;
+      await t.act(undo);
+      await t.act(touch(house));
+    }
+    must(done, "no extra move was used");
+  },
   async "draws the houses and the stores"(g) {
     const t = twin(g);
     await t.start();
+    await t.act(touch(1));
+    must(t.model.ring[5] === 1, "nothing in the store");
+    await g.redraws([290, 90, 28, 90], () => t.act(undo), "the number of seeds in the store of player 1");
     for (let i = 0; i < 10; i++) assert((await g.drawn(...centre(i), 28, 28)) > 0.9, `house ${i + 1} should be drawn`);
     for (const x of [30, 290]) assert((await g.drawn(x, 90, 28, 90)) > 0.9, `the store at x ${x} should be drawn`);
     const check = () => apart(g, byKind(view(t.model).houses, (n) => `a house with ${n} seeds`, (_, i) => centre(i)), 28);

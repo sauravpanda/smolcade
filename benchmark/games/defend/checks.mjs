@@ -81,7 +81,7 @@ const touch = (place) => ({
   input: `@${centre(place ? PLACES[place - 1] : [12, 0]).join(",")}`, change: (m) => m.touch(place - 1),
 });
 const mode = { input: "b", change: (m) => m.mode() };
-const restart = { input: "a", change: (m) => (m.over || m.won) && m.restart() };
+const newGame = { input: "a", change: (m) => (m.over || m.won) && m.restart() };
 
 async function steps(t, n, ...presses) {
   for (let i = 0; i < n && !t.model.over && !t.model.won; i++) await t.step({ presses: i ? [] : presses });
@@ -120,11 +120,12 @@ export const checks = {
   async "lets enemies walk the path, and is over without lives"(g) {
     const t = twin(g);
     await t.start();
+    await steps(t, 1, mode); // so that the game ends in sell mode
     while (!t.model.over) await steps(t, 1);
     const s = await g.step(40);
     same([s.steps, s.over], [t.model.steps, true], "steps and over after the end");
     await t.act(touch(1), 3, 2);
-    await t.act(restart, 3, 2);
+    await t.act(newGame, 3, 2);
     await steps(t, 7, touch(1));
   },
   async "shoots at the enemy that is furthest along, and earns money"(g) {
@@ -153,7 +154,7 @@ export const checks = {
     await build(t, 1, 1, 4, 6, 6, 2, 4, 3, 2, 5);
     must(t.model.won, "not won");
     await t.act(mode, 3, 2);
-    await t.act(restart, 3, 2);
+    await t.act(newGame, 3, 2);
     await steps(t, 6, touch(4), touch(2));
   },
   async "follows every rule with random touches"(g) {
@@ -161,15 +162,25 @@ export const checks = {
     await t.start();
     const { below, chance } = chooser(3);
     for (let i = 0; i < 200; i++) {
-      if (t.model.over || t.model.won) await t.act(restart, 3, 2);
+      if (t.model.over || t.model.won) await t.act(newGame, 3, 2);
       const presses = [];
       if (chance(t.model.selling ? 0.6 : 0.08)) presses.push(mode);
       if (chance(0.5)) presses.push(touch(below(7)));
       await steps(t, 1, ...presses);
     }
   },
-  async "draws the path, the places, the towers, the enemies and the numbers"(g) {
+  async "lets a tower that was sold and built again shoot at once"(g) {
     const t = twin(g);
+    await t.start();
+    await steps(t, 6, touch(1));
+    await steps(t, 1, mode);
+    must(t.model.towers[0].shot === 7, "the tower did not shoot in step 7");
+    await t.step({ presses: [touch(1), mode, touch(1)], gap: 1 });
+    must(t.model.towers[0].shot === 8, "the new tower did not shoot in step 8");
+    await steps(t, 4);
+  },
+  async "draws the path, the places, the towers, the enemies and the numbers"(g, restart) {
+    let t = twin(g);
     await t.start();
     const top = [160, 15, 320, 30];
     const check = () => {
@@ -181,6 +192,12 @@ export const checks = {
       }, 16);
     };
     await check();
+    await steps(t, 1, touch(1), touch(2));
+    await steps(t, 1, mode, touch(1));
+    await check();
+    g = await restart(1);
+    t = twin(g);
+    await t.start();
     assert((await g.drawn(...top)) > 0.001, "the money and the lives should be drawn above the field");
     await g.redraws(top, () => steps(t, 1, touch(1)), "the money");
     await steps(t, 7);

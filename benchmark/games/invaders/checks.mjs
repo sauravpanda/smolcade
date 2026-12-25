@@ -105,6 +105,7 @@ class Model {
       this.bombs.push([c, r + 1]);
     }
     if (hit) {
+      if (this.steps % 6 === 0) this.seen.add("hit in the step of a drop");
       this.lives--;
       this.shots = [];
       this.bombs = [];
@@ -219,6 +220,13 @@ export const checks = {
     }
     must(t.model.seen.has("marched into a shot"), "no invader marched into a shot");
   },
+  async "removes the bomb that is dropped in the step of a hit"(g) {
+    const t = twin(g);
+    await t.start();
+    for (const [n, hold] of [[6, "left+a"], [6, "right+a"], [6, "a"], [12, "right+a"], [6, "right"], [6, "left+a"], [12, "a"], [6, "left+a"], [6, "left"]]) await steps(t, n, hold);
+    must(t.model.seen.has("hit in the step of a drop"), "no such hit");
+    await steps(t, 3);
+  },
   async "draws everything"(g) {
     const t = twin(g);
     await t.start();
@@ -239,6 +247,8 @@ export const checks = {
       const squares = Array.from({ length: 240 }, (_, i) => [i % 20, Math.floor(i / 20)]);
       return apart(g, byKind(squares, named, ([c, r]) => centre(c, r)), 12);
     };
+    const shield = [...centre(SHIELDS[1], 9), 12, 12];
+    const look = await g.picture(...shield);
     await steps(t, 7, "a");
     must(t.model.shots.length && t.model.bombs.length, "nothing is flying");
     await check();
@@ -246,5 +256,11 @@ export const checks = {
     await steps(t, 40, "a");
     must(t.model.score > 0 && !t.model.over, "no invader was destroyed");
     await check();
+    // Under the second shield, shooting until it has no strength left.
+    while (t.model.ship !== SHIELDS[1] && !t.model.over) await steps(t, 1, t.model.ship < SHIELDS[1] ? "right" : "left");
+    const busy = () => [...t.model.shots, ...t.model.bombs].some(([c, r]) => c === SHIELDS[1] && r === 9);
+    for (let i = 0; i < 60 && (t.model.shields[1] || busy()); i++) await steps(t, 1, "a");
+    must(!t.model.shields[1] && !busy() && !t.model.over, "the shield has strength left");
+    assert((await g.picture(...shield)) !== look, "a shield without strength should disappear");
   },
 };

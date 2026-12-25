@@ -57,6 +57,7 @@ class Model {
       if (this.maze[to[1]][to[0]] === "+") {
         this.maze[to[1]][to[0]] = ".";
         this.reach++;
+        for (const b of this.bombs) b.old = true;
         this.seen.add("power-up");
       }
     } else if (button === "a") {
@@ -83,13 +84,14 @@ class Model {
     const done = new Set(waiting);
     const covered = new Map();
     while (waiting.length) {
-      const { at } = waiting.shift();
+      const { at, old } = waiting.shift();
       covered.set(String(at), at);
       for (const way of Object.values(WAYS)) for (let n = 1; n <= this.reach; n++) {
         const to = at.map((v, i) => v + n * way[i]);
         const there = this.maze[to[1]][to[0]];
         if (there === "#") break;
         covered.set(String(to), to);
+        if (old && n === this.reach && there === "x") this.seen.add("longer blast of an old bomb");
         const other = this.bomb(to);
         if (other && !done.has(other)) {
           done.add(other);
@@ -209,6 +211,27 @@ export const checks = {
     await presses(t, "LRB");
     await presses(t, "ADDR");
   },
+  async "stops every blast of a turn at a crate"(g) {
+    const t = twin(g);
+    await t.start();
+    await presses(t, "RARBAB");
+    must(t.model.monsters[0][0] === 6, "monster 1 is not where the second blast would reach it");
+    await presses(t, "BBB");
+  },
+  async "hurts the player only once per turn"(g) {
+    const t = twin(g);
+    await t.start();
+    await playFor(t, (m) => m.seen.has("hit twice"), { cautious: false });
+    await presses(t, "BB");
+  },
+  async "lengthens the reach of bombs in the maze, and resets it in a new game"(g) {
+    const t = twin(g);
+    await t.start();
+    await playFor(t, (m) => m.seen.has("longer blast of an old bomb"));
+    for (let i = 0; i < 200 && !t.model.over; i++) await presses(t, i % 6 ? "B" : "A");
+    must(t.model.over && t.model.reach > 2, "the game did not end");
+    await presses(t, "ARABB");
+  },
   async "draws the maze, the bombs, the monsters, the player and the numbers"(g, restart) {
     let t = twin(g);
     await t.start();
@@ -239,5 +262,24 @@ export const checks = {
     }, "the score");
     must(t.model.maze.flat().includes("+"), "no power-up was found");
     await check();
+    // A power-up that was seen lying there must be gone once it is taken.
+    const free = (m, at) => !equal(m.player, at) && !m.monsters.some((x) => equal(x, at)) && !m.bomb(at);
+    const lying = (m) => POWER.map((p) => p.split(",").map(Number)).filter(([c, r]) => m.maze[r][c] === "+" && free(m, [c, r]));
+    const taken = (m) => {
+      m.lay = [...(m.lay ?? []), ...lying(m).map(String)];
+      return m.lay.map((p) => p.split(",").map(Number)).find(([c, r]) => m.maze[r][c] === "." && free(m, [c, r]));
+    };
+    const buttons = pressesFor(taken);
+    g = await restart(1);
+    t = twin(g);
+    await t.start();
+    const looks = {};
+    for (const button of buttons) {
+      await t.act(press(button));
+      for (const at of lying(t.model)) looks[at] ??= await g.picture(...centre(at), 14, 14);
+      taken(t.model);
+    }
+    const place = taken(t.model);
+    assert((await g.picture(...centre(place), 14, 14)) !== looks[place], `the power-up at ${place} should disappear when it is taken`);
   },
 };

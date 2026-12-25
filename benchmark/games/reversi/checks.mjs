@@ -60,7 +60,11 @@ class Model {
   computer() {
     const moves = this.moves("W");
     const corner = CORNERS.find((i) => moves.includes(i));
-    if (corner !== undefined) return this.move(corner);
+    if (corner !== undefined) {
+      const worth = (i) => this.caught(i, "W").length;
+      if (CORNERS.some((i) => moves.includes(i) && worth(i) > worth(corner))) this.seen.add("a later corner catches more");
+      return this.move(corner);
+    }
     const most = Math.max(...moves.map((i) => this.caught(i, "W").length));
     this.move(moves.filter((i) => this.caught(i, "W").length === most).at(-1));
   }
@@ -166,6 +170,12 @@ export const checks = {
     await t.act(touch(8));
     await wait(t);
   },
+  async "takes the first corner, not the one that catches most"(g) {
+    const t = twin(g);
+    await t.start();
+    await play(t, gameWith((m) => m.seen.has("a later corner catches more")));
+    must(t.model.seen.has("a later corner catches more"), "no such corner");
+  },
   async "draws the board, the discs and both numbers"(g) {
     const t = twin(g);
     await t.start();
@@ -176,5 +186,6 @@ export const checks = {
     await g.redraws([36, 90, 72, 180], () => t.act(touch(8)), "the number of B discs");
     await g.redraws([284, 90, 72, 180], () => wait(t), "the number of W discs");
     await check();
+    await g.redraws([36, 90, 72, 180], () => t.act(restart), "the number of B discs");
   },
 };

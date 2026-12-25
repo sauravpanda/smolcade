@@ -107,6 +107,15 @@ async function steps(t, ...turns) {
   for (const turn of turns) await t.step({ presses: turn.split(" ").filter(Boolean).map(press) });
 }
 
+function checkDrawing(g, { food, snake }) {
+  const names = { [food]: "the food" };
+  for (const wall of WALLS) names[wall] = "a wall";
+  for (const portal of PORTALS) names[portal] = "a portal";
+  snake.forEach((s, i) => (names[s] = i ? "the snake" : "the head"));
+  const squares = Array.from({ length: 96 }, (_, i) => [i % 12, Math.floor(i / 12)]);
+  return apart(g, byKind(squares, (s) => names[s] ?? "an empty square", centre), 12);
+}
+
 export const checks = {
   async "starts in place, and steps every 15 ticks"(g) {
     const t = twin(g);
@@ -167,21 +176,44 @@ export const checks = {
     await t.act(restart, 3, 2);
     await steps(t, "up", "", "");
   },
+  async "forgets old presses in a new game"(g) {
+    const t = twin(g);
+    await t.start();
+    await steps(t, "", "", "up", "", "right down");
+    must(t.model.over && t.model.queue.length === 1, "no crash with a press left over");
+    await t.act(restart, 3, 2);
+    await steps(t, "", "");
+  },
+  async "leaves out food places under the snake, and removes the old snake"(g) {
+    const t = twin(g);
+    await t.start();
+    let plan;
+    for (let seed = 1; !plan; seed++) {
+      must(seed < 20000, "no such game found");
+      const { pick, chance } = chooser(seed), m = new Model(), done = [];
+      while (!m.over && !m.won && done.length < 80 && !m.seen.has("covered place")) {
+        done.push(chance(0.5) ? wayToFood(m) : pick(Object.keys(STEP)));
+        m.press(done.at(-1));
+        m.step();
+      }
+      if (m.seen.has("covered place") && !m.over && !m.won) plan = done;
+    }
+    await steps(t, ...plan);
+    must(t.model.seen.has("covered place") && t.model.snake.length > 5, "no place was covered");
+    const circle = ["up", "left", "down", "right"];
+    for (let i = 0; i < 40 && !t.model.over; i++) await steps(t, circle[(circle.indexOf(t.model.dir) + 1) % 4]);
+    must(t.model.over, "never bit itself");
+    await t.act(restart, 3, 2);
+    await checkDrawing(g, t.model);
+  },
   async "draws the walls, the portals, the food, the snake and the score"(g) {
     const t = twin(g);
     await t.start();
-    const squares = Array.from({ length: 96 }, (_, i) => [i % 12, Math.floor(i / 12)]);
-    const check = () => {
-      const named = { ...Object.fromEntries(WALLS.map((w) => [w, "a wall"])), ...Object.fromEntries(PORTALS.map((p) => [p, "a portal"])) };
-      named[t.model.food] = "the food";
-      t.model.snake.forEach((s, i) => (named[s] = i ? "the snake" : "the head"));
-      return apart(g, byKind(squares, (s) => named[s] ?? "an empty square", centre), 12);
-    };
-    await check();
+    await checkDrawing(g, t.model);
     assert((await g.drawn(160, 9, 320, 18)) > 0.0005, "the score should be drawn above the field");
     await g.redraws([160, 9, 320, 18], async () => {
       while (t.model.score < 2) await steps(t, wayToFood(t.model));
     }, "the score");
-    await check();
+    await checkDrawing(g, t.model);
   },
 };

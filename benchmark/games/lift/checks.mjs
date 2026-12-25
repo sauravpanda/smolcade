@@ -168,6 +168,22 @@ export const checks = {
       await steps(t, 1, ...FLOORS.filter(() => chance(0.12)).slice(0, 2).map((f) => (chance(0.5) ? f : pick(FLOORS))));
     }
   },
+  async "shows score 0 again in a new game"(g) {
+    const t = twin(g);
+    await t.start();
+    // At step 30 this looks the same as a game in which nothing is touched, except for the score.
+    await steps(t, 19, 3);
+    await steps(t, 3, 1);
+    await steps(t, 8, 1);
+    const seen = (m) => JSON.stringify([m.steps, m.floor, m.doors, [...m.requests], view(m).waiting, view(m).riders]);
+    const [before, look] = [seen(t.model), await g.picture(160, 90, 320, 180)];
+    must(t.model.score === 10, "the score is not 10");
+    while (!t.model.over) await steps(t, 1);
+    await t.act(restart, 3, 2);
+    await steps(t, 30);
+    must(seen(t.model) === before && t.model.score === 0, "the two games do not look the same");
+    assert((await g.picture(160, 90, 320, 180)) !== look, "the score should look different when it is 0 again");
+  },
   async "draws the buttons, the requests and the lift"(g) {
     const t = twin(g);
     await t.start();

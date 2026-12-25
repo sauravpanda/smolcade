@@ -173,7 +173,7 @@ export const checks = {
     const spikes = [[53, "right"], [34, "right+a"], [30, "right"]];
     const s = [...fall, ...spikes];
     always([...s, [10, "none"]], (m) => m.lives === 1 && !m.over, "two lives lost");
-    const after = [...s, [20, "none"], [80, "left"], [20, "none"], ...fall, [30, "none"]];
+    const after = [...s, [20, "none"], [80, "left"], [80, "none"], ...fall, [30, "none"]];
     always(after, (m) => m.over, "the game is not over");
     const again = [...after, [6, "a"], [20, "none"], [10, "right"]];
     always(again, (m) => !m.over && m.lives === 3, "no new game");
@@ -199,6 +199,11 @@ export const checks = {
     }
     must(m.on === 6, "the way to win does not use the moving platform");
     await play(g, [...ride, [130, "none"]]);
+  },
+  async "does not jump again in the air"(g) {
+    const s = [[10, "none"], [2, "a"], [1, "none"], [20, "a"], [20, "none"]];
+    always(s, (m, y) => Math.min(...y) > 125, "a second jump");
+    await play(g, s);
   },
   async "draws everything, with the lives, and removes collected coins"(g, restart) {
     await g.step(1);
@@ -226,6 +231,16 @@ export const checks = {
       await g.step(n, input);
       if (m.coins[0] && Math.abs(m.x - 90) > 20) break;
     }
-    assert((await g.picture(...COINS[0], 6, 6)) !== look(...COINS[0], 6, 6), "a collected coin should disappear");
+    const gone = await g.picture(...COINS[0], 6, 6);
+    assert(gone !== look(...COINS[0], 6, 6), "a collected coin should disappear");
+    for (let i = 0; i < 1500 && !m.over; i++) {
+      m.tick("right");
+      await g.step(1, "right");
+    }
+    must(m.over, "the game did not end");
+    await g.step(200, "right");
+    const again = await g.press("a");
+    same([again.lives, again.coins[0]], [3, false], "lives and coin 1 in a new game");
+    assert((await g.picture(...COINS[0], 6, 6)) !== gone, "coin 1 should be drawn again in a new game");
   },
 };

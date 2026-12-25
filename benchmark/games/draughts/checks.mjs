@@ -50,6 +50,7 @@ class Model {
   }
   move(from, to) {
     const capture = Math.abs(row(from) - row(to)) === 2;
+    const idle = this.board.some((_, i) => this.owner(i) === this.turn && !this.reach(i, 2).length && this.reach(i, 1).length);
     const piece = this.board[from];
     const crowned = (piece === "w" && row(to) === 0) || (piece === "b" && row(to) === 5);
     this.board[to] = crowned ? piece.toUpperCase() : piece;
@@ -67,6 +68,7 @@ class Model {
       }
       this.seen.add("crowned in the middle");
     }
+    if (capture && idle) this.seen.add("another piece must capture");
     if (crowned) this.seen.add("king");
     if (!capture) this.quiet++;
     Object.assign(this, { selected: -1, chain: false, turn: this.turn === "w" ? "b" : "w" });
@@ -170,5 +172,51 @@ export const checks = {
     for (let i = 0; i < 300 && !t.model.board.includes("W"); i++) await turn(t, choices);
     must(!t.model.winner && t.model.selected < 0, "the game is over, or a piece is selected");
     await check();
+  },
+  async "selects only pieces with an allowed move"(g) {
+    const t = twin(g);
+    await t.start();
+    const choices = chooser(gamesWith((m) => m.seen.has("another piece must capture")));
+    let touched = 0;
+    while (!t.model.winner) {
+      const m = t.model;
+      // Pieces that could step, if another piece did not have to capture.
+      const idle = m.board.flatMap((_, i) => (m.owner(i) === m.turn && !m.allowed().has(i) && m.reach(i, 1).length ? [i] : []));
+      for (const i of m.chain ? [] : idle) await t.act(touch(i));
+      touched += idle.length;
+      await turn(t, choices);
+    }
+    must(touched, "every piece had an allowed move");
+  },
+  async "is lost by a player whose pieces cannot move"(g) {
+    const t = twin(g);
+    await t.start();
+    await play(t, gamesWith((m) => m.winner !== "draw" && m.board.some((_, i) => m.owner(i) === m.turn)));
+    must(t.model.winner && t.model.board.some((_, i) => t.model.owner(i) === t.model.turn), "the loser has no pieces");
+  },
+  async "draws the K where the king is, not where it was"(g) {
+    const t = twin(g);
+    await t.start();
+    /** A man stands where a king of its side stood before, and there is still such a king. */
+    const ready = (m, were) => {
+      m.board.forEach((p, i) => "WB".includes(p) && p && (were[i] = p));
+      return m.selected < 0 && !m.winner && m.board.some((p, i) => p && were[i] === p.toUpperCase() && were[i] !== p && m.board.includes(were[i]));
+    };
+    let seed = 0;
+    for (let found = false; !found; ) {
+      must(++seed < 20000, "no such game found");
+      const { pick } = chooser(seed), m = new Model(), were = {};
+      while (!m.winner && !found) {
+        const moves = m.allowed();
+        const from = m.chain ? m.selected : pick([...moves.keys()]);
+        if (!m.chain) m.touch(from);
+        m.touch(pick(moves.get(from)));
+        found = ready(m, were);
+      }
+    }
+    const choices = chooser(seed), were = {};
+    while (!ready(t.model, were)) await turn(t, choices);
+    const names = { w: "a white man", W: "a white king", b: "a black man", B: "a black king" };
+    await apart(g, byKind(t.model.board, (p) => names[p], (_, i) => centre(i)), 20);
   },
 };

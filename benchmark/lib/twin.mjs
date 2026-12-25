@@ -40,9 +40,10 @@ export class Twin {
   }
   /**
    * For games that move in steps and count them in `steps`. Presses come right
-   * after a step, so they are over before the next one. `hold` stays down.
+   * after a step, so they are over before the next one. `hold` stays down, and
+   * `gap` is the number of ticks between presses.
    */
-  async step({ presses = [], hold = "none", every = 15 } = {}) {
+  async step({ presses = [], hold = "none", every = 15, gap = 2 } = {}) {
     const { g, model } = this;
     must(!model.over && !model.won, `a step after the game has ended, ${this.done.slice(-3).join(", ")}`);
     const before = model.steps;
@@ -52,8 +53,8 @@ export class Twin {
       change(model);
       this.done.push(name ?? input);
       await g.step(3, mix(input));
-      this.s = await g.step(2, hold);
-      ticks += 5;
+      this.s = await g.step(gap, hold);
+      ticks += 3 + gap;
     }
     if (presses.length) this.compare(this.s);
     if (hold !== "none") this.done.push(`holding ${hold}`);

@@ -63,7 +63,7 @@ class Model {
       const gone = new Set(lines.flat());
       if (gone.size < lines.flat().length) this.seen.add("crossing lines");
       const long = lines.filter((l) => l.length >= 4).length;
-      if (long) this.seen.add("long line");
+      if (long) this.seen.add(this.rounds > 1 ? "long line in a later round" : "long line");
       this.score += 10 * this.rounds * gone.size + 20 * long;
       for (const column of COLUMNS) {
         const kept = column.filter((s) => !gone.has(s)).map((s) => this.board[s]);
@@ -118,7 +118,7 @@ export const checks = {
   async "selects, changes its mind and tries swaps"(g) {
     const t = twin(g);
     await t.start();
-    for (const i of [0, 0, 0, 14, 35, -1, 34, 34, -1]) await t.act(touch(i));
+    for (const i of [0, 0, 0, 14, 35, -1, 34, 34, -1, 5, 6, 6, 12, 11, 11]) await t.act(touch(i));
     const bad = SIX.map((c) => [c, c + 6]).find(([i, k]) => !linesOf(swapped(START, i, k)).length);
     for (const i of bad) await t.act(touch(i));
     must(t.model.seen.has("no line"), "the swap made a line");
@@ -151,13 +151,21 @@ export const checks = {
     await t.act(restart);
     await play(t, 6, 2);
   },
+  async "scores 20 for a long line in any round"(g) {
+    const t = twin(g);
+    await t.start();
+    await play(t, gameWith("long line in a later round"));
+  },
   async "draws the gems, the mark, the score and the moves"(g) {
     const t = twin(g);
     await t.start();
     const check = () => apart(g, byKind(t.model.board, (v) => `a gem of colour ${v}`, (_, i) => centre(i)), 12);
     await check();
     await g.redraws([...centre(0), 28, 28], () => t.act(touch(0)), "a gem that is selected");
+    await g.redraws([...centre(0), 28, 28], () => t.act(touch(0)), "a gem that is not selected any more");
     await t.act(touch(0));
+    must(!linesOf(swapped(START, 0, 1)).length, "this swap makes a line");
+    await g.redraws([...centre(0), 28, 28], () => t.act(touch(1)), "a gem that is not selected any more");
     assert((await g.drawn(48, 90, 96, 180)) > 0.001, "the score and the moves should be drawn left of the board");
     await g.redraws([48, 90, 96, 180], () => play(t, 1, 3), "the score or the moves left");
     await check();

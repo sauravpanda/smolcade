@@ -186,6 +186,16 @@ export const checks = {
     await t.act(restart);
     await touches(t, 1, 4);
   },
+  async "opens nothing around a number with too many flags"(g) {
+    const t = twin(g);
+    await t.start();
+    await touches(t, 1);
+    await t.act(mode);
+    await touches(t, 0, 2);
+    await t.act(mode);
+    must(t.model.flags(1) === 2 && t.model.number(1) === 1, "there are not too many flags");
+    await touches(t, 1);
+  },
   async "draws the squares, the flags and the mines"(g) {
     const t = twin(g);
     await t.start();
@@ -201,5 +211,9 @@ export const checks = {
     await touches(t, 25);
     must(t.model.result === "lost" && t.model.cells.includes("2"), "not lost, or no 2 is open");
     await check();
+    const look = await g.look();
+    const zeros = all.filter((i) => t.model.cells[i] === "0");
+    must(zeros.length > 3, "too few squares with number 0");
+    for (const i of zeros) assert(new Set(look(...centre(i), 10, 10).split(",")).size === 1, `nothing should be drawn on square ${i + 1}, which is open with number 0`);
   },
 };

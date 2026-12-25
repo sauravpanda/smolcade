@@ -1,4 +1,4 @@
-// Proves that the rig works, without calling a model. Takes about a minute.
+// Proves that the rig works, without calling a model. Takes about five minutes.
 //
 //     node prove.mjs             everything
 //     node prove.mjs scoring     one part: fairness, statistics, isolation, runners or scoring

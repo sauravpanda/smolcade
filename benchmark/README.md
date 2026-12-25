@@ -62,6 +62,34 @@ none needs images, sound, physics or a camera. Phaser is built for those, so the
 result says nothing about games that need them. Pong is left out because
 Smolcade was designed around it.
 
+### The harder candidates
+
+They need the same few things from the engine: rectangles, text, buttons, a
+pointer and a fixed set of objects. They are hard because more rules work
+together, the logic is longer, and the edge cases are exact. All of that is
+written in the descriptions. The last column is our guess, made before any run.
+
+| Game | What is hard about it | Which engine it might favour |
+|---|---|---|
+| [merge](games/merge/spec.md) | sliding tiles that merge once, a stone, taking back | neither |
+| [draughts](games/draughts/spec.md) | forced captures, chains, kings, draws | Phaser: many squares, made in a loop |
+| [reversi](games/reversi/spec.md) | catching in 8 directions, a computer player, passes | Phaser: many squares |
+| [mines](games/mines/spec.md) | opening whole areas, flags, opening around a number | Phaser: 63 squares with text |
+| [gems](games/gems/spec.md) | swaps, lines, falling, several rounds | Phaser: many squares |
+| [kalah](games/kalah/spec.md) | sowing, captures, extra moves, taking back | neither |
+| [snake](games/snake/spec.md) | remembered presses, portals, food places | Phaser: a body that grows |
+| [stack](games/stack/spec.md) | falling pieces, blocked turns, a held piece | Phaser: 96 squares |
+| [chase](games/chase/spec.md) | two ghosts with their own rules, power dots | Phaser: a maze of many parts |
+| [bombs](games/bombs/spec.md) | blasts that set off bombs, crates, monsters | Phaser: a maze of many parts |
+| [lift](games/lift/spec.md) | direction, doors, passengers, waiting times | Smolcade, a little: only ticks and few things to draw |
+| [defend](games/defend/spec.md) | waves, targets, towers that rest, selling | Smolcade, a little: only ticks |
+| [invaders](games/invaders/spec.md) | a marching formation, shields, two waves | Phaser: many objects |
+| [climber](games/climber/spec.md) | exact jumps, a moving platform, late jumps | Smolcade: its own fixed ticks |
+
+Smolcade must list every object in `game.json`, while Phaser code can make them in
+a loop. That is why games with many squares may suit Phaser. All 14 went into
+the pilot, whichever engine they might favour.
+
 ## Fairness rules
 
 - **Same task.** The description and the general rules are the same for both
@@ -79,7 +107,7 @@ Smolcade was designed around it.
 - **No faking.** The checks also look at the screen, so reporting a ball without
   drawing it fails.
 - **Neutral positions.** Phaser places things by their centre and Smolcade by
-  their corner. Five games use centres, four use corners and one uses a grid.
+  their corner. Of the first ten games five use centres, four use corners and one uses a grid. The harder ones mostly use grids.
 - **Hidden checks.** The model is told that hidden tests exist, but never sees
   them. They were written before any run. The commit of the run is stored with its
   results.
@@ -113,7 +141,8 @@ Phaser runs in a real Chromium browser that has no window. The rig replaces the
 page's clock, so one step is exactly one tick of 1/60 second. It also seeds the
 random numbers, sends normal keyboard and mouse events, and reads the picture
 Phaser drew. Smolcade is played through its core with the same inputs. Its
-picture is drawn from its list of rectangles, where text counts as a solid box.
+picture is drawn from its list of rectangles, where text counts as a solid box whose
+colour depends on the text, so that a changed number looks different.
 
 ## How many runs are needed?
 
@@ -180,7 +209,52 @@ prompts and the limits did not change.
 | aims with the part of the paddle that is hit | It missed bounces where the game puts the ball on top of the paddle, because the ball then stays level for one tick. Seen with Smolcade | A level tick is allowed |
 
 Both habits are now part of the proof, in both engines. We read only the games that
-failed, so a check that is too kind could still be hiding.
+failed. Later we also looked for checks that are too kind, see the next section.
+
+## How the checks were tested
+
+Before the second pilot, every check was tested in both directions, for the first
+ten games and the 14 new ones.
+
+**Do they reject correct games?**
+
+- Each check was compared line by line with its description. No check looks at a
+  value that the description does not state.
+- Fresh AI agents wrote each new game in both engines. They saw only the
+  description and the engine's guide, not the checks. All 28 games pass every check.
+- That work found one real fault: Mines promised 10 mines, but one layout had 9.
+  It also found rules that could be read in two ways, which are now stated.
+
+**Do they accept wrong games?**
+
+- Two other agents planted 70 mistakes in the 14 new games, before reading the
+  checks. The checks missed 29 of them. After new checks were added, all 70 are
+  noticed, in both engines.
+- We read games that passed the first pilot and planted 27 mistakes in copies of
+  them. The old checks missed 25. The new ones miss 1.
+- All 20 games of the first pilot still pass, so its result does not change.
+
+Most gaps were of three kinds: something not reset in a new game, a number or
+object on the screen that no longer changed, and rules tried in only one place.
+The first ten games got these extra checks, the same for both engines:
+
+| Game | Now also checked |
+|---|---|
+| catch | the score starts again at 0, and the text changes with it |
+| dodge | blocks 1 and 3 are dangerous too, the player is put back, the text changes |
+| breakout | the ball after a miss, that the brick that was hit disappears, lives after a win |
+| crossing | cars 2 to 4 are dangerous too, cars and score are put back, no hop when over |
+| flappy | the score starts again at 0 |
+| sokoban | the number of moves on the screen changes, a pushed box is redrawn |
+| tictactoe | a win with the ninth mark, clearing by a touch beside the board, X and O look different |
+| memory | different numbers look different, a card is turned back |
+| whack | touches just beside the mole, the score starts again at 0, the texts and the mole change |
+| sorter | drops and touches just outside, `b` resets the mistakes, colours, blocks lie above bins |
+
+**What the checks still cannot see.** They compare pictures and cannot read. A
+number that is wrong but changes at the right moment passes, and so does a game
+that writes X for both players in two colours. They also ignore extra things that
+the description does not mention.
 
 ## How the games are chosen
 
@@ -292,15 +366,15 @@ Endless loops are stopped: at once in Smolcade, after 30 to 60 seconds in Phaser
 
     node prove.mjs
 
-This takes about a minute and calls no real model. On 25 December 2026 everything
+This takes about five minutes and calls no real model. On 25 December 2026 everything
 held:
 
 | What was tried | Smolcade | Phaser |
 |---|---|---|
-| Correct games that pass every check | 10 of 10 | 10 of 10 |
+| Correct games that pass every check | 24 of 24 | 24 of 24 |
 | Correct games written in a second style | 2 of 2 | 2 of 2 |
 | Correct game with the habits seen in the pilot | 1 of 1 | 1 of 1 |
-| Broken games that fail, on the right check | 11 of 11 | 11 of 11 |
+| Broken games that fail, on the right check | 88 of 88 | 88 of 88 |
 
 The second style lets the engine move things: velocities in Smolcade, Arcade
 Physics in Phaser. It shows that the checks accept more than one way of writing a
@@ -320,9 +394,9 @@ computer. They show that:
 - only a claude.ai plan is accepted, and no API key is passed on or sent
 - reaching the plan's limit pauses the run, and never counts as a failed game
 
-**Limits of the proof.** The same author wrote the games and the checks. A
-correct game that reads a rule differently could still fail. The pilot found two
-such cases. After every run, read the failed checks by hand.
+**Limits of the proof.** One AI model wrote the descriptions, the checks and the
+games. A correct game that reads a rule differently could still fail. The first
+pilot found two such cases. After every run, read the failed checks by hand.
 
 ## Running it
 

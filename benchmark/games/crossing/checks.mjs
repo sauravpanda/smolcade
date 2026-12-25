@@ -94,8 +94,10 @@ export const checks = {
       same([s.lives, s.over], [lives, lives === 0], "lives and over after a hit");
       if (lives) near(s.player_y, 162, 0.01, "player_y after a hit");
     }
+    await g.press("left");
     const later = await g.step(30);
     near(later.cars_x[2], s.cars_x[2], 5, "car 3 while over");
+    near(later.player_x, s.player_x, 0.01, "player_x after pressing left while over");
     const again = await g.press("a");
     same([again.lives, again.score, again.over], [3, 0, false], "lives, score and over after pressing a");
     same([again.player_x, again.player_y], [152, 162], "the player's position after pressing a");

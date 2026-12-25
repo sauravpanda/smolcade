@@ -48,6 +48,7 @@ class Model {
     const [x, y] = this.piece[0];
     const turned = this.piece.map(([c, r]) => [x - (r - y), y + (c - x)]);
     if (this.try(0, 0, turned)) return;
+    if ([-1, 1].every((d) => this.free(turned.map(([c, r]) => [c + d, r])))) this.seen.add("could turn on both sides");
     if (this.try(-1, 0, turned) || this.try(1, 0, turned)) this.seen.add("moved aside to turn");
     else this.seen.add("cannot turn");
   }
@@ -69,7 +70,7 @@ class Model {
     this.canHold = true;
     if (above) {
       this.over = true;
-      this.seen.add("fixed above the top");
+      this.seen.add(full ? "fixed above the top with a full row" : "fixed above the top");
     } else this.appear(this.fromOrder());
   }
   press(button) {
@@ -100,6 +101,8 @@ const twin = (g) => new Twin(g, new Model(), view);
 async function press(t, ...buttons) {
   for (const input of buttons) await t.act({ input, change: (m) => m.press(input) }, 3, 2);
 }
+/** The same, as letters. */
+const keys = (t, text) => press(t, ...[...text].map((c) => ({ U: "up", D: "down", L: "left", R: "right", A: "a", B: "b" })[c]));
 /** The presses that put the falling piece in the best place. */
 function plan(model) {
   let best;
@@ -189,6 +192,34 @@ export const checks = {
     while (!t.model.over) await press(t, "up", "a");
     await press(t, "a", "right", "a");
   },
+  async "ends when b brings a piece that has no room"(g) {
+    const t = twin(g);
+    await t.start();
+    await keys(t, "AABAAALAB");
+    must(t.model.over, "the piece had room");
+    await keys(t, "ABA");
+  },
+  async "tries the left before the right when a turn is blocked"(g) {
+    const t = twin(g);
+    await t.start();
+    await keys(t, "AAAALADUUAU");
+    must(t.model.seen.has("could turn on both sides"), "only one side was free");
+  },
+  async "starts the 60 ticks again for a piece that appears"(g) {
+    const t = twin(g);
+    await t.start();
+    await g.step(29);
+    await press(t, "b");
+    const states = await g.trace(70);
+    const top = (s) => s.piece[0][1];
+    near(states.findIndex((s) => top(s) !== top(t.s)), 55, 4, "the ticks from b to the first fall of the next piece");
+  },
+  async "ends when a piece is fixed above the top, even if it fills a row"(g) {
+    const t = twin(g);
+    await t.start();
+    await keys(t, "UUURRAUURRAUUAUULLARARRRRRAUULLLAAUUURRRRAUUURRRRAUUULLLAUURRALLAURRAUUULLLLA");
+    must(t.model.over && t.model.seen.has("fixed above the top with a full row"), "no such end");
+  },
   async "draws the well, the pieces and the score"(g) {
     const t = twin(g);
     await t.start();
@@ -206,5 +237,13 @@ export const checks = {
       while (!t.model.score) await press(t, ...plan(t.model));
     }, "the score");
     await check();
+    // The new game holds nothing, so the letter must be gone until b holds the same piece again.
+    while (!t.model.over) await press(t, "a");
+    await press(t, "a", "b");
+    const { held } = t.model;
+    while (!t.model.over) await press(t, "a");
+    must(held && t.model.held === held, "the old game did not hold its first piece");
+    await press(t, "a");
+    await g.redraws(left, () => press(t, "b"), "the letter of the held piece in a new game");
   },
 };

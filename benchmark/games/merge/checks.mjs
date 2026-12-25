@@ -131,6 +131,13 @@ export const checks = {
     await t.act(restart);
     await play(t, 23, 5);
   },
+  async "shows the old score again after taking back"(g) {
+    const t = twin(g);
+    await t.start();
+    while (!t.model.score) await t.act(slide(t.model.moves % 2 ? "up" : "left"));
+    must(t.model.history.at(-1).score !== t.model.score, "the last slide did not score");
+    await g.redraws([38, 90, 76, 180], () => t.act(undo), "the score");
+  },
   async "draws the tiles, the stone and the score"(g) {
     const t = twin(g);
     await t.start();
