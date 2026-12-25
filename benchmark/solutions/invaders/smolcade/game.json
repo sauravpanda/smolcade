@@ -1,0 +1,346 @@
+{
+ "name": "Invaders",
+ "size": [
+  320,
+  180
+ ],
+ "background": "#101820",
+ "entities": {
+  "invader_0_0": {
+   "pos": [
+    36,
+    13
+   ],
+   "size": [
+    10,
+    10
+   ],
+   "color": "#f72585",
+   "visible": true
+  },
+  "invader_0_1": {
+   "pos": [
+    64,
+    13
+   ],
+   "size": [
+    10,
+    10
+   ],
+   "color": "#f72585",
+   "visible": true
+  },
+  "invader_0_2": {
+   "pos": [
+    92,
+    13
+   ],
+   "size": [
+    10,
+    10
+   ],
+   "color": "#f72585",
+   "visible": true
+  },
+  "invader_0_3": {
+   "pos": [
+    120,
+    13
+   ],
+   "size": [
+    10,
+    10
+   ],
+   "color": "#f72585",
+   "visible": true
+  },
+  "invader_0_4": {
+   "pos": [
+    148,
+    13
+   ],
+   "size": [
+    10,
+    10
+   ],
+   "color": "#f72585",
+   "visible": true
+  },
+  "invader_1_0": {
+   "pos": [
+    36,
+    27
+   ],
+   "size": [
+    10,
+    10
+   ],
+   "color": "#ff9f1c",
+   "visible": true
+  },
+  "invader_1_1": {
+   "pos": [
+    64,
+    27
+   ],
+   "size": [
+    10,
+    10
+   ],
+   "color": "#ff9f1c",
+   "visible": true
+  },
+  "invader_1_2": {
+   "pos": [
+    92,
+    27
+   ],
+   "size": [
+    10,
+    10
+   ],
+   "color": "#ff9f1c",
+   "visible": true
+  },
+  "invader_1_3": {
+   "pos": [
+    120,
+    27
+   ],
+   "size": [
+    10,
+    10
+   ],
+   "color": "#ff9f1c",
+   "visible": true
+  },
+  "invader_1_4": {
+   "pos": [
+    148,
+    27
+   ],
+   "size": [
+    10,
+    10
+   ],
+   "color": "#ff9f1c",
+   "visible": true
+  },
+  "invader_2_0": {
+   "pos": [
+    36,
+    41
+   ],
+   "size": [
+    10,
+    10
+   ],
+   "color": "#80ed99",
+   "visible": true
+  },
+  "invader_2_1": {
+   "pos": [
+    64,
+    41
+   ],
+   "size": [
+    10,
+    10
+   ],
+   "color": "#80ed99",
+   "visible": true
+  },
+  "invader_2_2": {
+   "pos": [
+    92,
+    41
+   ],
+   "size": [
+    10,
+    10
+   ],
+   "color": "#80ed99",
+   "visible": true
+  },
+  "invader_2_3": {
+   "pos": [
+    120,
+    41
+   ],
+   "size": [
+    10,
+    10
+   ],
+   "color": "#80ed99",
+   "visible": true
+  },
+  "invader_2_4": {
+   "pos": [
+    148,
+    41
+   ],
+   "size": [
+    10,
+    10
+   ],
+   "color": "#80ed99",
+   "visible": true
+  },
+  "shield_1": {
+   "pos": [
+    63,
+    140
+   ],
+   "size": [
+    12,
+    8
+   ],
+   "color": "#4895ef",
+   "visible": true
+  },
+  "shield_2": {
+   "pos": [
+    119,
+    140
+   ],
+   "size": [
+    12,
+    8
+   ],
+   "color": "#4895ef",
+   "visible": true
+  },
+  "shield_3": {
+   "pos": [
+    189,
+    140
+   ],
+   "size": [
+    12,
+    8
+   ],
+   "color": "#4895ef",
+   "visible": true
+  },
+  "shield_4": {
+   "pos": [
+    245,
+    140
+   ],
+   "size": [
+    12,
+    8
+   ],
+   "color": "#4895ef",
+   "visible": true
+  },
+  "ship": {
+   "pos": [
+    147,
+    167
+   ],
+   "size": [
+    12,
+    10
+   ],
+   "color": "#ffffff",
+   "visible": true
+  },
+  "t_bomb_1": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    6,
+    6
+   ],
+   "color": "#ff4d4d",
+   "visible": false
+  },
+  "t_bomb_2": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    6,
+    6
+   ],
+   "color": "#ff4d4d",
+   "visible": false
+  },
+  "t_bomb_3": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    6,
+    6
+   ],
+   "color": "#ff4d4d",
+   "visible": false
+  },
+  "t_bomb_4": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    6,
+    6
+   ],
+   "color": "#ff4d4d",
+   "visible": false
+  },
+  "u_shot_1": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    2,
+    10
+   ],
+   "color": "#ffff66",
+   "visible": false
+  },
+  "u_shot_2": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    2,
+    10
+   ],
+   "color": "#ffff66",
+   "visible": false
+  },
+  "text_score": {
+   "pos": [
+    20,
+    0
+   ],
+   "size": [
+    90,
+    10
+   ],
+   "text": "SCORE 0",
+   "color": "#ffffff"
+  },
+  "text_lives": {
+   "pos": [
+    220,
+    0
+   ],
+   "size": [
+    80,
+    10
+   ],
+   "text": "LIVES 3",
+   "color": "#ffffff"
+  }
+ }
+}

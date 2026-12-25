@@ -86,5 +86,15 @@ export const checks = {
     const before = await look();
     await tap(g, 2);
     assert((await look()) !== before, "card 3 should look different face up");
+    // Every number that shows up in card 3 over a few games must have its own look.
+    const looks = new Map();
+    for (let i = 0; i < 12 && looks.size < 3; i++) {
+      const s = await win(g);
+      looks.set(s.faces[2], await look());
+      await g.tap(160, 90);
+    }
+    assert(looks.size >= 2, "card 3 should not have the same number in every game");
+    assert(new Set(looks.values()).size === looks.size, "different numbers should look different");
+    assert((await look()) === before, "card 3 should look as before when it is face down again");
   },
 };

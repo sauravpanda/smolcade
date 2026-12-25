@@ -57,6 +57,11 @@ export const checks = {
   async "calls a full board a draw"(g) {
     const s = await play(g, [1, 2, 3, 5, 4, 6, 8, 7, 9]);
     same(s.winner, "draw", "the winner of a full board");
+    const cleared = await g.tap(20, 90);
+    same([cleared.board, cleared.winner], [EMPTY, ""], "board and winner after touching beside the board");
+  },
+  async "finds a line that is made by the last mark"(g) {
+    same((await play(g, [1, 2, 3, 4, 5, 6, 8, 7, 9])).winner, "X", "the winner when the ninth mark makes a line");
   },
   async "clears the board with the next touch after the end"(g) {
     const s = await play(g, [1, 4, 2, 5, 3]);
@@ -73,5 +78,12 @@ export const checks = {
     await g.tap(x, y);
     await g.tap(...centre(1));
     assert((await g.picture(x, y, 40, 40)) !== before, "a mark should appear in the middle square");
+    // Mirrored places may be cut by the grid in the same way, so X and O are compared in one square.
+    const first = await g.picture(x, y, 40, 40);
+    for (const n of [2, 3, 8]) await g.tap(...centre(n)); // O in 1, X in 5 and 2, O in 3, X in 8
+    await g.tap(20, 90);
+    await g.tap(...centre(1));
+    await g.tap(x, y);
+    assert((await g.picture(x, y, 40, 40)) !== first, "X and O should look different");
   },
 };

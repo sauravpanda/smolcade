@@ -1,0 +1,187 @@
+{
+ "name": "Climber",
+ "size": [
+  320,
+  180
+ ],
+ "background": "#101820",
+ "entities": {
+  "ground_left": {
+   "pos": [
+    0,
+    160
+   ],
+   "size": [
+    120,
+    20
+   ],
+   "color": "#5c8a4a"
+  },
+  "ground_right": {
+   "pos": [
+    190,
+    160
+   ],
+   "size": [
+    130,
+    20
+   ],
+   "color": "#5c8a4a"
+  },
+  "platform_1": {
+   "pos": [
+    70,
+    120
+   ],
+   "size": [
+    40,
+    6
+   ],
+   "color": "#b08968"
+  },
+  "platform_2": {
+   "pos": [
+    250,
+    80
+   ],
+   "size": [
+    50,
+    6
+   ],
+   "color": "#b08968"
+  },
+  "platform_3": {
+   "pos": [
+    140,
+    45
+   ],
+   "size": [
+    40,
+    6
+   ],
+   "color": "#b08968"
+  },
+  "platform_4": {
+   "pos": [
+    20,
+    60
+   ],
+   "size": [
+    40,
+    6
+   ],
+   "color": "#b08968"
+  },
+  "moving": {
+   "pos": [
+    125,
+    100
+   ],
+   "size": [
+    30,
+    6
+   ],
+   "color": "#4cc9f0"
+  },
+  "coin_1": {
+   "pos": [
+    86,
+    106
+   ],
+   "size": [
+    8,
+    8
+   ],
+   "color": "#ffd60a"
+  },
+  "coin_2": {
+   "pos": [
+    271,
+    66
+   ],
+   "size": [
+    8,
+    8
+   ],
+   "color": "#ffd60a"
+  },
+  "coin_3": {
+   "pos": [
+    156,
+    31
+   ],
+   "size": [
+    8,
+    8
+   ],
+   "color": "#ffd60a"
+  },
+  "coin_4": {
+   "pos": [
+    36,
+    46
+   ],
+   "size": [
+    8,
+    8
+   ],
+   "color": "#ffd60a"
+  },
+  "coin_5": {
+   "pos": [
+    281,
+    146
+   ],
+   "size": [
+    8,
+    8
+   ],
+   "color": "#ffd60a"
+  },
+  "spikes": {
+   "pos": [
+    230,
+    152
+   ],
+   "size": [
+    20,
+    8
+   ],
+   "color": "#ff4d4d"
+  },
+  "door": {
+   "pos": [
+    306,
+    140
+   ],
+   "size": [
+    12,
+    20
+   ],
+   "color": "#c77dff"
+  },
+  "player": {
+   "pos": [
+    15,
+    148
+   ],
+   "size": [
+    10,
+    12
+   ],
+   "color": "#ffffff"
+  },
+  "text_lives": {
+   "pos": [
+    4,
+    4
+   ],
+   "size": [
+    60,
+    10
+   ],
+   "text": "LIVES 3",
+   "color": "#ffffff"
+  }
+ }
+}

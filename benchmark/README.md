@@ -206,7 +206,7 @@ Pilot attempts never count towards the verdict.
 **The price of choosing like this.** The results will describe games of medium
 difficulty for this model only. They say nothing about games that nearly always
 work or nearly never work. With 6 attempts per game the choice is also rough: a
-game that truly works 90% of the time still gets in about 4 times in 10.
+game that truly works 90% of the time still gets in nearly half the time.
 
 ## Tokens and cost
 

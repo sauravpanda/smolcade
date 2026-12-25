@@ -1,0 +1,628 @@
+{
+ "name": "Defend",
+ "size": [
+  320,
+  180
+ ],
+ "background": "#101820",
+ "entities": {
+  "a_path01": {
+   "pos": [
+    20,
+    50
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path02": {
+   "pos": [
+    40,
+    50
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path03": {
+   "pos": [
+    60,
+    50
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path04": {
+   "pos": [
+    80,
+    50
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path05": {
+   "pos": [
+    100,
+    50
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path06": {
+   "pos": [
+    120,
+    50
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path07": {
+   "pos": [
+    140,
+    50
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path08": {
+   "pos": [
+    160,
+    50
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path09": {
+   "pos": [
+    180,
+    50
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path10": {
+   "pos": [
+    200,
+    50
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path11": {
+   "pos": [
+    200,
+    70
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path12": {
+   "pos": [
+    200,
+    90
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path13": {
+   "pos": [
+    200,
+    110
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path14": {
+   "pos": [
+    180,
+    110
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path15": {
+   "pos": [
+    160,
+    110
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path16": {
+   "pos": [
+    140,
+    110
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path17": {
+   "pos": [
+    120,
+    110
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path18": {
+   "pos": [
+    100,
+    110
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path19": {
+   "pos": [
+    80,
+    110
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path20": {
+   "pos": [
+    80,
+    130
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path21": {
+   "pos": [
+    80,
+    150
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path22": {
+   "pos": [
+    100,
+    150
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path23": {
+   "pos": [
+    120,
+    150
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "a_path24": {
+   "pos": [
+    140,
+    150
+   ],
+   "size": [
+    20,
+    20
+   ],
+   "color": "#8a7350"
+  },
+  "b_place1": {
+   "pos": [
+    81,
+    71
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#4a6572"
+  },
+  "c_tower1": {
+   "pos": [
+    84,
+    74
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "color": "#4cc9f0",
+   "visible": false
+  },
+  "b_place2": {
+   "pos": [
+    141,
+    71
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#4a6572"
+  },
+  "c_tower2": {
+   "pos": [
+    144,
+    74
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "color": "#4cc9f0",
+   "visible": false
+  },
+  "b_place3": {
+   "pos": [
+    181,
+    71
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#4a6572"
+  },
+  "c_tower3": {
+   "pos": [
+    184,
+    74
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "color": "#4cc9f0",
+   "visible": false
+  },
+  "b_place4": {
+   "pos": [
+    221,
+    91
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#4a6572"
+  },
+  "c_tower4": {
+   "pos": [
+    224,
+    94
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "color": "#4cc9f0",
+   "visible": false
+  },
+  "b_place5": {
+   "pos": [
+    141,
+    131
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#4a6572"
+  },
+  "c_tower5": {
+   "pos": [
+    144,
+    134
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "color": "#4cc9f0",
+   "visible": false
+  },
+  "b_place6": {
+   "pos": [
+    61,
+    131
+   ],
+   "size": [
+    18,
+    18
+   ],
+   "color": "#4a6572"
+  },
+  "c_tower6": {
+   "pos": [
+    64,
+    134
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "color": "#4cc9f0",
+   "visible": false
+  },
+  "e_enemy01": {
+   "pos": [
+    24,
+    54
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "color": "#ff5c5c",
+   "visible": false
+  },
+  "e_enemy02": {
+   "pos": [
+    24,
+    54
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "color": "#ff5c5c",
+   "visible": false
+  },
+  "f_enemy03": {
+   "pos": [
+    26,
+    56
+   ],
+   "size": [
+    8,
+    8
+   ],
+   "color": "#ffff66",
+   "visible": false
+  },
+  "e_enemy04": {
+   "pos": [
+    24,
+    54
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "color": "#ff5c5c",
+   "visible": false
+  },
+  "f_enemy05": {
+   "pos": [
+    26,
+    56
+   ],
+   "size": [
+    8,
+    8
+   ],
+   "color": "#ffff66",
+   "visible": false
+  },
+  "f_enemy06": {
+   "pos": [
+    26,
+    56
+   ],
+   "size": [
+    8,
+    8
+   ],
+   "color": "#ffff66",
+   "visible": false
+  },
+  "d_enemy07": {
+   "pos": [
+    22,
+    52
+   ],
+   "size": [
+    16,
+    16
+   ],
+   "color": "#c77dff",
+   "visible": false
+  },
+  "e_enemy08": {
+   "pos": [
+    24,
+    54
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "color": "#ff5c5c",
+   "visible": false
+  },
+  "e_enemy09": {
+   "pos": [
+    24,
+    54
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "color": "#ff5c5c",
+   "visible": false
+  },
+  "f_enemy10": {
+   "pos": [
+    26,
+    56
+   ],
+   "size": [
+    8,
+    8
+   ],
+   "color": "#ffff66",
+   "visible": false
+  },
+  "d_enemy11": {
+   "pos": [
+    22,
+    52
+   ],
+   "size": [
+    16,
+    16
+   ],
+   "color": "#c77dff",
+   "visible": false
+  },
+  "f_enemy12": {
+   "pos": [
+    26,
+    56
+   ],
+   "size": [
+    8,
+    8
+   ],
+   "color": "#ffff66",
+   "visible": false
+  },
+  "e_enemy13": {
+   "pos": [
+    24,
+    54
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "color": "#ff5c5c",
+   "visible": false
+  },
+  "f_enemy14": {
+   "pos": [
+    26,
+    56
+   ],
+   "size": [
+    8,
+    8
+   ],
+   "color": "#ffff66",
+   "visible": false
+  },
+  "d_enemy15": {
+   "pos": [
+    22,
+    52
+   ],
+   "size": [
+    16,
+    16
+   ],
+   "color": "#c77dff",
+   "visible": false
+  },
+  "d_enemy16": {
+   "pos": [
+    22,
+    52
+   ],
+   "size": [
+    16,
+    16
+   ],
+   "color": "#c77dff",
+   "visible": false
+  },
+  "money": {
+   "pos": [
+    20,
+    8
+   ],
+   "size": [
+    100,
+    14
+   ],
+   "color": "#ffffff",
+   "text": "Money 12"
+  },
+  "lives": {
+   "pos": [
+    200,
+    8
+   ],
+   "size": [
+    100,
+    14
+   ],
+   "color": "#ffffff",
+   "text": "Lives 5"
+  }
+ }
+}

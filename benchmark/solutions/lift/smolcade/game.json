@@ -1,0 +1,148 @@
+{
+ "name": "Lift",
+ "size": [
+  320,
+  180
+ ],
+ "background": "#101820",
+ "entities": {
+  "button1": {
+   "pos": [
+    20,
+    148
+   ],
+   "size": [
+    40,
+    24
+   ],
+   "color": "#5b7083"
+  },
+  "waiting1": {
+   "pos": [
+    130,
+    152
+   ],
+   "size": [
+    30,
+    16
+   ],
+   "color": "#ffffff",
+   "text": "0"
+  },
+  "button2": {
+   "pos": [
+    20,
+    116
+   ],
+   "size": [
+    40,
+    24
+   ],
+   "color": "#5b7083"
+  },
+  "waiting2": {
+   "pos": [
+    130,
+    120
+   ],
+   "size": [
+    30,
+    16
+   ],
+   "color": "#ffffff",
+   "text": "0"
+  },
+  "button3": {
+   "pos": [
+    20,
+    84
+   ],
+   "size": [
+    40,
+    24
+   ],
+   "color": "#5b7083"
+  },
+  "waiting3": {
+   "pos": [
+    130,
+    88
+   ],
+   "size": [
+    30,
+    16
+   ],
+   "color": "#ffffff",
+   "text": "0"
+  },
+  "button4": {
+   "pos": [
+    20,
+    52
+   ],
+   "size": [
+    40,
+    24
+   ],
+   "color": "#5b7083"
+  },
+  "waiting4": {
+   "pos": [
+    130,
+    56
+   ],
+   "size": [
+    30,
+    16
+   ],
+   "color": "#ffffff",
+   "text": "0"
+  },
+  "button5": {
+   "pos": [
+    20,
+    20
+   ],
+   "size": [
+    40,
+    24
+   ],
+   "color": "#5b7083"
+  },
+  "waiting5": {
+   "pos": [
+    130,
+    24
+   ],
+   "size": [
+    30,
+    16
+   ],
+   "color": "#ffffff",
+   "text": "0"
+  },
+  "lift": {
+   "pos": [
+    80,
+    148
+   ],
+   "size": [
+    30,
+    24
+   ],
+   "color": "#4cc9f0"
+  },
+  "score": {
+   "pos": [
+    200,
+    6
+   ],
+   "size": [
+    110,
+    14
+   ],
+   "color": "#ffffff",
+   "text": "Score 0"
+  }
+ }
+}

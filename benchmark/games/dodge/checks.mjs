@@ -67,6 +67,17 @@ export const checks = {
     same([again.over, again.seconds], [false, 0], "over and seconds after pressing a");
     near(again.blocks_x[2], 10, 10, "the third block after pressing a");
   },
+  async "ends for the other two blocks as well, and puts the player back"(g, restart) {
+    for (const [i, [way, ticks, y, hit]] of [["up", 27, 30, 142], ["down", 28, 140, 71]].entries()) {
+      if (i) g = await restart(1);
+      near((await g.step(ticks, way)).player_y, y, 4, "player_y in the row of a block");
+      same((await g.step(hit - ticks - 6)).over, false, "over just before the block arrives");
+      same((await g.step(12)).over, true, `over after waiting in the row of block ${i ? 3 : 1}`);
+      const again = await g.press("a");
+      same(again.over, false, "over after pressing a");
+      near(again.player_y, 84, 1, "player_y after pressing a");
+    }
+  },
   async "draws the player, the blocks and the seconds"(g) {
     const s = await g.step(30, "up");
     assert((await g.drawn(s.player_x + 6, s.player_y + 6, 6, 6)) > 0.9, "the player should be drawn at player_x, player_y");
@@ -74,5 +85,6 @@ export const checks = {
       assert((await g.drawn(s.blocks_x[i] + 8, y + 8, 8, 8)) > 0.9, `block ${i + 1} should be drawn at its x`);
     }
     assert((await g.drawn(40, 14, 80, 28)) > 0.005, "the seconds should be drawn in the top left corner");
+    await g.redraws([40, 14, 80, 28], () => g.step(50), "the number of seconds");
   },
 };

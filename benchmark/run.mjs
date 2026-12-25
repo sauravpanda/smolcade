@@ -13,7 +13,7 @@ import { SETTINGS } from "./lib/agent.mjs";
 import * as api from "./lib/api.mjs";
 import * as claudeCode from "./lib/claude-code.mjs";
 import { report } from "./lib/report.mjs";
-import { GAMES } from "./lib/score.mjs";
+import { CANDIDATES, GAMES } from "./lib/score.mjs";
 import { generator } from "./lib/stats.mjs";
 
 const { values: options } = parseArgs({
@@ -28,7 +28,7 @@ const { values: options } = parseArgs({
   },
 });
 const runs = Number(options.runs), games = options.games.split(","), limit = Number(options["max-usd"]);
-for (const game of games) if (!GAMES.includes(game)) throw new Error(`Unknown game ${game}`);
+for (const game of games) if (![...GAMES, ...CANDIDATES].includes(game)) throw new Error(`Unknown game ${game}`);
 if (!/^[\w-]+$/.test(options.name)) throw new Error("--name may only have letters, digits, - and _");
 
 const plan = [];

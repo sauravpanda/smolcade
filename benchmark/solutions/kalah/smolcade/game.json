@@ -1,0 +1,286 @@
+{
+ "name": "Kalah",
+ "size": [
+  320,
+  180
+ ],
+ "background": "#101820",
+ "entities": {
+  "box_house_1": {
+   "pos": [
+    64,
+    114
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "color": "#2a6fb0"
+  },
+  "num_house_1": {
+   "pos": [
+    66,
+    122
+   ],
+   "size": [
+    28,
+    16
+   ],
+   "color": "#ffffff",
+   "text": "4"
+  },
+  "box_house_2": {
+   "pos": [
+    104,
+    114
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "color": "#2a6fb0"
+  },
+  "num_house_2": {
+   "pos": [
+    106,
+    122
+   ],
+   "size": [
+    28,
+    16
+   ],
+   "color": "#ffffff",
+   "text": "4"
+  },
+  "box_house_3": {
+   "pos": [
+    144,
+    114
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "color": "#2a6fb0"
+  },
+  "num_house_3": {
+   "pos": [
+    146,
+    122
+   ],
+   "size": [
+    28,
+    16
+   ],
+   "color": "#ffffff",
+   "text": "4"
+  },
+  "box_house_4": {
+   "pos": [
+    184,
+    114
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "color": "#2a6fb0"
+  },
+  "num_house_4": {
+   "pos": [
+    186,
+    122
+   ],
+   "size": [
+    28,
+    16
+   ],
+   "color": "#ffffff",
+   "text": "4"
+  },
+  "box_house_5": {
+   "pos": [
+    224,
+    114
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "color": "#2a6fb0"
+  },
+  "num_house_5": {
+   "pos": [
+    226,
+    122
+   ],
+   "size": [
+    28,
+    16
+   ],
+   "color": "#ffffff",
+   "text": "4"
+  },
+  "box_house_6": {
+   "pos": [
+    224,
+    34
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "color": "#b04a2a"
+  },
+  "num_house_6": {
+   "pos": [
+    226,
+    42
+   ],
+   "size": [
+    28,
+    16
+   ],
+   "color": "#ffffff",
+   "text": "4"
+  },
+  "box_house_7": {
+   "pos": [
+    184,
+    34
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "color": "#b04a2a"
+  },
+  "num_house_7": {
+   "pos": [
+    186,
+    42
+   ],
+   "size": [
+    28,
+    16
+   ],
+   "color": "#ffffff",
+   "text": "4"
+  },
+  "box_house_8": {
+   "pos": [
+    144,
+    34
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "color": "#b04a2a"
+  },
+  "num_house_8": {
+   "pos": [
+    146,
+    42
+   ],
+   "size": [
+    28,
+    16
+   ],
+   "color": "#ffffff",
+   "text": "4"
+  },
+  "box_house_9": {
+   "pos": [
+    104,
+    34
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "color": "#b04a2a"
+  },
+  "num_house_9": {
+   "pos": [
+    106,
+    42
+   ],
+   "size": [
+    28,
+    16
+   ],
+   "color": "#ffffff",
+   "text": "4"
+  },
+  "box_house_10": {
+   "pos": [
+    64,
+    34
+   ],
+   "size": [
+    32,
+    32
+   ],
+   "color": "#b04a2a"
+  },
+  "num_house_10": {
+   "pos": [
+    66,
+    42
+   ],
+   "size": [
+    28,
+    16
+   ],
+   "color": "#ffffff",
+   "text": "4"
+  },
+  "box_store_1": {
+   "pos": [
+    274,
+    40
+   ],
+   "size": [
+    32,
+    100
+   ],
+   "color": "#2a6fb0"
+  },
+  "num_store_1": {
+   "pos": [
+    276,
+    82
+   ],
+   "size": [
+    28,
+    16
+   ],
+   "color": "#ffffff",
+   "text": "0"
+  },
+  "box_store_2": {
+   "pos": [
+    14,
+    40
+   ],
+   "size": [
+    32,
+    100
+   ],
+   "color": "#b04a2a"
+  },
+  "num_store_2": {
+   "pos": [
+    16,
+    82
+   ],
+   "size": [
+    28,
+    16
+   ],
+   "color": "#ffffff",
+   "text": "0"
+  }
+ }
+}

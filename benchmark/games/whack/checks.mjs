@@ -45,6 +45,8 @@ export const checks = {
     same([s.score, s.misses], [0, 1], "score and misses after touching an empty hole");
     s = await g.tap(20, 170);
     same([s.score, s.misses], [0, 2], "score and misses after touching outside the holes");
+    s = await g.tap(hole(s.mole)[0] + 16, hole(s.mole)[1]);
+    same([s.score, s.misses], [0, 3], "score and misses after touching the edge of the hole, beside the mole");
   },
   async "counts a long touch once"(g) {
     const s = await g.step(2);
@@ -52,14 +54,17 @@ export const checks = {
     same([later.score, later.misses], [1, 0], "score and misses while holding the pointer down");
   },
   async "counts down and ends after 20 seconds, and a starts again"(g) {
-    same((await g.step(90)).seconds_left, 19, "seconds_left after 1.5 seconds");
+    let s = await g.step(82);
+    await g.tap(...hole(s.mole));
+    s = await g.step(0);
+    same(s.seconds_left, 19, "seconds_left after 1.5 seconds");
     const states = await g.trace(1150);
     near(states.findIndex((s) => s.over) + 91, 1200, 4, "the tick when the game ends");
-    let s = states.at(-1);
+    s = states.at(-1);
     same([s.over, s.seconds_left], [true, 0], "over and seconds_left at the end");
     await g.tap(...hole(s.mole));
     s = await g.tap(20, 170);
-    same([s.score, s.misses, s.over], [0, 0, true], "score, misses and over after touching when over");
+    same([s.score, s.misses, s.over], [1, 0, true], "score, misses and over after touching when over");
     s = await g.press("a");
     same([s.over, s.seconds_left, s.score], [false, 20, 0], "over, seconds_left and score after pressing a");
   },
@@ -71,5 +76,10 @@ export const checks = {
     assert((await look()) !== (await g.picture(...hole(other), 20, 20)), "the mole should look different from an empty hole");
     assert((await g.drawn(30, 12, 60, 24)) > 0.005, "the score should be drawn in the top left corner");
     assert((await g.drawn(290, 12, 60, 24)) > 0.005, "the seconds should be drawn in the top right corner");
+    const hit = s.mole;
+    await g.redraws([30, 12, 60, 24], () => g.tap(...hole(hit)), "the score");
+    s = await g.step(1);
+    assert((await g.picture(...hole(hit), 20, 20)) !== (await g.picture(...hole(s.mole), 20, 20)), "the mole should no longer be drawn where it was");
+    await g.redraws([290, 12, 60, 24], () => g.step(65), "the number of seconds left");
   },
 };

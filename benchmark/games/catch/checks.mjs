@@ -61,7 +61,10 @@ export const checks = {
     assert(seen.size >= 3, `ball_x should be random, only saw ${[...seen]}`);
   },
   async "stops when the lives run out, and a starts again"(g) {
-    const s = await lose(g);
+    let s = await g.step(1);
+    for (let i = 0; i < 200 && !s.score; i++) s = await g.step(1, toward(s.paddle_x, s.ball_x));
+    same(s.score, 1, "the score after one catch");
+    s = await lose(g);
     same(s.lives, 0, "lives when over");
     const later = await g.step(150, "left");
     same([later.over, later.lives, later.score], [true, 0, s.score], "over, lives and score while over");
@@ -75,5 +78,8 @@ export const checks = {
     assert((await g.drawn(s.paddle_x, 170, 30, 4)) > 0.9, "the paddle should be drawn at paddle_x");
     assert((await g.drawn(s.ball_x, s.ball_y)) > 0.7, "the ball should be drawn at ball_x, ball_y");
     assert((await g.drawn(40, 15, 80, 30)) > 0.005, "the score should be drawn in the top left corner");
+    await g.redraws([40, 15, 80, 30], async () => {
+      for (let i = 0, t = s; i < 200 && !t.score; i++) t = await g.step(1, toward(t.paddle_x, t.ball_x));
+    }, "the score");
   },
 };
