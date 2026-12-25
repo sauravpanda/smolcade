@@ -1,0 +1,7 @@
+{
+  "name": "Objects",
+  "size": [320, 180],
+  "entities": {
+    "anchor": { "pos": [150, 80], "size": [20, 20] }
+  }
+}

@@ -1,4 +1,4 @@
-use smolcade_core::{Error, Game, Input};
+use smolcade_core::{Error, Game, Input, list_names};
 use std::{io::Write, path::Path, process::ExitCode};
 
 /// Like println, but tolerates a closed pipe, as in `smolcade sim ... | head`.
@@ -8,8 +8,11 @@ macro_rules! out {
     }};
 }
 
+/// Width of the screen when drawn as text.
+const COLUMNS: usize = 64;
+
 const USAGE: &str = "\
-smolcade check <game>            Load the game and run 60 ticks without input
+smolcade check <game>            Load the game, run 60 ticks without input and draw the screen
 smolcade test <game>             Run the gameplay tests in tests.lua
 smolcade sim <game> [options]    Run headless and print what happened
   --ticks N        Ticks to run, 60 per second (default 600)
@@ -58,6 +61,8 @@ fn check(dir: &str) -> Result<(), Error> {
     }
     game.hash()?;
     out!("ok: {} loads and runs", game.world().name);
+    out!("The screen after 60 ticks without input:");
+    out!("{}", game.world().ascii(COLUMNS).trim_end());
     Ok(())
 }
 
@@ -70,7 +75,7 @@ fn test(dir: &str) -> Result<(), Error> {
     for r in &results {
         match &r.outcome {
             Ok(()) => out!("pass  {}", r.name),
-            Err(e) => out!("FAIL  {}\n      {e}", r.name),
+            Err(e) => out!("FAIL  {}\n{}", r.name, indent(&e.0)),
         }
     }
     let failed = results.iter().filter(|r| r.outcome.is_err()).count();
@@ -84,6 +89,11 @@ fn test(dir: &str) -> Result<(), Error> {
     }
     out!("{} passed", results.len());
     Ok(())
+}
+
+fn indent(text: &str) -> String {
+    let lines: Vec<String> = text.lines().map(|l| format!("      {l}")).collect();
+    lines.join("\n")
 }
 
 fn sim(dir: &str, options: &[&str]) -> Result<(), Error> {
@@ -137,7 +147,7 @@ fn sim(dir: &str, options: &[&str]) -> Result<(), Error> {
         }
     }
     if ascii {
-        out!("{}", game.world().ascii(64).trim_end());
+        out!("{}", game.world().ascii(COLUMNS).trim_end());
     }
     Ok(())
 }
@@ -150,16 +160,29 @@ fn report(game: &Game) -> Result<(), Error> {
         game.hash()?,
         game.state()?
     );
-    for (name, e) in &world.entities {
-        out!(
-            "  {name}: pos {:.2},{:.2} vel {:.2},{:.2}",
-            e.x,
-            e.y,
-            e.vx,
-            e.vy
-        );
+    for (name, e) in world.entities.iter().filter(|(_, e)| e.visible) {
+        let mut line = format!("  {name}: pos {},{}", short(e.x), short(e.y));
+        if e.vx != 0.0 || e.vy != 0.0 {
+            line += &format!(" vel {},{}", short(e.vx), short(e.vy));
+        }
+        if !e.text.is_empty() {
+            line += &format!(" text {:?}", e.text);
+        }
+        out!("{line}");
+    }
+    let hidden = world.entities.iter().filter(|(_, e)| !e.visible);
+    let hidden = list_names(hidden.map(|(name, _)| name.as_str()));
+    if !hidden.is_empty() {
+        out!("  not visible: {hidden}");
     }
     Ok(())
+}
+
+/// At most two decimals, and none that are zero.
+fn short(v: f64) -> String {
+    let text = format!("{v:.2}");
+    let text = text.trim_end_matches('0').trim_end_matches('.');
+    if text == "-0" { "0" } else { text }.to_string()
 }
 
 fn number(text: &str) -> Result<u64, Error> {

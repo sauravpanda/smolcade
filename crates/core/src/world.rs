@@ -52,6 +52,23 @@ pub struct Entity {
     pub text: String,
 }
 
+impl Default for Entity {
+    /// What an entity has when nothing else is said, as in game.json.
+    fn default() -> Entity {
+        Entity {
+            x: 0.0,
+            y: 0.0,
+            w: 0.0,
+            h: 0.0,
+            vx: 0.0,
+            vy: 0.0,
+            color: white(),
+            visible: true,
+            text: String::new(),
+        }
+    }
+}
+
 impl Entity {
     pub fn overlaps(&self, o: &Entity) -> bool {
         self.x < o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y < self.y + self.h
@@ -78,6 +95,8 @@ pub struct World {
     pub(crate) input: Input,
     pub(crate) previous_buttons: u8,
     pub(crate) rng: u64,
+    /// Whether the script ever removed an entity. Only changes an error message.
+    pub(crate) removed_any: bool,
 }
 
 impl World {
@@ -126,6 +145,7 @@ impl World {
             input: Input::default(),
             previous_buttons: 0,
             rng: seed,
+            removed_any: false,
         })
     }
 
@@ -174,13 +194,18 @@ impl World {
         h
     }
 
-    /// Text picture of the screen: each entity is drawn as its first letter.
+    /// Text picture of the screen. Rectangles are drawn as the first letter of
+    /// their name. Text is centred above them, one character per column.
     pub fn ascii(&self, columns: usize) -> String {
         let cell_w = self.size[0] / columns as f64;
         let cell_h = cell_w * 2.0;
         let rows = (self.size[1] / cell_h).ceil() as usize;
         let mut grid = vec![vec!['.'; columns]; rows];
-        for (name, e) in self.entities.iter().filter(|(_, e)| e.visible) {
+        let shown = |text: bool| {
+            let entities = self.entities.iter();
+            entities.filter(move |(_, e)| e.visible && e.text.is_empty() != text)
+        };
+        for (name, e) in shown(false) {
             let mark = name.chars().next().unwrap_or('?');
             for (r, row) in grid.iter_mut().enumerate() {
                 for (c, cell) in row.iter_mut().enumerate() {
@@ -188,6 +213,22 @@ impl World {
                     if x < e.x + e.w && e.x < x + cell_w && y < e.y + e.h && e.y < y + cell_h {
                         *cell = mark;
                     }
+                }
+            }
+        }
+        for (_, e) in shown(true) {
+            let row = ((e.y + e.h / 2.0) / cell_h).floor();
+            let middle = (e.x + e.w / 2.0) / cell_w;
+            let left = (middle - e.text.chars().count() as f64 / 2.0).round();
+            for (i, letter) in e.text.chars().enumerate() {
+                let column = left + i as f64;
+                // Negative numbers would become 0 below.
+                if row < 0.0 || column < 0.0 {
+                    continue;
+                }
+                let line = grid.get_mut(row as usize);
+                if let Some(cell) = line.and_then(|l| l.get_mut(column as usize)) {
+                    *cell = if letter.is_control() { ' ' } else { letter };
                 }
             }
         }

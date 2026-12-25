@@ -1,34 +1,77 @@
 # Writing a Smolcade game
 
-A game is a folder with three files. See `games/pong` for a full example.
+A game is a folder with three files. This page is the whole manual, and its three
+examples form one complete game.
 
-## game.json: what exists
+## game.json: what exists at the start
 
 ```json
 {
-  "name": "Pong",
+  "name": "Lawn",
   "size": [320, 180],
   "background": "#101820",
   "entities": {
-    "ball": { "pos": [157, 87], "size": [6, 6], "velocity": [2, 0], "color": "#ffffff" },
-    "score": { "pos": [140, 8], "size": [40, 12], "text": "0" }
+    "mower": { "pos": [152, 90], "size": [16, 16], "color": "#ffb703" },
+    "score": { "pos": [120, 8], "size": [80, 12], "text": "0" }
   }
 }
 ```
 
 Entities need `pos` (top-left corner) and `size`. Optional: `velocity`, `color`, `visible`, `text`.
-Y grows downward. Entities are drawn as rectangles in name order, later names on top.
+Y grows downward. Entities are drawn as rectangles in name order, later names on top (`a10` before `a2`).
 With `text`, only the text shows: above all rectangles, centred, `h` pixels tall or smaller to fit `w`.
-Declare every entity here; hide unused ones with `"visible": false`.
 
 ## main.lua: what happens
 
-Define `function update()`. It runs once per tick, 60 ticks per second.
+Create grids and other repeated entities in a loop, not in `game.json`.
+
+```lua
+-- Arrows drive the mower. `a` sows grass where the mower stands.
+local mower, score = entities.mower, entities.score
+local SPEED = 2
+state.mowed, state.grown = 0, 0
+
+local function grow(x, y)
+  state.grown = state.grown + 1
+  return create("grass" .. state.grown, { x = x, y = y, w = 14, h = 14, color = "#2a9d8f" })
+end
+
+for row = 0, 7 do
+  for column = 0, 15 do grow(32 + column * 16, 36 + row * 16) end
+end
+
+local function drive(dx, dy)
+  mower.x = math.max(0, math.min(screen.w - mower.w, mower.x + dx))
+  mower.y = math.max(0, math.min(screen.h - mower.h, mower.y + dy))
+end
+
+function update()
+  if input.down("left") then drive(-SPEED, 0) end
+  if input.down("right") then drive(SPEED, 0) end
+  if input.down("up") then drive(0, -SPEED) end
+  if input.down("down") then drive(0, SPEED) end
+  for name, e in pairs(entities) do
+    if name:find("^grass") and hit(e, mower) then
+      remove(e)
+      state.mowed = state.mowed + 1
+      emit("mow")
+    end
+  end
+  if input.pressed("a") then grow(mower.x, mower.y) end
+  score.text = state.mowed
+end
+```
+
+`update()` runs once per tick, 60 ticks per second.
 After each update the engine adds `vx`, `vy` (pixels per tick) to `x`, `y`.
 
 | API | Meaning |
 |---|---|
 | `entities.ball.x` | Read or set `x y w h vx vy color visible text` |
+| `create(name, { x=, y=, w=, h= })` | Add an entity and return it. Also takes the other fields. Names must be unique; at most 1000 entities |
+| `remove(e)` | Remove an entity now. Using it afterwards is an error, but removing it again is not |
+| `exists(e)` | Is it still there? Takes an entity or a name |
+| `pairs(entities)` | All names and entities, in name order. You may create and remove inside the loop; new ones are not visited |
 | `state.score = 0` | Your own values. Keep all that changes here, for tests and `sim` to see |
 | `input.down("up")` | Held now. Buttons: `up down left right a b` |
 | `input.pressed("a")` | Only on the tick it goes down |
@@ -39,24 +82,38 @@ After each update the engine adds `vx`, `vy` (pixels per tick) to `x`, `y`.
 | `math.random(lo, hi)` | Seeded: same seed, same game |
 | `print(...)` | Debug output, shown by `sim` |
 
-Standard `math`, `string`, `table`, `utf8`, `pairs` and `ipairs` work. There is no `os`, `io`, `require`, `string.pack`, `string.dump`, `__gc` or `__mode`, and `%p` prints `(hidden)`.
+Standard `math`, `string`, `table`, `utf8`, `pairs` and `ipairs` work. There is no `next`, `os`, `io`, `require`, `string.pack`, `string.dump`, `__gc` or `__mode`, and `%p` prints `(hidden)`.
 Unknown names are errors, so declare variables with `local`.
 
 ## tests.lua: how you know it works
 
 ```lua
-test("holding up stops the paddle at the top", function()
-  step(120, "up")          -- hold a button for 120 ticks
-  assert(entities.player.y == 0)
-  assert(event_count("bounce") == 0)
+test("driving right mows the grass in the way", function()
+  step(60, "right")
+  assert(state.mowed == event_count("mow"))
+  assert(state.mowed > 4, "mowed " .. state.mowed)
+  assert(exists("grass1") and entities.mower.x == 272)
+end)
+
+test("each press of a sows once", function()
+  step(1, "a")
+  step(1, "a")   -- still held, so not another press
+  assert(state.grown == 129)
+  step(1)        -- let go
+  step(1, "a")
+  assert(state.grown == 130)
 end)
 ```
 
 Each test starts a fresh game with seed 1. `step(30)` holds nothing, `"up+a"` holds two buttons,
 `"@160,90"` touches x 160, y 90, and `"@160,90+a"` does both.
+Two steps in a row with the same button or touch are one long press. Put `step(1)` between them to let go.
 
 ## The loop
 
-1. `smolcade check <game>` finds typos and crashes.
-2. `smolcade test <game>` checks the gameplay.
-3. `smolcade sim <game> --ticks 300 --input up:60,none:30,@160,90:60 --ascii` shows what happened.
+Write all three files, then run the first two commands together:
+
+1. `smolcade check <game>` finds typos and crashes, and draws the screen as text.
+2. `smolcade test <game>` checks the gameplay. A failed test shows its line and the `state`.
+3. If you need a closer look: `smolcade sim <game> --ticks 300 --input up:60,none:30,@160,90:60 --ascii`
+   shows every entity and event after that input.

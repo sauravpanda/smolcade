@@ -431,3 +431,302 @@ fn pong_matches_the_pinned_hashes() {
         assert_eq!(got, want, "seed {seed}, {ticks} ticks: got {got:#018x}");
     }
 }
+
+#[test]
+fn created_entities_work_like_those_in_game_json() {
+    let mut game = Game::new(
+        JSON,
+        "local ball = entities.ball
+         for i = 1, 128 do
+           local e = create('cell' .. i, { x = i, y = 2, w = 3, h = 4 })
+           assert(e == entities['cell' .. i] and e.color == '#ffffff' and e.visible)
+         end
+         local e = create('shot', { x = 50, y = 0, w = 5, h = 5, vx = 2, vy = -1.5,
+           color = '#ff8800', visible = false, text = 7 })
+         assert(hit(e, entities.wall) and entities.ball == ball and e ~= ball)
+         function update() end",
+        1,
+    )
+    .unwrap();
+    game.tick(Input::default()).unwrap();
+    let world = game.world();
+    assert_eq!(world.entities.len(), 131);
+    let shot = &world.entities["shot"];
+    assert_eq!((shot.x, shot.y, shot.vx), (52.0, -1.5, 2.0));
+    assert_eq!((shot.color.as_str(), shot.text.as_str()), ("#ff8800", "7"));
+    assert!(!shot.visible);
+}
+
+/// The order of creation must not show, or two ways to reach the same game
+/// would differ. The same entities in game.json must also give the same hash.
+#[test]
+fn entities_are_ordered_by_name_and_not_by_creation() {
+    let declared = JSON.replacen(
+        "\"wall\"",
+        r#""b":{"pos":[1,1],"size":[2,2]},"a":{"pos":[1,1],"size":[2,2]},"wall""#,
+        1,
+    );
+    let show = "state.seen = {}
+         for name, e in pairs(entities) do
+           assert(e == entities[name])
+           state.seen[#state.seen + 1] = name
+         end
+         function update() end";
+    let hash = |json: &str, create: &str| {
+        let mut game = Game::new(json, &format!("{create}\n{show}"), 1).unwrap();
+        game.tick(Input::default()).unwrap();
+        let seen = game.state().unwrap()["seen"].to_string();
+        assert_eq!(seen, r#"["a","b","ball","wall"]"#);
+        game.hash().unwrap()
+    };
+    let new = |name| format!("create('{name}', {{ x = 1, y = 1, w = 2, h = 2 }})");
+    let want = hash(&declared, "");
+    assert_eq!(hash(JSON, &[new("a"), new("b")].join("\n")), want);
+    assert_eq!(hash(JSON, &[new("b"), new("a")].join("\n")), want);
+    let again = [&new("c"), "remove(entities.c)", &new("b"), &new("a")].join("\n");
+    assert_eq!(hash(JSON, &again), want);
+}
+
+#[test]
+fn loops_over_entities_allow_creating_and_removing() {
+    let game = run(
+        "for i = 1, 9 do create('e' .. i, { x = 0, y = 0, w = 1, h = 1 }) end
+         state.seen = ''
+         function update()
+           for name, e in pairs(entities) do
+             if name:find('^e') then
+               state.seen = state.seen .. name:sub(2)
+               remove(e)                                     -- the current one
+               if name == 'e2' then remove(entities.e3) end  -- one still to come
+               if name == 'e5' then                          -- a new one, under an old name
+                 remove(entities.e7)
+                 create('e7', { x = 9, y = 9, w = 1, h = 1 })
+                 create('e99', { x = 9, y = 9, w = 1, h = 1 })
+               end
+             end
+           end
+         end",
+    );
+    assert_eq!(game.state().unwrap()["seen"], "1245689");
+    let left: Vec<String> = game.world().entities.keys().cloned().collect();
+    assert_eq!(left, ["ball", "e7", "e99", "wall"]);
+}
+
+#[test]
+fn removed_entities_are_gone_for_good() {
+    let game = run("function update()
+           local fields = { x = 1, y = 1, w = 1, h = 1 }
+           local old = create('shot', fields)
+           state.held = { old, entities.ball }
+           assert(exists(old) and exists('shot'))
+           remove(old)
+           remove(old)  -- no effect
+           assert(not exists(old) and not exists('shot'))
+           local new = create('shot', fields)
+           remove(old)  -- must not touch the new one
+           assert(exists('shot') and exists(new) and not exists(old) and new ~= old)
+         end");
+    assert!(game.world().entities.contains_key("shot"));
+    assert_eq!(
+        game.state().unwrap()["held"].to_string(),
+        r#"["shot (removed)","ball"]"#
+    );
+}
+
+#[test]
+fn errors_about_creating_and_removing_say_what_to_do() {
+    const GOOD: &str = "{ x = 1, y = 1, w = 1, h = 1 }";
+    for (lua, expected) in [
+        (
+            "create('ball', GOOD)",
+            "Entity `ball` already exists. Give each entity its own name, such as \"ball\" .. n",
+        ),
+        (
+            "for i = 1, 2000 do create('shot' .. i, GOOD) end",
+            "Cannot create `shot999`: there are already 1000 entities, and the limit is 1000.",
+        ),
+        (
+            "create('a', { x = 1, y = 1, w = 1 })",
+            "create(\"a\", ...) needs `h`. An entity needs x, y, w and h.",
+        ),
+        (
+            "create('a', { x = 1, y = 1, w = 1, h = 1, colour = '#ffffff', zz = 1 })",
+            "Unknown field `colour` on entities.a. Did you mean `color`?",
+        ),
+        (
+            "create('a', { pos = {1, 1}, size = {1, 1} })",
+            "Unknown field `pos` on entities.a. In Lua, `pos` is `x` and `y`.",
+        ),
+        (
+            "entities.ball.velocity = 1",
+            "Unknown field `velocity` on entities.ball. In Lua, `velocity` is `vx` and `vy`.",
+        ),
+        (
+            "create('a', { 1, 1, 1, 1 })",
+            "Unknown field `1` on entities.a.",
+        ),
+        (
+            "create('a', { x = '1', y = 1, w = 1, h = 1 })",
+            "entities.a.x must be a finite number, got string",
+        ),
+        (
+            "create('a', { x = 1, y = 0/0, w = 1, h = 1 })",
+            "entities.a.y must be a finite number, got NaN",
+        ),
+        (
+            "create('a', { x = 1, y = 1, w = 1, h = -1 })",
+            "`w` and `h` cannot be negative, got 1 and -1",
+        ),
+        (
+            "create('a', { x = 1, y = 1, w = 1, h = 1, color = 'red' })",
+            "color must look like \"#ff8800\", got \"red\"",
+        ),
+        (
+            "create({ x = 1 })",
+            "create(name, fields) needs a string and a table, like create(\"shot1\", { x = 10",
+        ),
+        ("create('', GOOD)", "a name that is not empty"),
+        (
+            "remove('ball')",
+            "remove(entity) needs an entity, like remove(entities.shot1), got a string",
+        ),
+        (
+            "exists(nil)",
+            "exists(entity) needs a name or an entity, like exists(\"shot1\"), got a nil",
+        ),
+        (
+            "local b = entities.ball remove(b) b.x = 1",
+            "Entity `ball` was removed, so it can no longer be used. Test with exists(entity)",
+        ),
+        (
+            "local b = entities.ball remove(b) print(b.x)",
+            "Entity `ball` was removed",
+        ),
+        (
+            "local b = entities.ball remove(b) hit(entities.wall, b)",
+            "Entity `ball` was removed",
+        ),
+        (
+            "remove(entities.ball) entities.ball.x = 1",
+            "Valid names: wall. If it may have been removed, test with exists(name) first.",
+        ),
+        (
+            "for i = 1, 12 do create('c' .. i, GOOD) end entities.c13.x = 1",
+            "Unknown entity `c13`. Valid names: ball, c1 to c12 (12 names), wall.",
+        ),
+        (
+            "entities.shot = GOOD",
+            "Cannot assign entities.shot. Use create(\"shot\", {",
+        ),
+        (
+            "entities.ball = nil",
+            "Cannot assign entities.ball. Use remove(entities.ball).",
+        ),
+        (
+            "for k in pairs(entities.ball) do end",
+            "pairs() needs a table or `entities`, got one entity",
+        ),
+        ("creat('a', {})", "Did you mean `create`?"),
+        ("__entity_list(entities)", "Unknown global"),
+    ] {
+        let lua = lua.replace("GOOD", GOOD);
+        let got = failure(&format!("function update()\n {lua} end"));
+        assert!(
+            got.starts_with("main.lua:2: ") && got.contains(expected),
+            "\nwanted: {expected}\ngot:    {got}"
+        );
+    }
+}
+
+/// A game may already have functions with these names.
+#[test]
+fn games_can_define_their_own_create_and_remove() {
+    let game = run("function create() return 1 end
+         function remove() return 2 end
+         function exists() return 4 end
+         function update()
+           state.sum, state.n = create() + remove() + exists(), 0
+           for _ in pairs(entities) do state.n = state.n + 1 end
+         end");
+    let state = game.state().unwrap();
+    assert_eq!(state["sum"], 7);
+    assert_eq!(state["n"], 2);
+}
+
+#[test]
+fn failed_tests_show_the_line_and_the_state() {
+    let tests = "test('one', function()
+           step(3)
+           assert(state.n == 4)
+         end)
+         test('two', function() entities.bal.x = 1 end)
+         test('three', function() state.long = string.rep('é', 5000) error('no') end)";
+    let lua = "state.n = 0 function update() state.n = state.n + 1 end";
+    let results = Game::run_tests(JSON, lua, tests).unwrap();
+    let errors: Vec<String> = results
+        .into_iter()
+        .map(|r| r.outcome.unwrap_err().to_string())
+        .collect();
+    assert_eq!(
+        errors[0],
+        "tests.lua:3: assertion failed!\nline: assert(state.n == 4)\nat tick 3, state: {\"n\":3}"
+    );
+    assert!(errors[1].contains("Did you mean `ball`?"), "{}", errors[1]);
+    assert!(errors[2].ends_with("é..."), "{}", errors[2]);
+    assert!(errors[2].chars().count() < 1200);
+}
+
+#[test]
+fn ascii_shows_text_above_rectangles() {
+    let game = run(
+        "create('sign', { x = 0, y = 0, w = 100, h = 20, text = 'Hi 5' })
+         create('zone', { x = 0, y = 0, w = 100, h = 50 })
+         create('off', { x = -500, y = -50, w = 5, h = 5, text = 'x' })
+         function update() end",
+    );
+    assert_eq!(
+        game.world().ascii(10),
+        "zzzHi 5zzz\nzzzzzzzzzz\nzzzzzzzzzz\n..........\n..........\n"
+    );
+}
+
+fn objects(seed: u64, ticks: u32) -> Game {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../experiments/objects/");
+    let read = |file| std::fs::read_to_string(format!("{folder}{file}")).unwrap();
+    let mut game = Game::new(&read("game.json"), &read("main.lua"), seed).unwrap();
+    for _ in 0..ticks {
+        game.tick(Input::default()).unwrap();
+    }
+    game
+}
+
+/// Each game runs in two threads at once, with different memory addresses, so an
+/// order that depended on them would show. experiments/browser.mjs has more seeds.
+#[test]
+fn creating_and_removing_is_repeatable() {
+    let games: Vec<_> = (0..16)
+        .map(|i| {
+            std::thread::spawn(move || {
+                let game = objects(i / 2, 30);
+                (game.hash().unwrap(), game.state().unwrap())
+            })
+        })
+        .collect();
+    let results: Vec<_> = games.into_iter().map(|g| g.join().unwrap()).collect();
+    let mut hashes = std::collections::BTreeSet::new();
+    for pair in results.chunks(2) {
+        assert_eq!(pair[0], pair[1]);
+        let state = &pair[0].1;
+        assert!(state["removed"].as_u64().unwrap() > 200, "{state}");
+        assert!(state["most"].as_u64().unwrap() > 300, "{state}");
+        hashes.insert(pair[0].0);
+    }
+    assert_eq!(hashes.len(), 8);
+}
+
+/// Made on macOS. CI checks it on Linux.
+#[test]
+fn creating_and_removing_matches_the_pinned_hash() {
+    let got = objects(1, 60).hash().unwrap();
+    assert_eq!(got, 0xeeff_2204_8e09_188e, "got {got:#018x}");
+}

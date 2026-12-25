@@ -6,6 +6,7 @@ mod suggest;
 mod world;
 
 pub use script::{Game, TestResult};
+pub use suggest::list_names;
 pub use world::{BUTTONS, Entity, Input, World, parse_buttons};
 
 /// An error meant to be read by the author of a game, human or model.
