@@ -79,6 +79,10 @@ If neither holds, change the design before adding features.
 
 ## 5. First public release
 
+- Done: a demo page with all four games and on-screen buttons for phones. It is not
+  online yet.
+- Before it goes online: licence notices for Lua and the Rust crates, and a try on a
+  real phone.
 - Playable demo online, `cargo install smolcade`, public repository.
 
 ## 6. Android and iOS apps: later
