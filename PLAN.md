@@ -16,7 +16,7 @@ happened and fix it, all as text. This file tracks what is next and why.
 - [x] Engine in the main checkout, with licences and package metadata
 - [x] `cargo publish --workspace --dry-run` passes
 - [ ] First commit pushed to GitHub, CI green
-- [ ] `smolcade` and `smolcade-core` published to crates.io
+- [x] `smolcade` and `smolcade-core` 0.0.1 published to crates.io
 - [ ] `smolcade` claimed on npm, when the browser package exists
 
 Publishing makes the source public for good, even while the GitHub repository
