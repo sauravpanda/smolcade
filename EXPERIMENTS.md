@@ -10,7 +10,7 @@ Measured on 24 December 2026 on one Apple M1 Max running macOS 27.0.1.
 | Did the random spin fix endless rallies? | Yes | Stuck games fell from 98.3% to 0% |
 | Do error messages help fix typos? | Mostly | All 1,000 typos caught; 75.6% got the right suggestion |
 | Does the browser build match the native version? | Yes, after fixing the maths | Pong: 0 of 200 differed. All-maths script: 100 of 100 differed before the fix, 0 of 100 after |
-| Do agents do better with Smolcade than Phaser? | **Not tested yet** | Milestone 3 in [PLAN.md](PLAN.md) |
+| Do agents do better with Smolcade than Phaser? | **Not known yet** | Pilot only: the games were too easy to tell |
 
 Rerun experiments 1 to 4 in about a minute:
 
@@ -183,6 +183,29 @@ engine's tests. They were also run on Linux in Docker and matched there.
 real games would have been affected.
 
 Rerun it with `node experiments/browser.mjs`.
+
+## 8. Benchmark pilot: are the games the right difficulty?
+
+**Why it matters.** If a model succeeds every time with both engines, the
+benchmark cannot show which one is better.
+
+**What we did.** Claude Haiku 5.5 built 10 small games once with each engine, 20
+attempts in all. Hidden checks played each game. It ran on a Claude plan.
+
+| | Smolcade | Phaser |
+|---|---|---|
+| Correct games, as first scored | 9 of 10 | 9 of 10 |
+| Correct games, after fixing two checks | 10 of 10 | 10 of 10 |
+| Tokens per attempt | 39,000 | 56,000 |
+
+**The two failures were our mistake.** Both were in Breakout, one per engine. The
+checks wanted things the description never said. The fix applies to both engines.
+
+**In plain words.** The games are too easy. This was a trial of the benchmark, not
+a result: it does **not** show that the engines are equal, or that Smolcade needs
+fewer tokens. With one run per game, luck alone could explain the token gap.
+
+**Next.** Harder games, then a new pilot.
 
 ## Not proven yet
 
