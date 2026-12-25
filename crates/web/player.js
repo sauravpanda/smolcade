@@ -45,11 +45,12 @@ function draw(canvas, { size, background, entities }) {
   }
 }
 
-// Runs until the script fails, then calls `onError`.
+// Runs until the script fails, then calls `onError`. Returns the function that
+// sets which on-screen buttons are held.
 export function play(game, stage, canvas, onError) {
   const { size } = game.scene();
   const clamp = (value, max) => Math.max(0, Math.min(max, value));
-  const nextInput = listen(stage, (clientX, clientY) => {
+  const input = listen(stage, (clientX, clientY) => {
     const box = canvas.getBoundingClientRect();
     return [
       clamp(((clientX - box.left) / box.width) * size[0], size[0]),
@@ -65,16 +66,17 @@ export function play(game, stage, canvas, onError) {
   function frame(now) {
     try {
       if (last === null || now - last > PAUSE_MS) {
-        // Starting between two ticks keeps a 60 Hz screen at one tick per frame
-        // even though frame times wobble.
-        owed = TICK_MS / 2;
+        // One tick right away, because scripts often fill in their text in the
+        // first one. The half keeps a 60 Hz screen at one tick per frame even
+        // though frame times wobble.
+        owed = TICK_MS * 1.5;
       } else {
         owed += now - last;
       }
       last = now;
       let changed = resize(canvas, stage, size);
       for (; owed >= TICK_MS; owed -= TICK_MS) {
-        const { buttons, pointer } = nextInput();
+        const { buttons, pointer } = input.next();
         game.tick(buttons, pointer);
         changed = true;
       }
@@ -85,4 +87,5 @@ export function play(game, stage, canvas, onError) {
     }
   }
   requestAnimationFrame(frame);
+  return input.press;
 }

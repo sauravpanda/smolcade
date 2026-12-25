@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smolcade</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="play">
+  <nav id="back"><a href="index.html">All games</a></nav>
+  <main id="stage"><canvas id="screen" width="0" height="0" role="img"></canvas></main>
+  <div id="pad" role="group" aria-label="Direction buttons" hidden></div>
+  <div id="actions" role="group" aria-label="Action buttons" hidden></div>
+  <pre id="error" role="alert" hidden></pre>
+  <noscript>Smolcade needs JavaScript.</noscript>
+  <script type="module" src="play.js"></script>
+</body>
+</html>

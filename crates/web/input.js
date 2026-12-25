@@ -1,20 +1,22 @@
-// Turns keyboard, mouse and touch into the input for one tick.
+// Turns keyboard, mouse, touch and on-screen buttons into the input for one tick.
 
-const UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, A = 16, B = 32;
+// One bit per button, in the order of the engine's BUTTONS.
+export const BITS = { up: 1, down: 2, left: 4, right: 8, a: 16, b: 32 };
 
 // Physical keys, so WASD stays in place on every keyboard layout.
 const KEYS = new Map([
-  ["ArrowUp", UP], ["KeyW", UP],
-  ["ArrowDown", DOWN], ["KeyS", DOWN],
-  ["ArrowLeft", LEFT], ["KeyA", LEFT],
-  ["ArrowRight", RIGHT], ["KeyD", RIGHT],
-  ["KeyZ", A], ["Space", A],
-  ["KeyX", B],
+  ["ArrowUp", BITS.up], ["KeyW", BITS.up],
+  ["ArrowDown", BITS.down], ["KeyS", BITS.down],
+  ["ArrowLeft", BITS.left], ["KeyA", BITS.left],
+  ["ArrowRight", BITS.right], ["KeyD", BITS.right],
+  ["KeyZ", BITS.a], ["Space", BITS.a],
+  ["KeyX", BITS.b],
 ]);
 
 // `toGame` converts a position in the window to game pixels.
 export function listen(stage, toGame) {
   const held = new Set();
+  let onScreen = 0;
   let pointerId = null;
   let pointer = null;
   // Presses since the last tick, so one that ends before the next tick counts.
@@ -23,6 +25,7 @@ export function listen(stage, toGame) {
 
   const release = () => {
     held.clear();
+    onScreen = 0;
     pointerId = pointer = touched = null;
     tapped = 0;
   };
@@ -42,7 +45,7 @@ export function listen(stage, toGame) {
   document.addEventListener("visibilitychange", release);
 
   // The whole stage listens, so a thumb can rest beside the picture. Only the
-  // first finger counts.
+  // first finger counts. On-screen buttons are outside the stage.
   stage.addEventListener("pointerdown", (event) => {
     if (pointerId !== null || event.button !== 0) return;
     pointerId = event.pointerId;
@@ -59,12 +62,19 @@ export function listen(stage, toGame) {
   }
   stage.addEventListener("contextmenu", (event) => event.preventDefault());
 
-  return function next() {
-    let buttons = tapped;
-    for (const code of held) buttons |= KEYS.get(code);
-    const input = { buttons, pointer: pointer ?? touched };
-    tapped = 0;
-    touched = null;
-    return input;
+  return {
+    // Sets which on-screen buttons are held.
+    press(buttons) {
+      tapped |= buttons & ~onScreen;
+      onScreen = buttons;
+    },
+    next() {
+      let buttons = tapped | onScreen;
+      for (const code of held) buttons |= KEYS.get(code);
+      const input = { buttons, pointer: pointer ?? touched };
+      tapped = 0;
+      touched = null;
+      return input;
+    },
   };
 }

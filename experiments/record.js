@@ -42,6 +42,22 @@
   };
   requestAnimationFrame(frame);
 
+  // The on-screen buttons that overlap the picture or leave the window.
+  const covered = () => {
+    const picture = document.getElementById("screen").getBoundingClientRect();
+    return [...document.querySelectorAll("#pad button, #actions button, #back a")]
+      .filter((element) => {
+        const { left, right, top, bottom, width } = element.getBoundingClientRect();
+        if (width === 0) return false;
+        const apart =
+          right <= picture.left || left >= picture.right ||
+          bottom <= picture.top || top >= picture.bottom;
+        const outside = left < 0 || top < 0 || right > innerWidth || bottom > innerHeight;
+        return !apart || outside;
+      })
+      .map((element) => element.textContent);
+  };
+
   const report = async () => {
     const canvas = document.getElementById("screen");
     const { left, top, width, height } = canvas.getBoundingClientRect();
@@ -61,6 +77,7 @@
       window: [innerWidth, innerHeight, devicePixelRatio],
       canvas: [canvas.width, canvas.height],
       box: [left, top, width, height],
+      covered: covered(),
       moved: [scrollX, scrollY, visualViewport.scale],
       gestures,
       message: document.getElementById("error").textContent,

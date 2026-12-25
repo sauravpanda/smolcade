@@ -20,9 +20,12 @@ for Lua's C library. Nothing else in the repository does.
     WASI_SDK_PATH=/path/to/wasi-sdk crates/web/build.sh
     python3 -m http.server 8000 --bind 127.0.0.1
 
-Open http://127.0.0.1:8000/crates/web/ to play Pong, or add `?game=<folder>` for
-another game in `games/`. Move with the arrow keys or WASD. `a` is Z or Space and
-`b` is X. Touch or hold the mouse button to point.
+Open http://127.0.0.1:8000/crates/web/ for a list of the games and their controls.
+Touch screens get on-screen buttons. A new game in `games/` needs an entry in
+`crates/web/games.js`, which says how it is played and which buttons it uses.
+
+`node crates/web/bundle.mjs` puts the page, the engine and the games into
+`target/demo`. Those are plain static files that work from any path of a web server.
 
 The browser must support the standard WebAssembly exception instructions
 (`exnref`).

@@ -8,6 +8,12 @@ const key = () => ["none", "up", "down"][random(3)];
 const touch = () =>
   random(4) === 0 ? "none" : `@${random(3201) / 10},${random(18001) / 100}`;
 
+// What the on-screen buttons of a game can send, with a finger on the game too.
+const PADS = ["none", "left", "right", "up", "left+up", "right+up"];
+const button = () => PADS[random(6)] + ["", "+a"][random(2)];
+const buttonAndTouch = () =>
+  random(3) === 0 ? `${button()}+@${random(3201) / 10},${random(18001) / 100}` : button();
+
 // One game holds each thing in `steps` for a number of ticks, then nothing.
 const make = (kind, folder, count, ticks, held) =>
   Array.from({ length: count }, (_, i) => ({
@@ -22,17 +28,27 @@ export const GAMES = [
   ...make("Pong by keyboard", "games/pong", 200, 5000, key),
   ...make("Pong by touch", "games/pong", 100, 5000, touch),
   ...make("Maths script", "experiments/maths", 100, 1000, key),
+  ...make("Platformer by buttons", "games/platformer", 50, 2000, button),
+  ...make("Shooter by buttons and touch", "games/shooter", 50, 2000, buttonAndTouch),
 ];
 
-const BITS = { none: 0, up: 1, down: 2 };
+const BITS = { none: 0, up: 1, down: 2, left: 4, right: 8, a: 16, b: 32 };
+
+// Turns "left+a+@20,30" into the arguments of `tick`.
+function parse(held) {
+  let buttons = 0;
+  let pointer = null;
+  for (const part of held.split("+")) {
+    if (part[0] === "@") pointer = part.slice(1).split(",").map(Number);
+    else buttons |= BITS[part];
+  }
+  return [buttons, pointer];
+}
 
 // Plays one game in the browser build and returns its state hash.
 export async function playGame(loadGame, wasm, files, { folder, ticks, seed, steps }) {
   const game = await loadGame(wasm, ...files[folder], BigInt(seed));
-  const inputs = steps.flatMap(([held, count]) => {
-    const input = held[0] === "@" ? [0, held.slice(1).split(",").map(Number)] : [BITS[held], null];
-    return Array(count).fill(input);
-  });
+  const inputs = steps.flatMap(([held, count]) => Array(count).fill(parse(held)));
   for (let t = 0; t < ticks; t++) game.tick(...(inputs[t] ?? [0, null]));
   return game.hash();
 }
