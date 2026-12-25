@@ -55,7 +55,15 @@ export async function loadGame(wasm, gameJson, mainLua, seed = 1n) {
   check(core.load(json.length, seed));
 
   return {
-    tick: (buttons = 0) => check(core.tick(buttons)),
+    // `buttons` has one bit per button. `pointer` is [x, y] in game pixels, or null.
+    tick(buttons = 0, pointer = null) {
+      const [x, y] = pointer ?? [0, 0];
+      check(core.tick(buttons, pointer !== null, x, y));
+    },
+    scene() {
+      check(core.scene());
+      return JSON.parse(text());
+    },
     hash() {
       check(core.hash());
       return text();
