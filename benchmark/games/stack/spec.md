@@ -37,7 +37,7 @@ Turn falling pieces so that they fill whole rows.
 
 When the game is over, nothing changes until `a` is pressed. That starts a new game, with an empty well and nothing held. That press does not drop the first piece.
 
-Draw the well, the fixed squares and the falling piece. Show the score and the letter of the held piece as text left of the well (x below 100).
+Draw the well so that it can be seen while it is empty, the fixed squares and the falling piece. Show the score and the letter of the held piece as text left of the well (x below 100).
 
 `state` must hold:
 

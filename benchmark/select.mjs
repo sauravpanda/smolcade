@@ -9,6 +9,7 @@ import { join } from "node:path";
 
 const WANTED = 10;
 const RUNS = 3; // per game and engine
+const [LOW, HIGH] = [0.25, 0.85]; // the fallback: how often all games together may succeed
 
 /** Takes [{ game, success }], six per game. */
 export function select(results) {
@@ -19,18 +20,28 @@ export function select(results) {
   // Closest to half first, then by name.
   const order = (a, b) => Math.abs(a.passed - RUNS) - Math.abs(b.passed - RUNS) || (a.game < b.game ? -1 : 1);
   const fitting = games.filter((g) => g.passed >= 2 && g.passed <= 5).sort(order);
-  return { games, fitting, chosen: fitting.slice(0, WANTED).map((g) => g.game) };
+  const rate = games.reduce((sum, g) => sum + g.passed, 0) / (games.length * 2 * RUNS);
+  const rule = fitting.length >= WANTED ? "best" : rate >= LOW && rate <= HIGH ? "all" : "none";
+  const chosen = { best: fitting.slice(0, WANTED), all: games, none: [] }[rule].map((g) => g.game);
+  return { games, fitting, rate, rule, chosen };
 }
 
 if (process.argv[1] === import.meta.filename) {
   const [first, again] = ["results.json", "rescored.json"].map((name) => join(import.meta.dirname, "runs", process.argv[2], name));
   const file = existsSync(again) ? again : first;
   if (file === again) console.log("The games as scored again with corrected checks.");
-  const { games, fitting, chosen } = select(JSON.parse(readFileSync(file, "utf8")).results);
+  const { games, fitting, rate, rule, chosen } = select(JSON.parse(readFileSync(file, "utf8")).results);
   const total = games.reduce((sum, g) => sum + g.passed, 0);
   console.log(`Both engines together: ${total} of ${games.length * 2 * RUNS} attempts succeeded.\n`);
   for (const { game, passed } of games.sort((a, b) => a.passed - b.passed || (a.game < b.game ? -1 : 1))) {
-    console.log(`${game.padEnd(12)}${passed} of ${2 * RUNS}  ${chosen.includes(game) ? "chosen" : fitting.some((g) => g.game === game) ? "fits, not needed" : "does not fit"}`);
+    console.log(`${game.padEnd(12)}${passed} of ${2 * RUNS}  ${fitting.some((g) => g.game === game) ? "fits" : "does not fit"}`);
   }
-  if (chosen.length < WANTED) console.log(`\nOnly ${chosen.length} of the ${WANTED} games needed fit the rule.`);
+  const percent = (v) => `${Math.round(v * 1000) / 10}%`;
+  console.log(`\n${fitting.length} games fit the first rule, which needs ${WANTED}.`);
+  console.log({
+    best: `The first rule holds. The ${WANTED} closest to half are used:`,
+    all: `The fallback holds, because ${percent(rate)} is from ${percent(LOW)} to ${percent(HIGH)}. All ${games.length} games are used:`,
+    none: `The fallback does not hold either, because ${percent(rate)} is not from ${percent(LOW)} to ${percent(HIGH)}. No full run.`,
+  }[rule]);
+  if (chosen.length) console.log(chosen.join(","));
 }

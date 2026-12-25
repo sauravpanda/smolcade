@@ -12,8 +12,8 @@ export const SETTINGS = {
   model: "claude-haiku-5-5",
   effort: "medium",
   maxTurns: 40,
-  maxTokens: 600_000,
-  maxReply: 16_000,
+  maxTokens: 2_000_000,
+  maxReply: 64_000,
 };
 // Dollars per million tokens, for prompts up to 100,000 tokens and beyond.
 // https://platform.claude.com/docs/en/about-claude/pricing, 24 December 2026

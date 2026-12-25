@@ -1,18 +1,20 @@
-// Proves that the rig works, without calling a model. Takes about five minutes.
+// Proves that the rig works, without calling a model. Takes about four minutes.
 //
 //     node prove.mjs             everything
-//     node prove.mjs scoring     one part: fairness, statistics, isolation, runners or scoring
+//     node prove.mjs scoring     one part: fairness, statistics, isolation, runners, api or scoring
+import { AsyncLocalStorage } from "node:async_hooks";
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { homedir, tmpdir } from "node:os";
+import { availableParallelism, homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { format } from "node:util";
 import { prompt } from "./lib/agent.mjs";
 import * as phaser from "./lib/phaser.mjs";
 import * as smolcade from "./lib/smolcade.mjs";
 import * as sandbox from "./lib/sandbox.mjs";
 import { CANDIDATES, GAMES, score } from "./lib/score.mjs";
 import { attemptsNeeded, differenceRange, generator, judge, rateRange } from "./lib/stats.mjs";
-import { runners } from "./prove-runners.mjs";
+import { apiRunner, runners } from "./prove-runners.mjs";
 import { select } from "./select.mjs";
 import { BROKEN, VARIANTS } from "./solutions/broken.mjs";
 
@@ -27,8 +29,13 @@ function expect(ok, what, detail = "") {
   console.log(`${ok ? "ok  " : "FAIL"}  ${what}${detail && !ok ? `\n      ${detail}` : ""}`);
 }
 
+// Parts run at the same time. Each one's lines are kept and shown together.
+const lines = new AsyncLocalStorage();
+const print = console.log;
+console.log = (...values) => (lines.getStore() ? lines.getStore().push(format(...values)) : print(...values));
+
 /** Runs jobs a few at a time and keeps their order. */
-async function pool(jobs, size = 5) {
+async function pool(jobs, size = Math.max(4, availableParallelism() - 2)) {
   const results = [];
   let next = 0;
   await Promise.all(Array.from({ length: size }, async () => {
@@ -186,13 +193,28 @@ function statistics() {
   const picked = select(pilot(true)).chosen;
   expect(picked.join("") === "dhijkceflm", "the pilot keeps the 10 games closest to half, by name when equal, and none outside 2 to 5 of 6", picked.join(""));
   expect(select(pilot(false)).chosen.join() === picked.join(), "and it makes no difference which engine succeeded");
+  // 14 games with these numbers of successes, so few fit the first rule.
+  const fallback = (...counts) => select(counts.flatMap((n, g) => Array.from({ length: 6 }, (_, i) => ({ game: `g${g + 10}`, success: i < n }))));
+  const all = (n, ...rest) => [...rest, ...Array(14 - rest.length).fill(n)];
+  const middle = fallback(...all(6, 3, 3, 0, 0, 0)); // 60 of 84
+  expect(middle.rule === "all" && middle.chosen.length === 14, "with too few such games, all 14 are used if 25% to 85% of all attempts succeed");
+  // 21, 20, 71 and 72 of 84 attempts
+  const edges = [all(0, 6, 6, 6, 3), all(0, 6, 6, 6, 2), all(6, 0, 0, 5), all(6, 0, 0)].map((counts) => fallback(...counts).rule);
+  expect(edges.join() === "all,none,all,none", "and outside that range none are", edges.join());
 }
 
 try {
-  const parts = { fairness, statistics, isolation, runners: () => runners({ expect, temp }), scoring };
+  const parts = { fairness, statistics, isolation, runners: () => runners({ expect, temp }), api: () => apiRunner({ expect, temp }), scoring };
   const chosen = process.argv.slice(2);
   for (const name of chosen) if (!(name in parts)) throw new Error(`There is no part called ${name}`);
-  for (const [name, part] of Object.entries(parts)) if (!chosen.length || chosen.includes(name)) await part();
+  await Promise.all(Object.entries(parts).filter(([name]) => !chosen.length || chosen.includes(name)).map(async ([, part]) => {
+    const kept = [];
+    try {
+      await lines.run(kept, part);
+    } finally {
+      print(kept.join("\n"));
+    }
+  }));
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }

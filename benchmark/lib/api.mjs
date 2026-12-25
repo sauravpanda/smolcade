@@ -12,7 +12,7 @@ export async function attempt({ client, ...options }) {
   const a = new Attempt(options);
   let ending;
   while (!ending) {
-    const reply = await client.messages.create({
+    const reply = await client.messages.stream({ // long replies must be streamed
       model: SETTINGS.model,
       max_tokens: SETTINGS.maxReply,
       output_config: { effort: SETTINGS.effort },
@@ -20,7 +20,7 @@ export async function attempt({ client, ...options }) {
       system: a.system,
       tools: a.tools,
       messages: a.messages,
-    });
+    }).finalMessage();
     a.messages.push({ role: "assistant", content: reply.content });
     ending = a.reply(reply.model, reply.stop_reason, reply.usage);
     if (ending) break;
