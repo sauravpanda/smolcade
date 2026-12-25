@@ -73,6 +73,17 @@ function tostring(v)
   return raw_tostring(v)
 end
 
+-- An engine error is an object. Scripts get its text, as an uncaught one shows it.
+local raw_pcall, raw_xpcall, error_text = pcall, xpcall, __error_text
+local function with_text(ok, ...)
+  if ok then return ok, ... end
+  return ok, error_text((...))
+end
+function pcall(f, ...) return with_text(raw_pcall(f, ...)) end
+function xpcall(f, handler, ...)
+  return raw_xpcall(f, function(e) return handler(error_text(e)) end, ...)
+end
+
 local random_float = __random_float
 function math.random(lo, hi)
   if lo == nil then return random_float() end
@@ -105,6 +116,6 @@ for _, name in ipairs({ "pack", "unpack", "packsize", "dump" }) do
   end
 end
 
-for _, name in ipairs({ "next", "load", "loadfile", "dofile", "collectgarbage", "__random_float", "__entity_list" }) do
+for _, name in ipairs({ "next", "load", "loadfile", "dofile", "collectgarbage", "__random_float", "__entity_list", "__error_text" }) do
   _G[name] = nil
 end
