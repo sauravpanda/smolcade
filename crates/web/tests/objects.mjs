@@ -1,5 +1,6 @@
 // Compares the browser build with the native engine on games that create and
-// remove entities. experiments/browser.mjs does the same for other games.
+// remove entities, and on the text of caught errors. experiments/browser.mjs
+// does the same for other games.
 //
 //     cargo build --release
 //     WASI_SDK_PATH=/path/to/wasi-sdk crates/web/build.sh
@@ -41,3 +42,4 @@ async function compare(folder, ticks) {
 
 await compare("games/lawn", 600);
 await compare("crates/core/tests/objects", 60);
+await compare("crates/core/tests/errors", 40);

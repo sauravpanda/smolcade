@@ -563,6 +563,18 @@ fn setup(world: &Shared, budget: &Rc<Cell<u32>>) -> mlua::Result<Lua> {
         "__random_float",
         lua.create_function(move |_, ()| Ok(w.borrow_mut().random()))?,
     )?;
+    globals.raw_set(
+        "__error_text",
+        lua.create_function(|lua, value: Value| match value {
+            Value::Error(e) => Ok(Value::String(lua.create_string(lua_error(&e).0)?)),
+            // Lua reports this one as a plain text of its own.
+            Value::String(s) if s == "not enough memory" => {
+                let text = message(&mlua::Error::MemoryError(String::new()));
+                Ok(Value::String(lua.create_string(text)?))
+            }
+            other => Ok(other),
+        })?,
+    )?;
     add_entity_api(&lua, world)?;
     lua.load(include_str!("prelude.lua"))
         .set_name("=prelude.lua")

@@ -730,3 +730,75 @@ fn creating_and_removing_matches_the_pinned_hash() {
     let got = objects(1, 60).hash().unwrap();
     assert_eq!(got, 0xeeff_2204_8e09_188e, "got {got:#018x}");
 }
+
+/// A caught error must read like an uncaught one, whichever way it is caught.
+#[test]
+fn caught_errors_have_the_same_text_as_uncaught_ones() {
+    for code in [
+        "entities.bal.x = 1",
+        "entities.ball.colr = 1",
+        "create('ball', {})",
+        "remove('ball')",
+        "input.down('jump')",
+        "hit(1, 2)",
+        "unknown()",
+        "while true do end",
+        "local s = string.rep('x', 1000000000)",
+        "local s = 'x' .. nil",
+        "error('mine')",
+        "pairs({ [{}] = 1 })",
+    ] {
+        let uncaught = failure(&format!("function update()\n {code} end"));
+        let game = run(&format!(
+            "local ok, e = pcall(function()\n {code} end)
+             local ok2, e2 = xpcall(function() assert(not ok) error(e, 0) end, function(m) return m end)
+             assert(ok2 == false and type(e) == 'string' and e2 == e and tostring(e) == e)
+             state.e = e
+             function update() end"
+        ));
+        let state = game.state().unwrap();
+        assert_eq!(state["e"], uncaught, "{code}");
+        assert!(!uncaught.contains("traceback"), "{uncaught}");
+    }
+}
+
+#[test]
+fn pcall_and_xpcall_keep_what_lua_promises() {
+    let game = run("function update()
+           local t = {}
+           local function same(want, ...)
+             local got = table.pack(...)
+             assert(got.n == want.n)
+             for i = 1, want.n do assert(got[i] == want[i], i) end
+           end
+           same({ n = 4, true, nil, 2, nil }, pcall(function(...) return ... end, nil, 2, nil))
+           same({ n = 4, true, nil, 2, nil }, xpcall(function(...) return ... end, print, nil, 2, nil))
+           same({ n = 2, false, t }, pcall(error, t))            -- a script's own value
+           same({ n = 2, false, nil }, pcall(error))
+           same({ n = 2, false, 'seen' }, xpcall(function() entities.bal() end, function(e)
+             assert(e:find('Did you mean `ball`', 1, true))
+             return 'seen'
+           end))
+           same({ n = 2, false, 'attempt to call a nil value' }, pcall())
+           -- Directly, without a function around it.
+           local _, e = pcall(create, 'ball', {})
+           assert(e:find('^main.lua:%d+: Entity `ball` already exists'), e)
+           state.ok = true
+         end");
+    assert_eq!(game.state().unwrap()["ok"], true);
+}
+
+/// Passing an error on must not lose where it came from.
+#[test]
+fn caught_errors_can_be_raised_again() {
+    let error = failure(
+        "function update()
+           local ok, e = pcall(function() entities.bal.x = 1 end)
+           error(e, 0)
+         end",
+    );
+    assert!(
+        error.starts_with("main.lua:2: Unknown entity `bal`"),
+        "{error}"
+    );
+}

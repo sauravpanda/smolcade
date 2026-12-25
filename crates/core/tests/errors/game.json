@@ -1,0 +1,7 @@
+{
+  "name": "Errors",
+  "size": [320, 180],
+  "entities": {
+    "ball": { "pos": [0, 0], "size": [5, 5] }
+  }
+}
