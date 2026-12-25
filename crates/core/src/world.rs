@@ -59,6 +59,7 @@ impl Entity {
 }
 
 /// Input for one tick. `buttons` has one bit per entry of [`BUTTONS`].
+/// `pointer` is in game pixels and may lie outside the screen.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Input {
     pub buttons: u8,
@@ -202,6 +203,42 @@ pub(crate) fn check_color(c: &str) -> Result<(), String> {
         return Ok(());
     }
     Err(format!("color must look like \"#ff8800\", got \"{c}\""))
+}
+
+impl Input {
+    /// Parses "up+a", "@160,90" (the pointer), "@160,90+a" or "none".
+    pub fn parse(text: &str) -> Result<Input, Error> {
+        let mut input = Input::default();
+        if text == "none" {
+            return Ok(input);
+        }
+        for part in text.split('+') {
+            if !part.starts_with('@') {
+                input.buttons |= parse_buttons(part)
+                    .map_err(|e| Error(format!("{e} A touch looks like @160,90.")))?;
+            } else if input.pointer.is_some() {
+                return Err(Error(format!(
+                    "Only one pointer position at a time, got `{text}`. Use separate steps to move it."
+                )));
+            } else {
+                input.pointer = Some(parse_pointer(part)?);
+            }
+        }
+        Ok(input)
+    }
+}
+
+/// Positions outside the screen are fine: players can drag off its edge.
+fn parse_pointer(text: &str) -> Result<(f64, f64), Error> {
+    let number = |s: &str| s.trim().parse().ok().filter(|v: &f64| v.is_finite());
+    text.strip_prefix('@')
+        .and_then(|position| position.split_once(','))
+        .and_then(|(x, y)| Some((number(x)?, number(y)?)))
+        .ok_or_else(|| {
+            Error(format!(
+                "Pointer `{text}` should be @x,y in pixels, like @160,90"
+            ))
+        })
 }
 
 /// Parses "up+a" (or "none") into button bits.

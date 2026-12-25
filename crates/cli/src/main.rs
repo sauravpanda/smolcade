@@ -1,4 +1,4 @@
-use smolcade_core::{Error, Game, Input, parse_buttons};
+use smolcade_core::{Error, Game, Input};
 use std::{io::Write, path::Path, process::ExitCode};
 
 /// Like println, but tolerates a closed pipe, as in `smolcade sim ... | head`.
@@ -13,7 +13,8 @@ smolcade check <game>            Load the game and run 60 ticks without input
 smolcade test <game>             Run the gameplay tests in tests.lua
 smolcade sim <game> [options]    Run headless and print what happened
   --ticks N        Ticks to run, 60 per second (default 600)
-  --input SCRIPT   Buttons over time, e.g. up:60,none:30,down+a:10
+  --input SCRIPT   What is held, and for how many ticks, e.g.
+                   up:60,none:30,down+a:10 or a touch at x,y: @160,90:60
   --seed N         Random seed (default 1)
   --every N        Also report every N ticks
   --ascii          Draw the final screen as text
@@ -109,13 +110,9 @@ fn sim(dir: &str, options: &[&str]) -> Result<(), Error> {
     let mut game = load(dir, seed)?;
     let mut held = script
         .into_iter()
-        .flat_map(|(b, n)| std::iter::repeat_n(b, n));
+        .flat_map(|(input, n)| std::iter::repeat_n(input, n));
     for tick in 1..=ticks {
-        let input = Input {
-            buttons: held.next().unwrap_or(0),
-            pointer: None,
-        };
-        game.tick(input)
+        game.tick(held.next().unwrap_or_default())
             .map_err(|e| Error(format!("tick {tick}: {e}")))?;
         if every > 0 && tick % every == 0 && tick != ticks && !json {
             report(&game)?;
@@ -170,13 +167,30 @@ fn number(text: &str) -> Result<u64, Error> {
         .map_err(|_| Error(format!("Expected a whole number, got `{text}`")))
 }
 
-fn parse_script(text: &str) -> Result<Vec<(u8, usize)>, Error> {
-    text.split(',')
-        .map(|part| {
-            let (buttons, ticks) = part
-                .split_once(':')
-                .ok_or_else(|| Error(format!("Input `{part}` should look like up:60")))?;
-            Ok((parse_buttons(buttons)?, number(ticks)? as usize))
-        })
-        .collect()
+/// Parses steps like "up:60,@160,90:30". A pointer position has a comma of its
+/// own, so each step runs to its colon, then to the comma after its ticks.
+fn parse_script(text: &str) -> Result<Vec<(Input, usize)>, Error> {
+    let malformed = |step: &str| {
+        Error(format!(
+            "Input `{step}` should look like up:60 or @160,90:60"
+        ))
+    };
+    let mut steps = vec![];
+    let mut rest = Some(text);
+    while let Some(text) = rest {
+        let (held, after) = text.split_once(':').ok_or_else(|| malformed(text))?;
+        // As in "up,down:30", where the first step has no ticks.
+        if let Some((first, _)) = held.split_once(',')
+            && !first.contains('@')
+        {
+            return Err(malformed(first));
+        }
+        let (ticks, next) = match after.split_once(',') {
+            Some((ticks, next)) => (ticks, Some(next)),
+            None => (after, None),
+        };
+        steps.push((Input::parse(held)?, number(ticks)? as usize));
+        rest = next;
+    }
+    Ok(steps)
 }

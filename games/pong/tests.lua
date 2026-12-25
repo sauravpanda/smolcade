@@ -8,6 +8,16 @@ test("holding down stops the paddle at the bottom", function()
   assert(entities.player.y == screen.h - entities.player.h, "player.y is " .. entities.player.y)
 end)
 
+test("touching moves the paddle to the finger, and letting go stops it", function()
+  step(60, "@13,40")
+  local middle = entities.player.y + entities.player.h / 2
+  assert(middle == 40, "paddle middle is " .. middle)
+  step(1, "@13,170")
+  local y = entities.player.y
+  step(30)
+  assert(entities.player.y == y, "paddle moved after letting go")
+end)
+
 test("a player who stays put returns the first serve", function()
   step(80)
   assert(event_count("bounce") == 1, "bounces: " .. event_count("bounce"))

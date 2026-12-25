@@ -239,19 +239,11 @@ impl Game {
         globals.raw_set(
             "step",
             self.lua
-                .create_function(move |lua, (ticks, buttons): (u32, Option<String>)| {
-                    let buttons = parse_buttons(buttons.as_deref().unwrap_or("none"))
+                .create_function(move |lua, (ticks, input): (u32, Option<String>)| {
+                    let input = Input::parse(input.as_deref().unwrap_or("none"))
                         .map_err(|e| mlua::Error::runtime(e.0))?;
                     for _ in 0..ticks {
-                        advance(
-                            lua,
-                            &world,
-                            &budget,
-                            Input {
-                                buttons,
-                                pointer: None,
-                            },
-                        )?;
+                        advance(lua, &world, &budget, input)?;
                     }
                     Ok(())
                 })?,
