@@ -1,3 +1,5 @@
+// Small changes to the correct solutions, each made in both engines.
+
 // Deliberately broken games. Each entry puts the same mistake into the correct
 // Smolcade and Phaser solutions, as [text to find, replacement] pairs, and
 // names the hidden check that must notice it.
@@ -78,5 +80,21 @@ export const BROKEN = [
     caughtBy: "sends a block back from anywhere else",
     smolcade: [["if inside(block[1], block[2], BINS[i], 20) then", "if block then"]],
     phaser: [["if (Math.abs(block.x - x) <= 20 && Math.abs(block.y - y) <= 20) {", "if (block) {"]],
+  },
+];
+
+/** Correct games written another way, as changes to the correct solutions. These must pass. */
+export const VARIANTS = [
+  {
+    game: "breakout",
+    change: "the ball is put on top of the paddle, and over is also true after a win",
+    smolcade: [
+      ["    state.vy = -2\n", "    state.vy = -2\n    ball.y = paddle.y - 6\n"],
+      ["state.won = state.bricks == 0", "state.won = state.bricks == 0\n      state.over = state.won"],
+    ],
+    phaser: [
+      ["      this.vy = -2;\n      this.vx =", "      this.vy = -2;\n      ball.y = 164;\n      this.vx ="],
+      ["state.won = state.bricks === 0;", "state.over = state.won = state.bricks === 0;"],
+    ],
   },
 ];

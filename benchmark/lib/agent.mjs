@@ -1,5 +1,5 @@
-// One attempt: a model writes one game with one engine, within fixed limits.
-import Anthropic from "@anthropic-ai/sdk";
+// What an attempt is, whoever runs the model: the prompt, the tools, the limits
+// and the counting. claude-code.mjs and api.mjs carry the messages.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { engines, score } from "./score.mjs";
@@ -141,71 +141,68 @@ export function cost(model, usage) {
   return (usage.input_tokens * price.input + written * price.write + cached * price.read + output * price.output) / 1e6;
 }
 
-/**
- * Runs and scores one attempt. Errors of the API or the rig are thrown, so
- * that the attempt is run again and never counts as a failed game.
- */
-export async function attempt({ client, game, engine, folder, spend = () => {} }) {
-  const work = join(folder, "work");
-  mkdirSync(work, { recursive: true });
-  const { system, user } = prompt(game, engine);
-  const tools = toolList(engine);
-  const messages = [{ role: "user", content: user }];
-  const used = { turns: 0, tokens: 0, input: 0, cached: 0, output: 0, dollars: 0, fixes: 0 };
-  const replies = [];
-  let failing = false; // the last command failed and nothing has changed since
-  let ending;
-  const started = Date.now();
+/** One attempt: counts every reply, runs the tools and says when a limit is reached. */
+export class Attempt {
+  constructor({ game, engine, folder, spend = () => {} }) {
+    Object.assign(this, { game, engine, folder, spend, work: join(folder, "work"), tools: toolList(engine) });
+    Object.assign(this, prompt(game, engine));
+    this.messages = [{ role: "user", content: this.user }];
+    this.replies = [];
+    this.used = { turns: 0, tokens: 0, input: 0, cached: 0, output: 0, dollars: 0, fixes: 0 };
+    this.failing = false; // the last command failed and nothing has changed since
+    this.started = Date.now();
+    mkdirSync(this.work, { recursive: true });
+  }
 
-  while (!ending) {
-    const reply = await client.messages.create({
-      model: SETTINGS.model,
-      max_tokens: SETTINGS.maxReply,
-      output_config: { effort: SETTINGS.effort },
-      cache_control: { type: "ephemeral" },
-      system,
-      tools,
-      messages,
-    });
-    const { input, cached, output } = count(reply.usage);
-    const dollars = cost(SETTINGS.model, reply.usage);
+  /** Counts a complete reply. Returns why the attempt must end, if it must. */
+  reply(model, stop_reason, usage) {
+    if (model !== SETTINGS.model) throw new Error(`The reply came from ${model}, not from ${SETTINGS.model}.`);
+    const { input, cached, output } = count(usage);
+    const dollars = cost(model, usage);
+    const { used } = this;
     used.turns++;
     used.input += input;
     used.cached += cached;
     used.output += output;
     used.tokens += input + output;
     used.dollars += dollars;
-    replies.push({ stop_reason: reply.stop_reason, usage: reply.usage });
-    messages.push({ role: "assistant", content: reply.content });
-
-    if (reply.stop_reason === "tool_use") {
-      const results = [];
-      for (const block of reply.content.filter((b) => b.type === "tool_use")) {
-        const { ok, output } = await useTool(engine, work, block.name, block.input);
-        if (block.name === "run") failing = !ok;
-        else if (ok && failing && /^(write|edit)_file$/.test(block.name)) {
-          used.fixes++;
-          failing = false;
-        }
-        results.push({ type: "tool_result", tool_use_id: block.id, content: output || "(no output)", is_error: !ok });
-      }
-      messages.push({ role: "user", content: results });
-      if (used.turns >= SETTINGS.maxTurns) ending = "turn limit";
-      else if (used.tokens >= SETTINGS.maxTokens) ending = "token limit";
-    } else {
-      // A cut-off reply may hold half a tool call, so none of it is run.
-      ending = { end_turn: "finished", max_tokens: "reply too long" }[reply.stop_reason] ?? reply.stop_reason;
-    }
-    writeFileSync(join(folder, "transcript.json"), JSON.stringify({ system, tools, messages, replies }, null, 1));
-    spend(dollars);
+    this.replies.push({ model, stop_reason, usage });
+    this.save();
+    this.spend(dollars);
+    // A cut-off reply may hold half a tool call, so none of it is run.
+    if (stop_reason !== "tool_use") return { end_turn: "finished", max_tokens: "reply too long" }[stop_reason] ?? stop_reason;
   }
 
-  // Whatever is in the folder at the end is scored, however the attempt ended.
-  const { success, passed, checks } = await score(game, engine, work);
-  const seconds = Math.round((Date.now() - started) / 1000);
-  const result = { game, engine, success, passed, of: checks.length, ending, ...used, seconds, checks };
-  writeFileSync(join(folder, "result.json"), JSON.stringify(result, null, 1));
-  return result;
-}
+  async tool(name, input) {
+    const { ok, output } = await useTool(this.engine, this.work, name, input);
+    if (name === "run") this.failing = !ok;
+    else if (ok && this.failing && /^(write|edit)_file$/.test(name)) {
+      this.used.fixes++;
+      this.failing = false;
+    }
+    return { ok, output: output || "(no output)" };
+  }
 
-export const connect = (options) => new Anthropic({ maxRetries: 6, ...options });
+  /** The limit that was reached, looked at once a reply's tools have run. */
+  limit() {
+    if (this.used.turns >= SETTINGS.maxTurns) return "turn limit";
+    if (this.used.tokens >= SETTINGS.maxTokens) return "token limit";
+  }
+
+  save() {
+    const { system, tools, messages, replies } = this;
+    writeFileSync(join(this.folder, "transcript.json"), JSON.stringify({ system, tools, messages, replies }, null, 1));
+  }
+
+  /** Scores whatever is in the folder, however the attempt ended. */
+  async finish(ending) {
+    this.save();
+    const { game, engine } = this;
+    const { success, passed, checks } = await score(game, engine, this.work);
+    const seconds = Math.round((Date.now() - this.started) / 1000);
+    const { model } = SETTINGS; // reply() refuses any other
+    const result = { game, engine, model, success, passed, of: checks.length, ending, ...this.used, seconds, checks };
+    writeFileSync(join(this.folder, "result.json"), JSON.stringify(result, null, 1));
+    return result;
+  }
+}

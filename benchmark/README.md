@@ -3,8 +3,8 @@
 **The question.** Does a small AI model make working games more often, or with
 fewer tokens, when it uses Smolcade instead of Phaser?
 
-**Status.** The rig is built and proven with hand-written games. No model has
-been run yet, so there is no answer yet.
+**Status.** The rig works, and a [pilot](#the-pilot) of 20 attempts has run. The
+games turned out too easy, so there is no answer yet.
 
 ## What counts as success
 
@@ -33,6 +33,7 @@ check passes.
 | Games | 10, each with both engines |
 | Runs | 40 per game and engine, so 800 attempts |
 | Limits per attempt | 40 replies, 600,000 tokens, 16,000 tokens per reply |
+| Run through | Claude Code, signed in with a claude.ai plan |
 | Phaser | 4.3.0, the newest version on 24 December 2026 |
 
 **Tokens** are everything the model reads and writes, added up over all its
@@ -84,8 +85,27 @@ Smolcade was designed around it.
   results.
 - **Mixed order.** Attempts run in a fixed random order, so a slow hour hits both
   engines.
-- **Only real attempts count.** If the API or the rig fails, the attempt runs
-  again. If the model refuses to go on, its game is scored as it stands.
+- **Only real attempts count.** If the connection, the plan's limit or the rig
+  gets in the way, the attempt runs again. If the model refuses to go on, its game is scored as it stands.
+
+### What Claude Code does, and what it adds
+
+Claude Code only carries the messages. All its own tools are off, and the model
+gets exactly the tools of the rig. The rig runs them itself, counts every reply
+from the usage that Claude Code passes on, and ends the attempt at a limit
+without asking for another reply. The user's `CLAUDE.md`, settings, hooks,
+memory, skills, plugins and MCP servers stay out.
+
+It adds fewer than 400 tokens to each prompt. **They are the same for both engines**,
+and `node prove.mjs runners` prints them in full:
+
+- one line saying that the model is a Claude agent
+- the folder (always the same empty one), the system, the model and the date
+- the email address of the account. Claude Code has no switch for this. It goes
+  only to Anthropic, and the rig does not store it.
+
+It also puts `mcp__bench__` before the name of every tool. A result counts only
+if every reply came from the model in the table.
 
 ### How Phaser is watched without a screen
 
@@ -123,35 +143,82 @@ below 20. To pass reliably, the true advantage must be well above 20 points.
 The number of runs is fixed in advance. Nobody may look at half the results and
 decide to stop or go on.
 
+## The pilot
+
+On 25 December 2026 we ran each game once with each engine, 20 attempts in all.
+**These results do not count towards the verdict.** They were for finding faults
+and measuring use.
+
+| | Smolcade | Phaser |
+|---|---|---|
+| Correct games, with the corrected checks | 10 of 10 | 10 of 10 |
+| Correct games, as first scored | 9 of 10 | 9 of 10 |
+| Tokens per attempt | 39,000 (19,000 to 83,000) | 56,000 (24,000 to 156,000) |
+| Tokens in the first prompt | 3,500 | 7,600 |
+| Replies per attempt | 3.4 | 3.4 |
+| Seconds per attempt | 35 | 45 |
+
+**The games are too easy.** The model usually wrote a whole game in its first
+reply. If nearly every attempt succeeds, no engine can be 20 points better, so
+rule 1 cannot hold. Rule 2 asks for at most 50% of Phaser's tokens. The pilot
+measured 70%, but with one run per game the true value could be anywhere from
+about 40% to 120%.
+
+**So the full run should not start with these games.** It needs harder ones,
+chosen because the model fails some of them with both engines, never because one
+engine does better. Then a new pilot.
+
+### What was changed after the pilot
+
+The only failures were in Breakout, one with each engine. We read both games. Both
+follow the description, and the checks were wrong. The game descriptions, the
+prompts and the limits did not change.
+
+| Check in Breakout | What was wrong | Change, for both engines |
+|---|---|---|
+| is won when the last brick is gone | It wanted `over` to be false after a win. The description does not say so, and both games set it to true | `over` is not looked at after a win |
+| aims with the part of the paddle that is hit | It missed bounces where the game puts the ball on top of the paddle, because the ball then stays level for one tick. Seen with Smolcade | A level tick is allowed |
+
+Both habits are now part of the proof, in both engines. We read only the games that
+failed, so a check that is too kind could still be hiding.
+
 ## Tokens and cost
 
-Haiku 5.5 costs $0.10 per million tokens read and $0.50 per million written.
-Cached text costs $0.01 to read again and $0.125 to store
+Measured in the pilot, and multiplied. Harder games will need more.
+
+| Size of run | Attempts | Tokens | Time, 2 at once | Same work at API prices |
+|---|---|---|---|---|
+| Pilot (measured) | 20 | 0.95 million | 6 minutes | $0.11 |
+| 10 runs per game | 200 | 9.5 million | 1 hour | $1.10 |
+| 20 runs per game | 400 | 19 million | 2 hours | $2.30 |
+| 40 runs per game | 800 | 38 million | 4 hours | $4.60 |
+
+The API prices for Haiku 5.5 are $0.10 per million tokens read and $0.50 per
+million written. Cached text costs $0.01 to read again and $0.125 to store
 ([official prices](https://platform.claude.com/docs/en/about-claude/pricing),
 read on 24 December 2026).
 
-**This is an estimate, not a measurement.** It assumes 14 replies per attempt,
-12,000 tokens written, 8,000 tokens of tool output and three Phaser guides read.
+**With a claude.ai plan none of this is billed.** It uses up part of the plan's
+limits instead. The dollars show what the same work would cost through the API.
 
-| | Smolcade | Phaser | Both |
-|---|---|---|---|
-| Tokens in the first prompt | 3,200 | 6,900 | |
-| Tokens per attempt | 190,000 | 340,000 | |
-| Cost per attempt | $0.010 | $0.014 | |
-| **Full run, 400 attempts each** | **75 million, $4** | **138 million, $6** | **213 million, about $10** |
-
-Real use could be three times higher or lower, so plan for **$3 to $30**. The
-runner stops at the amount given with `--max-usd`. It can overshoot by the
-replies that are already on their way, a few cents at most.
+**How much of the plan is that?** Claude Code reports whole percentages only. The
+weekly limit stood at 1% before and after the pilot, so the pilot used less than
+about 1 point. 800 attempts would then use less than about 40 points, and probably
+far less.
 
 **Why Haiku 5.5.** It is the smallest current Claude model, and small models are
-who Smolcade is for. Sonnet 5.6 costs 20 times as much, about $200 for the same
-run.
+who Smolcade is for.
 
-**Pilot first.** One run per game is 20 attempts and about $0.25. It is only for
-finding faults in the rig and for replacing the guesses above. Its results are
-thrown away. If nearly every attempt succeeds, or nearly every one fails, a
-20-point gap cannot show up, and the games need changing before the full run.
+### The plan's limits
+
+- The runner starts only if Claude Code reports a login with a Pro, Max or Team
+  plan. It passes no environment variables on, so no API key can be used.
+- At the limit, the run pauses and says when the limit resets. Unfinished attempts
+  are thrown away and run again later.
+- **It never uses paid extra usage knowingly.** Claude Code reports whether extra
+  usage is off. If it is on or unknown, the run pauses at the first warning or at
+  80% of a limit.
+- Other work with the same plan shares the limits.
 
 ## Known biases
 
@@ -199,12 +266,14 @@ Endless loops are stopped: at once in Smolcade, after 30 to 60 seconds in Phaser
 
     node prove.mjs
 
-This takes under a minute and calls no model. On 24 December 2026 everything held:
+This takes about a minute and calls no real model. On 25 December 2026 everything
+held:
 
 | What was tried | Smolcade | Phaser |
 |---|---|---|
 | Correct games that pass every check | 10 of 10 | 10 of 10 |
 | Correct games written in a second style | 2 of 2 | 2 of 2 |
+| Correct game with the habits seen in the pilot | 1 of 1 | 1 of 1 |
 | Broken games that fail, on the right check | 11 of 11 | 11 of 11 |
 
 The second style lets the engine move things: velocities in Smolcade, Arcade
@@ -212,35 +281,50 @@ Physics in Phaser. It shows that the checks accept more than one way of writing 
 game. Each broken game has one small mistake, the same in both engines. They are
 listed in [solutions/broken.mjs](solutions/broken.mjs).
 
-It also shows that agent code cannot get out, that the limits work, and that a
-whole attempt runs through the real API client against a pretend model.
+It also shows that agent code cannot get out. Whole attempts then run through the
+real Claude Code, and through the API client, against a pretend model on the same
+computer. They show that:
+
+- the model gets our prompt letter for letter, and exactly our tools
+- a home folder with planted instructions, hooks, skills, agents and MCP servers
+  changes nothing, although the same folder does reach the model without our
+  settings
+- the limits on replies and tokens hold, without one reply too many
+- a reply from another model does not count
+- only a claude.ai plan is accepted, and no API key is passed on or sent
+- reaching the plan's limit pauses the run, and never counts as a failed game
 
 **Limits of the proof.** The same author wrote the games and the checks. A
-correct game that reads a rule differently could still fail. After the pilot,
-read every failed check by hand and ask whether the game or the check is wrong.
+correct game that reads a rule differently could still fail. The pilot found two
+such cases. After every run, read the failed checks by hand.
 
 ## Running it
 
-Needs macOS, Node 22 or later, Rust, and Chromium's headless shell. Set
-`BENCH_CHROMIUM` to its path if Playwright did not install it.
+Needs macOS, Node 22 or later, Rust, Claude Code, and Chromium's headless shell.
+Set `BENCH_CHROMIUM` to its path if Playwright did not install it.
 
     cargo build --release                       # in the repository root
     cd benchmark
     cargo build --release --manifest-path driver/Cargo.toml
     npm ci --ignore-scripts
-    node prove.mjs                              # free
-    node run.mjs --runs 40                      # free, shows the plan
+    node prove.mjs                              # uses no plan and no money
+    node run.mjs --runs 40                      # only shows what it would do
 
-The paid run needs an Anthropic API sign-in: `ant auth login`, or set
-`ANTHROPIC_API_KEY`
-([how to install `ant`](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)).
+Sign in with `claude auth login` and a claude.ai plan. Then:
 
-    node run.mjs --runs 1 --paid --max-usd 2 --name pilot
-    node run.mjs --runs 40 --paid --max-usd 30 --name full
+    node run.mjs --runs 1 --start --name pilot
+    node run.mjs --runs 40 --start --name full
 
-Running a command again continues where it stopped. Everything is kept in
-`runs/<name>/`, which is not committed:
+Two attempts run at a time; `--parallel` changes that. Running a command again
+continues where it stopped. That needs the same commit and the same version of
+Claude Code. To keep an older version, set `BENCH_CLAUDE` to its path.
+
+Everything is kept in `runs/<name>/`, which is not committed:
 
 - `results.md`: a short table with 95% ranges and the verdict
-- `results.json`: every attempt with its checks, tokens, cost and fixes
+- `results.json`: every attempt with its checks, tokens, fixes and model
+- `plan.json`: how full the plan's limits were at the start and at the end
 - one folder per attempt, with the game and the full conversation
+
+The API still works, and bills every token: `node run.mjs --runs 40 --paid
+--max-usd 30 --name full-api`. Results from the two must not be mixed.
