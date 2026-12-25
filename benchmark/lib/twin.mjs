@@ -69,6 +69,61 @@ export class Twin {
   }
 }
 
+/** 43.0 and 43 are the same number, also inside a text. Lua writes the first where JavaScript writes the second. */
+export const plain = (state) => state && Object.fromEntries(Object.entries(state).map(([key, value]) =>
+  [key, typeof value === "string" ? value.replace(/(?<![\d.])(\d+)\.0+(?![\d.])/g, "$1") : value]));
+
+/**
+ * For version 2. Buttons are held for whole steps, and a step is one request
+ * instead of one per tick. `inputs` go to the model's step as they are held.
+ */
+export class Steps extends Twin {
+  constructor(g, model, view, every) {
+    super(g, model, view);
+    this.every = every;
+  }
+  compare(s) {
+    return super.compare(plain(s));
+  }
+  /** Plays `n` steps with `hold`, and stops early when the game ends. */
+  async run(n, hold = "none") {
+    for (let i = 0; i < n && !this.model.over && !this.model.won; i++) await this.step({ hold });
+    return this.s;
+  }
+  /** One step. A touch in `presses` comes right after the step before, and is over before this one. */
+  async step({ presses = [], hold = "none", gap = 2 } = {}) {
+    const { g, model, every } = this;
+    must(!model.over && !model.won, `a step after the game has ended, ${this.done.slice(-3).join(", ")}`);
+    const before = this.s.steps;
+    let ticks = 0;
+    for (const { name, input, change } of presses) {
+      change(model);
+      this.done.push(name ?? input);
+      await g.step(3, hold === "none" ? input : `${hold}+${input}`);
+      this.s = await g.step(gap, hold);
+      ticks += 3 + gap;
+      must(ticks < every, "too many presses in one step");
+    }
+    if (presses.length) this.compare(this.s);
+    model.step(hold);
+    this.done.push(hold === "none" ? `step ${model.steps}` : `step ${model.steps} holding ${hold}`);
+    const first = model.steps === 1;
+    // Before the first step some ticks may have passed already, so there it goes tick by tick.
+    const states = await g.trace(first ? 1 : every - ticks, hold);
+    ticks += states.length;
+    while (states.at(-1).steps === before && ticks < every + 3) {
+      states.push(await g.step(1, hold));
+      ticks++;
+    }
+    const came = states.findIndex((s) => s.steps !== before);
+    const after = ticks - states.length + came + 1;
+    assert(came >= 0 && (first || after >= every - 2), `a step should come every ${every} ticks, step ${model.steps} came ${came < 0 ? "too late" : `after ${after}`}`);
+    // Nothing but the pointer changes a game between two steps, so the last state must be right too.
+    this.compare(states[came]);
+    return this.compare(states.at(-1));
+  }
+}
+
 /**
  * For games in which the button that starts a new game "does nothing during a
  * game". From here on nothing is touched until the last step. The button goes down just before

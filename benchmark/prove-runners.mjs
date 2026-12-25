@@ -96,20 +96,20 @@ function addedTo(request, { system, user }) {
   const added = texts.filter((t) => t.trim() !== system.trim() && t.trim() !== user.trim());
   return { added, whole: added.length === texts.length - 2 };
 }
-const docs = (more) => () => ({ tools: [["read_docs", { name: "pong" }]], ...more });
+const docs = (more) => () => ({ tools: [["write_file", { file: "main.lua", content: "" }]], ...more });
 const finish = { stop: "end_turn" };
 
 /** What both runners must do. `attempt(name, options)` runs one against `model`. */
 async function common({ expect, temp, kind, model, attempt, look = () => {} }) {
   for (const [engine, main, test, guide] of [
-    ["smolcade", "main.lua", 'test("falls", function() step(10) assert(state.ball_y > 10) end)', "pong"],
-    ["phaser", "main.js", 'test("falls", () => { step(10); assert(state.ball_y > 10); });', "input-keyboard-mouse-touch"],
+    ["smolcade", "main.lua", 'test("falls", function() step(10) assert(state.ball_y > 10) end)', ["read_file", { file: "main.lua" }]],
+    ["phaser", "main.js", 'test("falls", () => { step(10); assert(state.ball_y > 10); });', ["read_docs", { name: "input-keyboard-mouse-touch" }]],
   ]) {
     const solution = (file) => readFileSync(join(import.meta.dirname, "solutions/catch", engine, file), "utf8");
     const tests = FILES[engine].at(-1);
     const long = "long ".repeat(30_000);
     const steps = [
-      { tools: [["read_docs", { name: guide }], ["write_file", { file: "../escape.txt", content: "x" }]] },
+      { tools: [guide, ["write_file", { file: "../escape.txt", content: "x" }]] },
       { tools: [["write_file", { file: tests, content: long }], ["read_file", { file: tests }]] },
       { tools: FILES[engine].map((file) => ["write_file", { file, content: file === tests ? test : file === main ? "oops(" : solution(file) }]) },
       { tools: [["run", { command: "check" }]] },
@@ -128,7 +128,7 @@ async function common({ expect, temp, kind, model, attempt, look = () => {} }) {
     const crash = answers.find((a) => a.is_error && a.content.includes("error:"))?.content ?? "";
     expect(crash.includes(`${main}:`), `${engine}: a mistake is reported with its file and line`, crash);
     const [check, tested, sim] = answers.slice(-3).map((a) => a.content);
-    expect(check.includes("ok:") && tested.includes("1 passed") && /score/.test(sim) && /[#p]{4}/.test(sim),
+    expect(check.includes("ok:") && tested.includes("1 passed") && /score/.test(sim) && [sim, check].every((text) => /^[.\w#]{64}$/m.test(text)),
       `${engine}: check, test and sim answer`, [check, tested, sim].join("\n"));
     // 100 at $0.10, 200 at $0.125, 700 at $0.01 and 50 at $0.50, per million
     expect(result.tokens === 7 * 1050 && result.turns === 7 && result.fixes === 1 && Math.abs(result.dollars - 7 * 67e-6) < 1e-9,

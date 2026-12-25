@@ -7,7 +7,7 @@ const root = join(import.meta.dirname, "..");
 const driver = join(root, "driver/target/release/smolcade-bench-driver");
 const cli = join(root, "../target/release/smolcade");
 
-export function open(folder) {
+export function open(folder, { patience = 30 } = {}) {
   const running = new Set();
   async function newGame(seed = 1) {
     const { child, ended, stop } = start(driver, () => [folder, String(seed)], { readable: [folder] });
@@ -19,7 +19,7 @@ export function open(folder) {
       async play(request) {
         if (failed) return { error: failed };
         child.stdin.write(JSON.stringify(request) + "\n");
-        const timer = setTimeout(() => child.kill("SIGKILL"), 30_000);
+        const timer = setTimeout(() => child.kill("SIGKILL"), patience * 1000);
         const { value } = await lines.next();
         clearTimeout(timer);
         const answer = value ? JSON.parse(value) : { error: `The game stopped (${await ended}).` };
