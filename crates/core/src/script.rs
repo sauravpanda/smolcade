@@ -254,7 +254,7 @@ fn new_entity(name: &str, fields: &Table) -> mlua::Result<Entity> {
     Ok(e)
 }
 
-/// Adds `entities`, `create`, `remove` and `exists`. Everything is ordered by
+/// Adds `entities`, `create`, `remove`, `move` and `exists`. Everything is ordered by
 /// name, so the order in which entities were created never matters.
 fn add_entity_api(lua: &Lua, world: &Shared) -> mlua::Result<()> {
     let globals = lua.globals();
@@ -323,6 +323,47 @@ fn add_entity_api(lua: &Lua, world: &Shared) -> mlua::Result<()> {
             }
             Ok(())
         })?,
+    )?;
+
+    let list = new_list();
+    globals.raw_set(
+        "move",
+        lua.create_function(
+            move |lua, (e, dx, dy, solids): (Value, Value, Value, Value)| {
+                let number = |v: &Value| match v {
+                    Value::Integer(i) => Some(*i as f64),
+                    Value::Number(n) if n.is_finite() => Some(*n),
+                    _ => None,
+                };
+                let args = (entity(&e), number(&dx), number(&dy), &solids);
+                let (Some(e), Some(dx), Some(dy), Value::String(solids)) = args else {
+                    return err(
+                        "move(entity, dx, dy, solids) needs an entity, two finite numbers and the \
+                         start of the solids' names, like move(entities.player, 2, 0, \"wall\")",
+                    );
+                };
+                e.check()?;
+                let solids = solids.to_str()?;
+                {
+                    let world = list.world.borrow();
+                    let mut names = world.entities.keys().map(String::as_str);
+                    // Once something was removed, all solids may be gone on purpose.
+                    if !world.removed_any && !names.any(|n| n.starts_with(&*solids)) {
+                        return err(format!(
+                            "move() found no solids: no entity has a name that starts with \
+                             `{solids}`.{}",
+                            hint(&solids, world.entities.keys().map(String::as_str))
+                        ));
+                    }
+                }
+                let [x, y] = list
+                    .world
+                    .borrow_mut()
+                    .move_entity(&e.name, [dx, dy], &solids);
+                let handle = |name: Option<String>| name.map(|n| list.handle(lua, &n)).transpose();
+                Ok((handle(x)?, handle(y)?))
+            },
+        )?,
     )?;
 
     let w = world.clone();
@@ -642,9 +683,9 @@ fn setup(world: &Shared, budget: &Rc<Cell<u32>>) -> mlua::Result<Lua> {
     strict.raw_set(
         "__index",
         lua.create_function(|_, (_, name): (Value, String)| -> mlua::Result<()> {
-            const API: [&str; 15] = [
-                "entities", "create", "remove", "exists", "state", "input", "screen", "hit",
-                "emit", "print", "math", "string", "table", "pairs", "ipairs",
+            const API: [&str; 16] = [
+                "entities", "create", "remove", "exists", "move", "state", "input", "screen",
+                "hit", "emit", "print", "math", "string", "table", "pairs", "ipairs",
             ];
             err(format!(
                 "Unknown global `{name}`.{} Declare your own with `local`, or keep it in `state`.",

@@ -690,6 +690,116 @@ fn ascii_shows_text_above_rectangles() {
     );
 }
 
+/// Runs `lua` with a 10 by 10 `player` at 100, 100 and solids around it.
+fn with_solids(lua: &str) -> Game {
+    let json = r#"{"name":"t","size":[320,180],"entities":{
+      "player":{"pos":[100,100],"size":[10,10]},
+      "right2":{"pos":[130,90],"size":[5,40]},"right1":{"pos":[120,105],"size":[5,40]},
+      "below":{"pos":[90,120],"size":[25,5]},"thin":{"pos":[0,60],"size":[320,0.5]}}}"#;
+    let lua = format!("local p = entities.player\n{lua}\nfunction update() end");
+    Game::new(json, &lua, 1).unwrap()
+}
+
+#[test]
+fn move_stops_at_solids_whose_names_match() {
+    with_solids(
+        "local function same(x, y, dx, dy, solids, want_x, want_y, stop_x, stop_y)
+           p.x, p.y = x, y
+           local a, b = move(p, dx, dy, solids)
+           local got = p.x .. ',' .. p.y
+           assert(got == want_x + 0.0 .. ',' .. want_y + 0.0, got)
+           assert(a == (stop_x and entities[stop_x]) and b == (stop_y and entities[stop_y]), got)
+         end
+         same(100, 100, 5, 5, 'right', 105, 105)                      -- nothing in the way
+         same(100, 100, 50, 0, 'right', 110, 100, 'right1')           -- the nearest, not the first
+         same(100, 90, 50, 0, 'right', 120, 90, 'right2')             -- below right1's top edge
+         same(100, 100, 50, 0, 'right2', 120, 100, 'right2')          -- only the one named
+         same(110, 100, 1, 0, 'right', 110, 100, 'right1')            -- already flush
+         same(110, 100, 3, -3, 'right', 110, 97, 'right1')            -- slides along it
+         same(110, 100, -3, 0, 'right', 107, 100)                     -- and away from it
+         same(200, 110, -500, 0, 'right', 135, 110, 'right2')         -- from the other side
+         same(100, 100, 0, 30, 'below', 100, 110, nil, 'below')       -- falls onto it
+         same(115, 100, 0, 30, 'below', 115, 130)                     -- edges only touch
+         same(100, 100, 0, -9999, 'thin', 100, 60.5, nil, 'thin')     -- however fast
+         same(100, 0, 0, 9999, 'thin', 100, 50, nil, 'thin')
+         same(100, 100, 50, 50, '', 110, 110, 'right1', 'below')      -- both ways at once
+         same(122, 110, 3, 0, 'right1', 125, 110)                     -- inside: not stopped
+         same(100, 100, 0, 0, 'right', 100, 100)",
+    );
+}
+
+#[test]
+fn move_errors_say_what_to_do() {
+    let usage = "move(entity, dx, dy, solids) needs an entity, two finite numbers and the start";
+    for (lua, expected) in [
+        ("move(entities.ball, 1, 1)", usage),
+        ("move('ball', 1, 1, 'wall')", usage),
+        ("move(entities.ball, 1, nil, 'wall')", usage),
+        ("move(entities.ball, 0/0, 1, 'wall')", usage),
+        ("move(entities.ball, 1/0, 1, 'wall')", usage),
+        ("move(entities.ball, 1, 1, entities.wall)", usage),
+        (
+            "move(entities.ball, 1, 1, 'walls')",
+            "no entity has a name that starts with `walls`. Did you mean `wall`?",
+        ),
+        (
+            "local b = entities.ball remove(b) move(b, 1, 1, 'wall')",
+            "Entity `ball` was removed",
+        ),
+    ] {
+        let got = failure(&format!("function update()\n {lua} end"));
+        assert!(
+            got.starts_with("main.lua:2: ") && got.contains(expected),
+            "\nwanted: {expected}\ngot:    {got}"
+        );
+    }
+    // All crates may be gone on purpose.
+    run("function update()
+           remove(entities.wall)
+           assert(move(entities.ball, 60, 0, 'wall') == nil and entities.ball.x == 60)
+         end");
+}
+
+fn play(folder: &str, seed: u64, ticks: u32) -> Game {
+    let folder = format!("{}/{folder}/", env!("CARGO_MANIFEST_DIR"));
+    let read = |file| std::fs::read_to_string(format!("{folder}{file}")).unwrap();
+    let mut game = Game::new(&read("game.json"), &read("main.lua"), seed).unwrap();
+    for tick in 0..ticks {
+        // Holds each mix of buttons for a while, and points now and then.
+        let step = u64::from(tick / 23)
+            .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            .wrapping_add(seed);
+        let input = Input {
+            buttons: (step >> 32) as u8 & 0b1_1111,
+            pointer: (step >> 60 == 0).then_some((f64::from(tick % 320), 40.5)),
+        };
+        game.tick(input).unwrap();
+    }
+    game
+}
+
+#[test]
+fn move_never_jumps_or_ends_inside_a_wall() {
+    for seed in 1..=10 {
+        let game = play("tests/walls", seed, 400);
+        let stops = game.state().unwrap()["stops"].as_u64().unwrap();
+        assert!(stops > 200, "seed {seed}: {stops} stops");
+    }
+}
+
+/// Made on macOS. CI checks them on Linux and Windows.
+#[test]
+fn walls_and_example_games_match_the_pinned_hashes() {
+    for (folder, ticks, want) in [
+        ("tests/walls", 400, 0xd2ec_2950_f3c2_5b63),
+        ("../../games/platformer", 3_000, 0x1ff1_66a9_8928_693d),
+        ("../../games/shooter", 3_000, 0x5454_b520_538a_11e8),
+    ] {
+        let got = play(folder, 1, ticks).hash().unwrap();
+        assert_eq!(got, want, "{folder}: got {got:#018x}");
+    }
+}
+
 fn objects(seed: u64, ticks: u32) -> Game {
     let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/objects/");
     let read = |file| std::fs::read_to_string(format!("{folder}{file}")).unwrap();

@@ -1,6 +1,9 @@
 use crate::{Error, suggest::hint};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::{
+    collections::BTreeMap,
+    ops::Bound::{Included, Unbounded},
+};
 
 pub const BUTTONS: [&str; 6] = ["up", "down", "left", "right", "a", "b"];
 
@@ -158,6 +161,51 @@ impl World {
         ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
     }
 
+    /// Moves an entity by `dx`, then by `dy`. Each way it stops at the nearest
+    /// entity whose name starts with `solids`, however far it moves. Those that it
+    /// already overlaps do not stop it. Returns what stopped it, first by name.
+    pub(crate) fn move_entity(
+        &mut self,
+        name: &str,
+        [dx, dy]: [f64; 2],
+        solids: &str,
+    ) -> [Option<String>; 2] {
+        let e = &self.entities[name];
+        let (mut x, mut y, w, h) = (e.x, e.y, e.w, e.h);
+        let others = self
+            .entities
+            .range::<str, _>((Included(solids), Unbounded))
+            .take_while(|(other, _)| other.starts_with(solids))
+            .filter(|(other, _)| *other != name);
+        let mut stops = [None, None];
+        let mut target = x + dx;
+        for (other, s) in others.clone() {
+            if s.y < y + h
+                && y < s.y + s.h
+                && let Some(stop) = stop([x, target], w, [s.x, s.w])
+            {
+                target = stop;
+                stops[0] = Some(other);
+            }
+        }
+        x = target;
+        target = y + dy;
+        for (other, s) in others {
+            if s.x < x + w
+                && x < s.x + s.w
+                && let Some(stop) = stop([y, target], h, [s.y, s.h])
+            {
+                target = stop;
+                stops[1] = Some(other);
+            }
+        }
+        y = target;
+        let stops = stops.map(|s| s.cloned());
+        let e = self.entities.get_mut(name).expect("looked up above");
+        (e.x, e.y) = (x, y);
+        stops
+    }
+
     pub(crate) fn finish_tick(&mut self) {
         for e in self.entities.values_mut() {
             e.x += e.vx;
@@ -236,6 +284,20 @@ impl World {
             .map(|r| r.into_iter().collect::<String>() + "\n")
             .collect()
     }
+}
+
+/// Where something `size` long that moves along one axis stops at a solid, if it does.
+fn stop([from, to]: [f64; 2], size: f64, [start, length]: [f64; 2]) -> Option<f64> {
+    if to > from && from + size <= start && start < to + size {
+        let mut stop = start - size;
+        // Rounding may leave a tiny overlap, and the solid would not stop the next move.
+        while stop + size > start {
+            stop = stop.next_down();
+        }
+        return Some(stop);
+    }
+    let end = start + length;
+    (to < from && end <= from && to < end).then_some(end)
 }
 
 pub(crate) fn check_color(c: &str) -> Result<(), String> {
