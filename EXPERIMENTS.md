@@ -9,7 +9,7 @@ Measured on 24 December 2026 on one Apple M1 Max running macOS 27.0.1.
 | Is it fast enough for agents to test with? | Yes | About 400,000 ticks per second, 6,700 times real time |
 | Did the random spin fix endless rallies? | Yes | Stuck games fell from 98.3% to 0% |
 | Do error messages help fix typos? | Mostly | All 1,000 typos caught; 75.6% got the right suggestion |
-| Does the browser build match the native version? | Yes for Pong; one risk found | 0 of 200 games differed, but 9.6% of sampled powers differ between maths libraries |
+| Does the browser build match the native version? | Yes, after fixing the maths | Pong: 0 of 200 differed. All-maths script: 100 of 100 differed before the fix, 0 of 100 after |
 | Do agents do better with Smolcade than Phaser? | **Not tested yet** | Milestone 3 in [PLAN.md](PLAN.md) |
 
 Rerun experiments 1 to 4 in about a minute:
@@ -130,7 +130,7 @@ library everywhere. We compared the two on 198,801 powers.
 
 **In plain words.** Differences this small can grow over thousands of ticks and
 make two versions of a game disagree. Pong does not use `^`, but other games
-will.
+will. **This is now fixed.** Experiment 7 shows the effect.
 
 **Limits.** This shows two libraries disagree. It is not a browser test. The
 inputs were an even grid, not a random sample, so there is no 95% range. This
@@ -153,15 +153,40 @@ like these is probably below 1.9% (95% range: 0% to 1.9%).
 Chrome. We also ran 300 ticks in a Chromium browser page. Its fingerprint of
 the final state, `2614c44aa4bc754f`, was identical to the native one.
 
-**Limits.** Only Pong, which avoids the `^` problem in experiment 5. Safari,
+**Limits.** Only Pong, which never uses `^`; see experiment 7. Real Safari,
 Firefox and phones are untested. A script that recurses without end also gives
 a different error in the browser, so games near the memory limit could differ.
 
 Rerun it with `node experiments/browser.mjs`. The file lists the build steps.
 
+## 7. Did fixing the maths make the versions match?
+
+**Why it matters.** Pong hides this problem because it uses so little maths.
+
+**What we did.** Wrote a script that does nothing but powers, logarithms and
+number formatting, and feeds each result into the next tick. One different
+digit anywhere changes the ending. Ran 100 seeds for 1,000 ticks in both
+versions, before and after the fix.
+
+| | Games that differed | 95% range |
+|---|---|---|
+| Before the fix | 100 of 100 | 96.3% to 100% |
+| After the fix | 0 of 100 | 0% to 3.7% |
+
+**In plain words.** A game with heavy maths would have played differently in
+the browser every time. Now it does not.
+
+**Also checked.** Fixed expected results made on macOS are now part of the
+engine's tests. They were also run on Linux in Docker and matched there.
+
+**Limits.** The script is built to be a worst case, so 100% is not how often
+real games would have been affected.
+
+Rerun it with `node experiments/browser.mjs`.
+
 ## Not proven yet
 
-- That the browser version matches in Safari, Firefox or on phones.
-- That results match on Linux, Windows or other Macs.
+- That the browser version matches in real Safari, Firefox or on phones.
+- That results match on Windows, or on GitHub's own Linux machines.
 - That agents succeed more often with Smolcade. Until the Phaser benchmark
   runs, this is a hope and not a result.
