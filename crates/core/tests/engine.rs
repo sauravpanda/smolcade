@@ -127,6 +127,63 @@ fn pressed_fires_once_per_press() {
 }
 
 #[test]
+fn input_text_covers_buttons_and_the_pointer() {
+    for (text, buttons, pointer) in [
+        ("none", 0, None),
+        ("up+a", 17, None),
+        ("@160,90", 0, Some((160.0, 90.0))),
+        ("@160, 90", 0, Some((160.0, 90.0))),
+        ("@12.5,0.25+a", 16, Some((12.5, 0.25))),
+        ("up+@-20,9999", 1, Some((-20.0, 9999.0))),
+    ] {
+        let input = Input::parse(text).unwrap();
+        assert_eq!((input.buttons, input.pointer), (buttons, pointer), "{text}");
+    }
+    let wrong_form = "should be @x,y in pixels, like @160,90";
+    for (text, expected) in [
+        ("@160", wrong_form),
+        ("@", wrong_form),
+        ("@160,", wrong_form),
+        ("@160,90,5", wrong_form),
+        ("@left,90", wrong_form),
+        ("@nan,90", wrong_form),
+        ("@160,1e999", wrong_form),
+        ("@1,2+@3,4", "Only one pointer position at a time"),
+        ("160,90", "A touch looks like @160,90."),
+        ("touch", "Unknown button `touch`"),
+        ("upp", "Did you mean `up`?"),
+        ("", "Unknown button ``"),
+    ] {
+        let error = Input::parse(text).unwrap_err().to_string();
+        assert!(error.contains(expected), "{text}: {error}");
+    }
+}
+
+#[test]
+fn step_drives_the_pointer() {
+    let lua = "function update()
+           state.x, state.y = input.pointer()
+           state.a = input.down('a')
+         end";
+    let tests = "test('touch', function()
+           step(1, '@-2.5,300+a')
+           assert(state.x == -2.5 and state.y == 300 and state.a)
+           step(1)
+           assert(state.x == nil and state.y == nil and not state.a)
+         end)
+         test('malformed', function()
+           step(1, '@5')
+         end)";
+    let results = Game::run_tests(JSON, lua, tests).unwrap();
+    assert!(results[0].outcome.is_ok(), "{:?}", results[0].outcome);
+    let error = results[1].outcome.as_ref().unwrap_err().to_string();
+    assert!(
+        error.contains("tests.lua:8: Pointer `@5` should be @x,y"),
+        "{error}"
+    );
+}
+
+#[test]
 fn seed_controls_the_run() {
     let lua = "function update() entities.ball.x = math.random(1, 1000000) end";
     let hash = |seed| {
