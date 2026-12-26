@@ -455,7 +455,7 @@ came to `main`, and nothing was taken from one to the other.
 
 So a game that passes is very probably right, but not certainly. The agent that built the 14
 games is much stronger than the model of the benchmark. We took its success
-as a sign that the descriptions are clear. For `runner` [that was wrong](#why-attempts-failed-1).
+as a sign that the descriptions are clear. For `runner` [that was wrong](#why-attempts-failed).
 
 These agents worked outside the rig, and none was the small model of the benchmark.
 
