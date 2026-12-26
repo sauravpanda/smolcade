@@ -1,5 +1,5 @@
 // Compares the browser build with the native engine on games that create and
-// remove entities, and on the text of caught errors. experiments/browser.mjs
+// remove entities, on the text of caught errors and on several files. experiments/browser.mjs
 // does the same for other games.
 //
 //     cargo build --release
@@ -29,7 +29,8 @@ async function compare(folder, ticks) {
   for (let seed = 1; seed <= SEEDS; seed++) {
     const script = Array.from({ length: 20 }, () => [BUTTONS[random(BUTTONS.length)], 1 + random(60)]);
     const held = script.flatMap(([button, count]) => Array(count).fill(button));
-    const game = await loadGame(wasm, json, lua, BigInt(seed));
+    const read = (file) => readFileSync(`${root}${folder}/${file}`, "utf8");
+    const game = await loadGame(wasm, json, lua, BigInt(seed), read);
     for (let t = 0; t < ticks; t++) game.tick(BITS[held[t] ?? "none"], pointer(held[t] ?? "none"));
 
     const input = script.map((part) => part.join(":")).join(",");
@@ -45,6 +46,10 @@ async function compare(folder, ticks) {
 await compare("games/lawn", 600);
 await compare("games/platformer", 600);
 await compare("games/shooter", 600);
+await compare("games/smolony", 1500);
 await compare("crates/core/tests/walls", 100);
 await compare("crates/core/tests/objects", 60);
 await compare("crates/core/tests/errors", 40);
+await compare("crates/core/tests/sprites", 100);
+await compare("crates/core/tests/files", 100);
+await compare("crates/core/tests/camera", 600);

@@ -30,6 +30,16 @@ caption { text-align: left; color: var(--quiet); }
 th, td { width: 33%; padding: 6px 12px 6px 0; border-top: 1px solid #334155; text-align: left; vertical-align: top; }
 thead th { border: 0; color: var(--quiet); font-weight: 400; }
 
+footer { margin-top: 24px; }
+footer a { display: inline-block; padding: 10px 0; }
+.notices section { margin-top: 32px; border-top: 1px solid #334155; }
+.notices li { overflow-wrap: anywhere; }
+.notices pre {
+  padding: 16px; background: var(--panel); border-radius: 8px;
+  font: 0.85rem/1.5 ui-monospace, Menlo, Consolas, monospace;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
 /* Player. Fixed and without touch gestures, so play never scrolls or zooms. */
 .play {
   position: fixed; inset: 0; margin: 0; overflow: hidden;

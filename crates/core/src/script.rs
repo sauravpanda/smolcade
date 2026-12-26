@@ -1,28 +1,43 @@
 use crate::{
     Error,
     suggest::hint,
-    world::{BUTTONS, Entity, Input, World, check_color, parse_buttons},
+    world::{
+        BUTTONS, Camera, Entity, Input, Sprite, World, check_color, check_sprite, parse_buttons,
+    },
 };
 use mlua::{
     AnyUserData, Function, HookTriggers, Lua, LuaOptions, LuaString, MetaMethod, StdLib, Table,
     UserData, UserDataMethods, UserDataRef, Value, VmState,
+    chunk::{Chunk, ChunkMode},
 };
 use serde_json::Value as Json;
 use std::{
     cell::{Cell, RefCell},
+    collections::BTreeMap,
     rc::Rc,
 };
 
-type Shared = Rc<RefCell<World>>;
+pub(crate) type Shared = Rc<RefCell<World>>;
 type Unary = fn(f64) -> f64;
 
-const FIELDS: [&str; 9] = ["x", "y", "w", "h", "vx", "vy", "color", "visible", "text"];
+/// Returns the text of a file such as `units.lua` in the game's folder, or an error
+/// that says why it cannot. The core has no file system, so its caller supplies this.
+pub type ReadFile = Rc<dyn Fn(&str) -> Result<String, Error>>;
+
+/// `sprite` comes before `frame`, because setting it starts at frame 0.
+const FIELDS: [&str; 13] = [
+    "x", "y", "w", "h", "vx", "vy", "color", "visible", "text", "sprite", "frame", "layer", "fixed",
+];
 const HOOK_INTERVAL: u32 = 10_000;
 /// Lua instructions allowed per tick, in units of HOOK_INTERVAL.
-const TICK_BUDGET: u32 = 500;
+pub(crate) const TICK_BUDGET: u32 = 500;
 const MEMORY_LIMIT: usize = 64 * 1024 * 1024;
 /// `create` refuses to go past this many entities, so a leak shows up early.
 const ENTITY_LIMIT: usize = 1000;
+/// Longest name for `require`. Lua cuts the names of files in errors after 59 characters.
+const FILE_NAME_LIMIT: usize = 50;
+/// How deep tables in `state` can go.
+pub(crate) const STATE_DEPTH: usize = 16;
 /// Longest `state` shown with a failed test, in characters.
 const STATE_SHOWN: usize = 1000;
 
@@ -39,7 +54,7 @@ extern "C" fn smolcade_pow(x: f64, y: f64) -> f64 {
 /// Handle given to scripts, so every field access can be checked. Each entity
 /// has one handle at most (see `Entities`), so scripts can compare handles and
 /// use them as table keys.
-struct EntityRef {
+pub(crate) struct EntityRef {
     name: String,
     world: Shared,
     removed: Cell<bool>,
@@ -73,6 +88,10 @@ impl UserData for EntityRef {
                 "visible" => Value::Boolean(e.visible),
                 "color" => Value::String(lua.create_string(&e.color)?),
                 "text" => Value::String(lua.create_string(&e.text)?),
+                "sprite" => Value::String(lua.create_string(&e.sprite)?),
+                "frame" => Value::Integer(e.frame.into()),
+                "layer" => Value::Number(e.layer),
+                "fixed" => Value::Boolean(e.fixed),
                 _ => return err(unknown_field(&this.name, &key)),
             })
         });
@@ -80,18 +99,24 @@ impl UserData for EntityRef {
             MetaMethod::NewIndex,
             |_, this, (key, value): (String, Value)| {
                 this.check()?;
-                let mut world = this.world.borrow_mut();
+                let world = &mut *this.world.borrow_mut();
                 let e = world
                     .entities
                     .get_mut(&this.name)
                     .expect("a handle that is not removed has an entity");
-                set_field(e, &this.name, &key, &value)
+                set_field(e, &world.sprites, &this.name, &key, &value)
             },
         );
     }
 }
 
-fn set_field(e: &mut Entity, name: &str, key: &str, value: &Value) -> mlua::Result<()> {
+fn set_field(
+    e: &mut Entity,
+    sprites: &BTreeMap<String, Sprite>,
+    name: &str,
+    key: &str,
+    value: &Value,
+) -> mlua::Result<()> {
     let bad = |want: &str| {
         let got = match value {
             Value::Number(n) => n.to_string(),
@@ -106,9 +131,46 @@ fn set_field(e: &mut Entity, name: &str, key: &str, value: &Value) -> mlua::Resu
         "h" => &mut e.h,
         "vx" => &mut e.vx,
         "vy" => &mut e.vy,
+        "layer" => &mut e.layer,
+        "sprite" => match value {
+            Value::String(s) => {
+                let sprite = s.to_str()?.to_string();
+                if !sprite.is_empty() {
+                    check_sprite(sprites, &sprite, 0).map_err(mlua::Error::runtime)?;
+                }
+                (e.sprite, e.frame) = (sprite, 0);
+                return Ok(());
+            }
+            _ => return bad("the name of a sprite, or \"\" for a rectangle"),
+        },
+        "frame" => {
+            let frame = match value {
+                Value::Integer(i) => u32::try_from(*i).ok(),
+                Value::Number(n) if n.fract() == 0.0 && (0.0..1e9).contains(n) => Some(*n as u32),
+                _ => None,
+            };
+            let Some(frame) = frame else {
+                return bad("a whole number from 0");
+            };
+            if e.sprite.is_empty() {
+                return err(format!(
+                    "entities.{name} has no sprite. Set `sprite` first."
+                ));
+            }
+            check_sprite(sprites, &e.sprite, frame).map_err(mlua::Error::runtime)?;
+            e.frame = frame;
+            return Ok(());
+        }
         "visible" => match value {
             Value::Boolean(b) => {
                 e.visible = *b;
+                return Ok(());
+            }
+            _ => return bad("true or false"),
+        },
+        "fixed" => match value {
+            Value::Boolean(b) => {
+                e.fixed = *b;
                 return Ok(());
             }
             _ => return bad("true or false"),
@@ -153,8 +215,68 @@ fn unknown_field(entity: &str, key: &str) -> String {
     )
 }
 
+/// Smallest and largest `camera.zoom`. Beyond these nothing useful would show.
+const ZOOM: std::ops::RangeInclusive<f64> = 0.01..=100.0;
+
+/// The `camera` global.
+struct CameraRef(Shared);
+
+fn unknown_camera_field(key: &str) -> String {
+    format!(
+        "Unknown field `{key}` on camera.{}",
+        hint(key, ["x", "y", "zoom"])
+    )
+}
+
+impl UserData for CameraRef {
+    fn add_methods<M: UserDataMethods<Self>>(methods: &mut M) {
+        methods.add_meta_method(MetaMethod::Index, |_, this, key: String| {
+            let camera = this.0.borrow().camera;
+            match key.as_str() {
+                "x" => Ok(camera.x),
+                "y" => Ok(camera.y),
+                "zoom" => Ok(camera.zoom),
+                _ => err(unknown_camera_field(&key)),
+            }
+        });
+        methods.add_meta_method(
+            MetaMethod::NewIndex,
+            |_, this, (key, value): (String, Value)| {
+                let camera = &mut this.0.borrow_mut().camera;
+                let slot = match key.as_str() {
+                    "x" => &mut camera.x,
+                    "y" => &mut camera.y,
+                    "zoom" => &mut camera.zoom,
+                    _ => return err(unknown_camera_field(&key)),
+                };
+                let number = match value {
+                    Value::Integer(i) => i as f64,
+                    Value::Number(n) if n.is_finite() => n,
+                    Value::Number(n) => {
+                        return err(format!("camera.{key} must be a finite number, got {n}"));
+                    }
+                    v => {
+                        let got = v.type_name();
+                        return err(format!("camera.{key} must be a finite number, got a {got}"));
+                    }
+                };
+                if key == "zoom" && !ZOOM.contains(&number) {
+                    return err(format!(
+                        "camera.zoom must be from {} to {}, got {number}. \
+                         1 is the normal size and 2 is twice as large.",
+                        ZOOM.start(),
+                        ZOOM.end()
+                    ));
+                }
+                *slot = number;
+                Ok(())
+            },
+        );
+    }
+}
+
 /// The `entities` global. `handles` maps names to the handles made so far.
-struct Entities {
+pub(crate) struct Entities {
     world: Shared,
     handles: Table,
 }
@@ -172,6 +294,29 @@ impl Entities {
         })?;
         self.handles.raw_set(name, &handle)?;
         Ok(handle)
+    }
+
+    /// Marks the handles of entities that are gone as removed.
+    pub(crate) fn forget(&self, names: &[String]) -> mlua::Result<()> {
+        for name in names {
+            if let Some(handle) = self.handles.raw_get::<Option<AnyUserData>>(name.as_str())? {
+                handle.borrow::<EntityRef>()?.removed.set(true);
+                self.handles.raw_set(name.as_str(), Value::Nil)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// This side's handle for one of another game with the same entities.
+    pub(crate) fn copy_handle(&self, lua: &Lua, other: &EntityRef) -> mlua::Result<AnyUserData> {
+        if !other.removed.get() {
+            return self.handle(lua, &other.name);
+        }
+        lua.create_userdata(EntityRef {
+            name: other.name.clone(),
+            world: self.world.clone(),
+            removed: Cell::new(true),
+        })
     }
 }
 
@@ -219,7 +364,11 @@ fn entity(value: &Value) -> Option<UserDataRef<EntityRef>> {
 }
 
 /// The entity described by `create(name, fields)`.
-fn new_entity(name: &str, fields: &Table) -> mlua::Result<Entity> {
+fn new_entity(
+    sprites: &BTreeMap<String, Sprite>,
+    name: &str,
+    fields: &Table,
+) -> mlua::Result<Entity> {
     let mut unknown = vec![];
     for pair in fields.pairs::<Value, Value>() {
         match pair?.0 {
@@ -242,7 +391,7 @@ fn new_entity(name: &str, fields: &Table) -> mlua::Result<Entity> {
                 ));
             }
             Value::Nil => {}
-            value => set_field(&mut e, name, key, &value)?,
+            value => set_field(&mut e, sprites, name, key, &value)?,
         }
     }
     if e.w < 0.0 || e.h < 0.0 {
@@ -298,7 +447,7 @@ fn add_entity_api(lua: &Lua, world: &Shared) -> mlua::Result<()> {
                     ));
                 }
             }
-            let e = new_entity(&name, fields)?;
+            let e = new_entity(&list.world.borrow().sprites, &name, fields)?;
             let handle = list.handle(lua, &name)?;
             list.world.borrow_mut().entities.insert(name, e);
             Ok(handle)
@@ -400,12 +549,88 @@ fn add_entity_api(lua: &Lua, world: &Shared) -> mlua::Result<()> {
     Ok(())
 }
 
+/// The game's other files, for `require`.
+pub(crate) struct Files {
+    read: ReadFile,
+    /// Files are only read while the game loads. The browser cannot wait for one later.
+    open: Cell<bool>,
+    /// The first file that could not be read. The game must not go on without it, even
+    /// if it caught the error, or it would play differently where the file exists.
+    failed: RefCell<Option<Error>>,
+}
+
+impl Files {
+    pub(crate) fn new(read: ReadFile) -> Files {
+        Files {
+            read,
+            open: Cell::new(false),
+            failed: RefCell::default(),
+        }
+    }
+
+    /// For `require` in prelude.lua: compiles `name`.lua, without running it.
+    fn compile(&self, lua: &Lua, name: &Value) -> mlua::Result<Function> {
+        let Value::String(name) = name else {
+            return err(format!(
+                "require(name) needs the name of a file, like require(\"units\"), got a {}",
+                name.type_name()
+            ));
+        };
+        let name = name.to_string_lossy();
+        let allowed = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+        if name.is_empty() || name.len() > FILE_NAME_LIMIT || !name.chars().all(allowed) {
+            return err(format!(
+                "require(\"{name}\") needs the name of a file next to main.lua, without `.lua`: \
+                 require(\"units\") loads units.lua. A name can have letters, digits, `_` and `-`, \
+                 up to {FILE_NAME_LIMIT} in all."
+            ));
+        }
+        if name == "main" || name == "tests" {
+            return err(format!(
+                "require(\"{name}\") is not possible: the engine runs {name}.lua itself. \
+                 Move what you need into another file."
+            ));
+        }
+        if !self.open.get() {
+            return err(format!(
+                "require(\"{name}\") comes too late: the game is already running. \
+                 Call it at the top of the file."
+            ));
+        }
+        let file = format!("{name}.lua");
+        let source = (self.read)(&file).or_else(|e| {
+            let error = format!("require(\"{name}\"): {e}");
+            self.failed.borrow_mut().get_or_insert(Error(error.clone()));
+            err(error)
+        })?;
+        chunk(lua, &source, &file).into_function()
+    }
+
+    /// Runs one of the two files that the engine starts itself, and those it requires.
+    pub(crate) fn run(&self, lua: &Lua, source: &str, file: &str) -> Result<(), Error> {
+        self.open.set(true);
+        let result = chunk(lua, source, file).exec();
+        self.open.set(false);
+        result.map_err(|e| lua_error(&e))?;
+        self.failed.take().map_or(Ok(()), Err)
+    }
+}
+
+fn chunk<'a>(lua: &Lua, source: &'a str, file: &str) -> Chunk<'a> {
+    lua.load(source)
+        .set_name(format!("={file}"))
+        .set_mode(ChunkMode::Text)
+}
+
 /// A running game.
 pub struct Game {
-    lua: Lua,
-    world: Shared,
+    pub(crate) lua: Lua,
+    pub(crate) world: Shared,
     budget: Rc<Cell<u32>>,
+    files: Rc<Files>,
 }
+
+type Tests = Rc<RefCell<Vec<(String, Function)>>>;
 
 /// Outcome of one gameplay test: `Err` holds the failure message.
 pub struct TestResult {
@@ -414,16 +639,31 @@ pub struct TestResult {
 }
 
 impl Game {
+    /// A game without other Lua files.
     pub fn new(game_json: &str, main_lua: &str, seed: u64) -> Result<Game, Error> {
+        let read = |file: &str| Err(Error(format!("there is no file {file}")));
+        Game::with_files(game_json, main_lua, Rc::new(read), seed)
+    }
+
+    /// A game whose main.lua can `require` the files that `read` returns.
+    pub fn with_files(
+        game_json: &str,
+        main_lua: &str,
+        read: ReadFile,
+        seed: u64,
+    ) -> Result<Game, Error> {
         let world = Rc::new(RefCell::new(World::parse(game_json, seed)?));
         let budget = Rc::new(Cell::new(TICK_BUDGET));
-        let lua = setup(&world, &budget).map_err(|e| lua_error(&e))?;
-        lua.load(main_lua)
-            .set_name("=main.lua")
-            .exec()
-            .map_err(|e| lua_error(&e))?;
+        let files = Rc::new(Files::new(read));
+        let lua = setup(&world, &budget, &files).map_err(|e| lua_error(&e))?;
+        files.run(&lua, main_lua, "main.lua")?;
         match lua.globals().raw_get::<Value>("update") {
-            Ok(Value::Function(_)) => Ok(Game { lua, world, budget }),
+            Ok(Value::Function(_)) => Ok(Game {
+                lua,
+                world,
+                budget,
+                files,
+            }),
             _ => Err(Error(
                 "main.lua: missing `function update() ... end`. The engine calls it once per tick (60 per second).".into(),
             )),
@@ -457,11 +697,12 @@ impl Game {
         game_json: &str,
         main_lua: &str,
         tests_lua: &str,
+        read: &ReadFile,
     ) -> Result<Vec<TestResult>, Error> {
         let mut results = vec![];
         loop {
-            let game = Game::new(game_json, main_lua, 1)?;
-            let tests = game.load_tests(tests_lua).map_err(|e| lua_error(&e))?;
+            let game = Game::with_files(game_json, main_lua, read.clone(), 1)?;
+            let tests = game.load_tests(tests_lua)?;
             let Some((name, body)) = tests.into_iter().nth(results.len()) else {
                 return Ok(results);
             };
@@ -480,9 +721,10 @@ impl Game {
         let mut text = error.0;
         let mut position = text.splitn(3, ':');
         let source = match position.next() {
-            Some("main.lua") => main_lua,
-            Some("tests.lua") => tests_lua,
-            _ => "",
+            Some("main.lua") => main_lua.to_string(),
+            Some("tests.lua") => tests_lua.to_string(),
+            Some(file) if is_lua_file(file) => (self.files.read)(file).unwrap_or_default(),
+            _ => String::new(),
         };
         let number = position.next().and_then(|n| n.parse::<usize>().ok());
         let line = number.and_then(|n| source.lines().nth(n.checked_sub(1)?));
@@ -501,8 +743,16 @@ impl Game {
         Error(text)
     }
 
-    fn load_tests(&self, source: &str) -> mlua::Result<Vec<(String, Function)>> {
-        let tests = Rc::new(RefCell::new(vec![]));
+    fn load_tests(&self, source: &str) -> Result<Vec<(String, Function)>, Error> {
+        let tests = self.add_test_api().map_err(|e| lua_error(&e))?;
+        self.budget.set(TICK_BUDGET);
+        self.files.run(&self.lua, source, "tests.lua")?;
+        Ok(tests.take())
+    }
+
+    /// Returns the list that each `test(name, fn)` adds itself to.
+    fn add_test_api(&self) -> mlua::Result<Tests> {
+        let tests = Tests::default();
         let globals = self.lua.globals();
         let list = tests.clone();
         globals.raw_set(
@@ -538,14 +788,16 @@ impl Game {
                     .count())
             })?,
         )?;
-        self.budget.set(TICK_BUDGET);
-        self.lua.load(source).set_name("=tests.lua").exec()?;
-        Ok(tests.take())
+        Ok(tests)
     }
 }
 
 fn advance(lua: &Lua, world: &Shared, budget: &Cell<u32>, input: Input) -> mlua::Result<()> {
-    world.borrow_mut().input = input;
+    {
+        let mut world = world.borrow_mut();
+        world.input = input;
+        world.seen = world.camera;
+    }
     budget.set(TICK_BUDGET);
     lua.globals()
         .raw_get::<Function>("update")?
@@ -554,7 +806,11 @@ fn advance(lua: &Lua, world: &Shared, budget: &Cell<u32>, input: Input) -> mlua:
     Ok(())
 }
 
-fn setup(world: &Shared, budget: &Rc<Cell<u32>>) -> mlua::Result<Lua> {
+pub(crate) fn setup(
+    world: &Shared,
+    budget: &Rc<Cell<u32>>,
+    files: &Rc<Files>,
+) -> mlua::Result<Lua> {
     let lua = Lua::new_with(
         StdLib::MATH | StdLib::TABLE | StdLib::STRING | StdLib::UTF8,
         LuaOptions::default(),
@@ -616,9 +872,14 @@ fn setup(world: &Shared, budget: &Rc<Cell<u32>>) -> mlua::Result<Lua> {
             other => Ok(other),
         })?,
     )?;
+    let f = files.clone();
+    globals.raw_set(
+        "__compile_file",
+        lua.create_function(move |lua, name: Value| f.compile(lua, &name))?,
+    )?;
     add_entity_api(&lua, world)?;
     lua.load(include_str!("prelude.lua"))
-        .set_name("=prelude.lua")
+        .set_name("=(engine)")
         .exec()?;
 
     let w = world.clone();
@@ -661,7 +922,16 @@ fn setup(world: &Shared, budget: &Rc<Cell<u32>>) -> mlua::Result<Lua> {
             };
             let (a, b) = (entity(&a)?, entity(&b)?);
             let world = a.world.borrow();
-            Ok(world.entities[&a.name].overlaps(&world.entities[&b.name]))
+            let (first, second) = (&world.entities[&a.name], &world.entities[&b.name]);
+            if first.fixed != second.fixed {
+                let (fixed, other) = if first.fixed { (&a, &b) } else { (&b, &a) };
+                return err(format!(
+                    "hit() cannot compare `{}`, which is fixed on the screen, with `{}`, which \
+                     is in the world.",
+                    fixed.name, other.name
+                ));
+            }
+            Ok(first.overlaps(second))
         })?,
     )?;
 
@@ -684,7 +954,18 @@ fn setup(world: &Shared, budget: &Rc<Cell<u32>>) -> mlua::Result<Lua> {
             Ok((p.map(|p| p.0), p.map(|p| p.1)))
         })?,
     )?;
+    let w = world.clone();
+    input.raw_set(
+        "world_pointer",
+        lua.create_function(move |_, ()| {
+            let world = w.borrow();
+            let Camera { x, y, zoom } = world.seen;
+            let p = world.input.pointer;
+            Ok((p.map(|p| x + p.0 / zoom), p.map(|p| y + p.1 / zoom)))
+        })?,
+    )?;
     globals.raw_set("input", input)?;
+    globals.raw_set("camera", CameraRef(world.clone()))?;
     globals.raw_set("state", lua.create_table()?)?;
     let screen = lua.create_table()?;
     screen.raw_set("w", world.borrow().size[0])?;
@@ -695,9 +976,10 @@ fn setup(world: &Shared, budget: &Rc<Cell<u32>>) -> mlua::Result<Lua> {
     strict.raw_set(
         "__index",
         lua.create_function(|_, (_, name): (Value, String)| -> mlua::Result<()> {
-            const API: [&str; 16] = [
+            const API: [&str; 18] = [
                 "entities", "create", "remove", "exists", "move", "state", "input", "screen",
-                "hit", "emit", "print", "math", "string", "table", "pairs", "ipairs",
+                "hit", "emit", "print", "math", "string", "table", "pairs", "ipairs", "require",
+                "camera",
             ];
             err(format!(
                 "Unknown global `{name}`.{} Declare your own with `local`, or keep it in `state`.",
@@ -732,8 +1014,13 @@ fn setup(world: &Shared, budget: &Rc<Cell<u32>>) -> mlua::Result<Lua> {
     Ok(lua)
 }
 
+/// How `state` shows an entity. No string in `state` may start like this.
+const ENTITY_MARKS: [&str; 2] = ["<entity ", "<removed entity "];
+
+/// `state` as JSON, for reports and the hash. Two different states never give the same
+/// JSON: what could be mistaken for something else is an error.
 fn to_json(value: &Value, path: &str, depth: usize) -> Result<Json, String> {
-    if depth > 16 {
+    if depth > STATE_DEPTH {
         return Err(format!(
             "{path} is nested too deeply. Does it contain itself?"
         ));
@@ -745,14 +1032,27 @@ fn to_json(value: &Value, path: &str, depth: usize) -> Result<Json, String> {
         Value::Number(n) => serde_json::Number::from_f64(*n)
             .map(Json::Number)
             .ok_or_else(|| format!("{path} is {n}, which is not a finite number"))?,
-        Value::String(s) => s.to_string_lossy().into(),
+        Value::String(s) => {
+            let text = readable(s, path)?;
+            if ENTITY_MARKS.iter().any(|mark| text.starts_with(mark)) {
+                return Err(format!(
+                    "{path} is {text:?}, which looks like an entity. Start it another way."
+                ));
+            }
+            text.into()
+        }
         Value::Table(t) => {
-            let len = t.raw_len();
             let entries: Vec<(Value, Value)> = t
                 .pairs()
                 .collect::<mlua::Result<_>>()
                 .map_err(|e| e.to_string())?;
-            if len > 0 && entries.len() == len {
+            // A list has the keys 1, 2, 3 and so on, without a gap. `#` can see past one.
+            let len = entries.len();
+            let in_list = |k: &Value| match k {
+                Value::Integer(i) => (1..=len as i64).contains(i),
+                _ => false,
+            };
+            if len > 0 && entries.iter().all(|(k, _)| in_list(k)) {
                 let items = (1..=len).map(|i| {
                     let v: Value = t.raw_get(i).map_err(|e| e.to_string())?;
                     to_json(&v, &format!("{path}[{i}]"), depth + 1)
@@ -762,8 +1062,17 @@ fn to_json(value: &Value, path: &str, depth: usize) -> Result<Json, String> {
             let mut map = serde_json::Map::new();
             for (k, v) in entries {
                 let key = match &k {
-                    Value::String(s) => s.to_string_lossy(),
                     Value::Integer(i) => i.to_string(),
+                    Value::String(s) => {
+                        let key = readable(s, &format!("a key in {path}"))?;
+                        if key.parse::<i64>().is_ok_and(|i| i.to_string() == key) {
+                            return Err(format!(
+                                "{path} has the string \"{key}\" as a key, which looks like the \
+                                 number {key}. Use the number: tonumber(key)."
+                            ));
+                        }
+                        key
+                    }
                     _ => {
                         return Err(format!(
                             "{path} has a {} key; use strings or integers",
@@ -778,8 +1087,8 @@ fn to_json(value: &Value, path: &str, depth: usize) -> Result<Json, String> {
         }
         Value::UserData(u) if u.is::<EntityRef>() => {
             let e = u.borrow::<EntityRef>().map_err(|e| e.to_string())?;
-            let gone = if e.removed.get() { " (removed)" } else { "" };
-            format!("{}{gone}", e.name).into()
+            let mark = ENTITY_MARKS[usize::from(e.removed.get())];
+            format!("{mark}{}>", e.name).into()
         }
         other => {
             return Err(format!(
@@ -790,19 +1099,36 @@ fn to_json(value: &Value, path: &str, depth: usize) -> Result<Json, String> {
     })
 }
 
+/// A string from `state`, which must be text. Other bytes would all look the same.
+fn readable(s: &LuaString, path: &str) -> Result<String, String> {
+    let text = s.to_str().map_err(|_| {
+        format!("{path} is not text (UTF-8). Was it made with string.char or cut inside a letter?")
+    })?;
+    Ok(text.to_string())
+}
+
+/// Whether a place in an error is in a file of the game, not in the engine.
+fn is_lua_file(name: &str) -> bool {
+    name.ends_with(".lua")
+}
+
 /// Keeps the message and position, drops Lua's traceback.
-fn lua_error(e: &mlua::Error) -> Error {
+pub(crate) fn lua_error(e: &mlua::Error) -> Error {
     let text = match e {
         mlua::Error::CallbackError { traceback, cause } => {
             let mut cause = cause.as_ref();
             while let mlua::Error::CallbackError { cause: inner, .. } = cause {
                 cause = inner.as_ref();
             }
+            // The position of a mistake in how a file is written is in the text.
+            if let mlua::Error::SyntaxError { .. } = cause {
+                return Error(message(cause));
+            }
             let position = traceback
                 .lines()
                 .map(str::trim)
-                .find(|l| l.starts_with("main.lua:") || l.starts_with("tests.lua:"))
-                .and_then(|l| l.split(": ").next())
+                .filter_map(|l| l.split(": ").next())
+                .find(|l| l.split_once(':').is_some_and(|(file, _)| is_lua_file(file)))
                 .unwrap_or("main.lua");
             format!("{position}: {}", message(cause))
         }

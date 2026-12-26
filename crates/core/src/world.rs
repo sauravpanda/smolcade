@@ -1,6 +1,7 @@
 use crate::{Error, suggest::hint};
 use serde::{Deserialize, Serialize};
 use std::{
+    cmp::Ordering,
     collections::BTreeMap,
     ops::Bound::{Included, Unbounded},
 };
@@ -14,7 +15,67 @@ struct GameDef {
     size: [f64; 2],
     #[serde(default = "black")]
     background: String,
+    #[serde(default)]
+    font: Font,
+    #[serde(default)]
+    pixelated: bool,
+    #[serde(default)]
+    image: String,
+    #[serde(default)]
+    sprites: BTreeMap<String, Sprite>,
     entities: BTreeMap<String, EntityDef>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Font {
+    #[default]
+    Mono,
+    Sans,
+    Serif,
+}
+
+/// A part of the game's image. The player of a game draws it, so nothing here
+/// changes how a game plays out.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Sprite {
+    pub at: [u32; 2],
+    pub size: [u32; 2],
+    #[serde(default = "one")]
+    pub frames: u32,
+    /// Frames in a row of the image, before they go on below. 0 means all of them.
+    #[serde(default)]
+    pub columns: u32,
+    /// The size in game pixels of one copy, if the sprite repeats instead of stretching.
+    pub tile: Option<[f64; 2]>,
+}
+
+impl Sprite {
+    /// How far the frames reach in the image, to the right and down.
+    pub fn end(&self) -> [u64; 2] {
+        let columns = if self.columns == 0 {
+            self.frames
+        } else {
+            self.columns.min(self.frames)
+        };
+        let rows = self.frames.div_ceil(columns.max(1));
+        let end = |i: usize, n: u32| u64::from(self.at[i]) + u64::from(self.size[i]) * u64::from(n);
+        [end(0, columns), end(1, rows)]
+    }
+
+    fn check(&self) -> Result<(), &'static str> {
+        if self.size.contains(&0) {
+            return Err("`size` must be [width, height] of at least 1 image pixel");
+        }
+        if self.frames == 0 {
+            return Err("`frames` must be at least 1");
+        }
+        if self.tile.is_some_and(|t| !t.iter().all(|v| *v >= 1.0)) {
+            return Err("`tile` must be [width, height] of at least 1 game pixel");
+        }
+        Ok(())
+    }
 }
 
 #[derive(Deserialize)]
@@ -30,8 +91,22 @@ struct EntityDef {
     visible: bool,
     #[serde(default)]
     text: String,
+    #[serde(default)]
+    sprite: String,
+    #[serde(default)]
+    frame: u32,
+    #[serde(default)]
+    layer: f64,
+    #[serde(default)]
+    fixed: bool,
 }
 
+fn one() -> u32 {
+    1
+}
+fn is_zero<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
+}
 fn black() -> String {
     "#000000".into()
 }
@@ -42,7 +117,7 @@ fn yes() -> bool {
     true
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Entity {
     pub x: f64,
     pub y: f64,
@@ -53,6 +128,35 @@ pub struct Entity {
     pub color: String,
     pub visible: bool,
     pub text: String,
+    /// Name of what to draw instead of a rectangle, or empty.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub sprite: String,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub frame: u32,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub layer: f64,
+    /// Whether it keeps its place on the screen when the camera moves.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub fixed: bool,
+}
+
+/// What part of the world the screen shows: `x` and `y` are at its top left.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct Camera {
+    pub x: f64,
+    pub y: f64,
+    pub zoom: f64,
+}
+
+impl Default for Camera {
+    /// With this, positions in the world and on the screen are the same.
+    fn default() -> Camera {
+        Camera {
+            x: 0.0,
+            y: 0.0,
+            zoom: 1.0,
+        }
+    }
 }
 
 impl Default for Entity {
@@ -68,6 +172,10 @@ impl Default for Entity {
             color: white(),
             visible: true,
             text: String::new(),
+            sprite: String::new(),
+            frame: 0,
+            layer: 0.0,
+            fixed: false,
         }
     }
 }
@@ -80,7 +188,7 @@ impl Entity {
 
 /// Input for one tick. `buttons` has one bit per entry of [`BUTTONS`].
 /// `pointer` is in game pixels and may lie outside the screen.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Input {
     pub buttons: u8,
     pub pointer: Option<(f64, f64)>,
@@ -91,10 +199,19 @@ pub struct World {
     pub name: String,
     pub size: [f64; 2],
     pub background: String,
+    pub font: Font,
+    /// Whether the image is drawn with sharp pixels instead of smoothly.
+    pub pixelated: bool,
+    /// File name of the image that holds the sprites, or empty.
+    pub image: String,
+    pub sprites: BTreeMap<String, Sprite>,
     pub entities: BTreeMap<String, Entity>,
     pub tick: u64,
     pub events: Vec<(u64, String)>,
     pub log: Vec<String>,
+    pub camera: Camera,
+    /// The camera of the last picture, which is what the player points at.
+    pub(crate) seen: Camera,
     pub(crate) input: Input,
     pub(crate) previous_buttons: u8,
     pub(crate) rng: u64,
@@ -113,6 +230,24 @@ impl World {
             )));
         }
         check_color(&def.background).map_err(|m| fail(format!("`background`: {m}")))?;
+        if def.image.is_empty() != def.sprites.is_empty() {
+            return Err(fail(
+                "`image` and `sprites` go together, like \"image\": \"art.png\", \
+                 \"sprites\": { \"tree\": { \"at\": [0, 0], \"size\": [32, 32] } }"
+                    .into(),
+            ));
+        }
+        if def.image.contains(['/', '\\', ':']) {
+            return Err(fail(format!(
+                "`image` must name a file in the game's own folder, got {:?}",
+                def.image
+            )));
+        }
+        for (name, sprite) in &def.sprites {
+            sprite
+                .check()
+                .map_err(|m| fail(format!("sprite `{name}`: {m}")))?;
+        }
         let mut entities = BTreeMap::new();
         for (name, e) in def.entities {
             check_color(&e.color).map_err(|m| fail(format!("entity `{name}`: {m}")))?;
@@ -121,6 +256,10 @@ impl World {
                     "entity `{name}`: `size` cannot be negative, got {:?}",
                     e.size
                 )));
+            }
+            if !e.sprite.is_empty() {
+                check_sprite(&def.sprites, &e.sprite, e.frame)
+                    .map_err(|m| fail(format!("entity `{name}`: {m}")))?;
             }
             entities.insert(
                 name,
@@ -134,6 +273,10 @@ impl World {
                     color: e.color,
                     visible: e.visible,
                     text: e.text,
+                    sprite: e.sprite,
+                    frame: e.frame,
+                    layer: e.layer,
+                    fixed: e.fixed,
                 },
             );
         }
@@ -141,10 +284,16 @@ impl World {
             name: def.name,
             size: def.size,
             background: def.background,
+            font: def.font,
+            pixelated: def.pixelated,
+            image: def.image,
+            sprites: def.sprites,
             entities,
             tick: 0,
             events: vec![],
             log: vec![],
+            camera: Camera::default(),
+            seen: Camera::default(),
             input: Input::default(),
             previous_buttons: 0,
             rng: seed,
@@ -171,12 +320,13 @@ impl World {
         solids: &str,
     ) -> [Option<String>; 2] {
         let e = &self.entities[name];
+        let fixed = e.fixed;
         let (mut x, mut y, w, h) = (e.x, e.y, e.w, e.h);
         let others = self
             .entities
             .range::<str, _>((Included(solids), Unbounded))
             .take_while(|(other, _)| other.starts_with(solids))
-            .filter(|(other, _)| *other != name);
+            .filter(|(other, s)| *other != name && s.fixed == fixed);
         let mut stops = [None, None];
         let mut target = x + dx;
         for (other, s) in others.clone() {
@@ -233,6 +383,21 @@ impl World {
             add(e.color.as_bytes());
             add(&[u8::from(e.visible)]);
             add(e.text.as_bytes());
+            // Only if used, so that games without them keep their hashes.
+            if !e.sprite.is_empty() || e.layer != 0.0 {
+                add(e.sprite.as_bytes());
+                add(&e.frame.to_le_bytes());
+                add(&e.layer.to_bits().to_le_bytes());
+            }
+            if e.fixed {
+                add(b"fixed");
+            }
+        }
+        if self.camera != Camera::default() {
+            add(b"camera");
+            for v in [self.camera.x, self.camera.y, self.camera.zoom] {
+                add(&v.to_bits().to_le_bytes());
+            }
         }
         for (tick, name) in &self.events {
             add(&tick.to_le_bytes());
@@ -242,41 +407,63 @@ impl World {
         h
     }
 
-    /// Text picture of the screen. Rectangles are drawn as the first letter of
-    /// their name. Text is centred above them, one character per column.
+    /// Position and size on the screen, as the camera shows it.
+    fn on_screen(&self, e: &Entity) -> [f64; 4] {
+        if e.fixed {
+            return [e.x, e.y, e.w, e.h];
+        }
+        let Camera { x, y, zoom } = self.camera;
+        [(e.x - x) * zoom, (e.y - y) * zoom, e.w * zoom, e.h * zoom]
+    }
+
+    /// Whether any of it can show on the screen. Letters may reach a little out of their
+    /// box, and drawing on whole pixels may move an edge by up to one.
+    fn in_view(&self, e: &Entity) -> bool {
+        let [x, y, w, h] = self.on_screen(e);
+        let margin = if e.text.is_empty() { 1.0 } else { h.max(1.0) };
+        let shows =
+            |from: f64, length: f64, size: f64| from < size + margin && from + length > -margin;
+        shows(x, w, self.size[0]) && shows(y, h, self.size[1])
+    }
+
+    /// The visible entities on the screen, in the order in which they are drawn: first
+    /// the world, then what is fixed. Each is ordered by layer. Within a layer, text
+    /// comes last, and the rest is ordered by name.
+    pub fn drawn(&self) -> Vec<(&String, &Entity)> {
+        let entities = self.entities.iter();
+        let mut list: Vec<_> = entities
+            .filter(|(_, e)| e.visible && self.in_view(e))
+            .collect();
+        let text = |e: &Entity| !e.text.is_empty();
+        list.sort_by(|(_, a), (_, b)| {
+            let layers = a.layer.partial_cmp(&b.layer).unwrap_or(Ordering::Equal);
+            let kinds = a.fixed.cmp(&b.fixed).then(layers);
+            kinds.then_with(|| text(a).cmp(&text(b)))
+        });
+        list
+    }
+
+    /// Text picture of the screen. Rectangles and sprites are drawn as the first letter
+    /// of their name. Text is centred, one character per column.
     pub fn ascii(&self, columns: usize) -> String {
         let cell_w = self.size[0] / columns as f64;
         let cell_h = cell_w * 2.0;
         let rows = (self.size[1] / cell_h).ceil() as usize;
         let mut grid = vec![vec!['.'; columns]; rows];
-        let shown = |text: bool| {
-            let entities = self.entities.iter();
-            entities.filter(move |(_, e)| e.visible && e.text.is_empty() != text)
-        };
-        for (name, e) in shown(false) {
+        for (name, e) in self.drawn() {
+            let [left, top, w, h] = self.on_screen(e);
+            if !e.text.is_empty() {
+                let middle = [left + w / 2.0, top + h / 2.0];
+                write_text(&mut grid, &e.text, middle, [cell_w, cell_h]);
+                continue;
+            }
             let mark = name.chars().next().unwrap_or('?');
             for (r, row) in grid.iter_mut().enumerate() {
                 for (c, cell) in row.iter_mut().enumerate() {
                     let (x, y) = (c as f64 * cell_w, r as f64 * cell_h);
-                    if x < e.x + e.w && e.x < x + cell_w && y < e.y + e.h && e.y < y + cell_h {
+                    if x < left + w && left < x + cell_w && y < top + h && top < y + cell_h {
                         *cell = mark;
                     }
-                }
-            }
-        }
-        for (_, e) in shown(true) {
-            let row = ((e.y + e.h / 2.0) / cell_h).floor();
-            let middle = (e.x + e.w / 2.0) / cell_w;
-            let left = (middle - e.text.chars().count() as f64 / 2.0).round();
-            for (i, letter) in e.text.chars().enumerate() {
-                let column = left + i as f64;
-                // Negative numbers would become 0 below.
-                if row < 0.0 || column < 0.0 {
-                    continue;
-                }
-                let line = grid.get_mut(row as usize);
-                if let Some(cell) = line.and_then(|l| l.get_mut(column as usize)) {
-                    *cell = if letter.is_control() { ' ' } else { letter };
                 }
             }
         }
@@ -284,6 +471,42 @@ impl World {
             .map(|r| r.into_iter().collect::<String>() + "\n")
             .collect()
     }
+}
+
+fn write_text(grid: &mut [Vec<char>], text: &str, [x, y]: [f64; 2], [cell_w, cell_h]: [f64; 2]) {
+    let row = (y / cell_h).floor();
+    let left = (x / cell_w - text.chars().count() as f64 / 2.0).round();
+    for (i, letter) in text.chars().enumerate() {
+        let column = left + i as f64;
+        // Negative numbers would become 0 below.
+        if row < 0.0 || column < 0.0 {
+            continue;
+        }
+        let line = grid.get_mut(row as usize);
+        if let Some(cell) = line.and_then(|l| l.get_mut(column as usize)) {
+            *cell = if letter.is_control() { ' ' } else { letter };
+        }
+    }
+}
+
+pub(crate) fn check_sprite(
+    sprites: &BTreeMap<String, Sprite>,
+    name: &str,
+    frame: u32,
+) -> Result<(), String> {
+    let Some(sprite) = sprites.get(name) else {
+        return Err(format!(
+            "Unknown sprite `{name}`.{} Sprites are listed in game.json.",
+            hint(name, sprites.keys().map(String::as_str))
+        ));
+    };
+    if frame >= sprite.frames {
+        return Err(format!(
+            "Sprite `{name}` has no frame {frame}. Its frames are 0 to {}.",
+            sprite.frames - 1
+        ));
+    }
+    Ok(())
 }
 
 /// Where something `size` long that moves along one axis stops at a solid, if it does.
@@ -328,6 +551,19 @@ impl Input {
             }
         }
         Ok(input)
+    }
+}
+
+/// Writes what `Input::parse` reads.
+impl std::fmt::Display for Input {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let held = (0..BUTTONS.len()).filter(|i| self.buttons & 1 << i != 0);
+        let mut parts: Vec<String> = held.map(|i| BUTTONS[i].to_string()).collect();
+        parts.extend(self.pointer.map(|(x, y)| format!("@{x},{y}")));
+        if parts.is_empty() {
+            parts.push("none".into());
+        }
+        f.write_str(&parts.join("+"))
     }
 }
 

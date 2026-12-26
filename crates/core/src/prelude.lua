@@ -96,6 +96,29 @@ function math.randomseed()
   error("math.randomseed() is not needed: the engine seeds math.random(). Use `smolcade sim --seed N`.", 2)
 end
 
+-- Runs another file of the game, the first time that any file asks for it.
+local compile_file = __compile_file
+local results, running = {}, {}
+function require(name)
+  if results[name] ~= nil then return results[name] end
+  for i, other in ipairs(running) do
+    if other == name then
+      local circle = table.concat(running, ".lua, ", i) .. ".lua"
+      if i == #running then error(circle .. " requires itself", 2) end
+      error("require(\"" .. name .. "\") goes round in a circle: " .. circle .. " wait for each other. "
+        .. "Move what they share into another file.", 2)
+    end
+  end
+  local run = compile_file(name)
+  running[#running + 1] = name
+  local ok, result = raw_pcall(run)
+  running[#running] = nil
+  if not ok then error(result, 0) end
+  if result == nil then result = true end
+  results[name] = result
+  return result
+end
+
 -- Both show when garbage is collected, which depends on object sizes.
 local raw_setmetatable = setmetatable
 function setmetatable(t, meta)
@@ -116,6 +139,6 @@ for _, name in ipairs({ "pack", "unpack", "packsize", "dump" }) do
   end
 end
 
-for _, name in ipairs({ "next", "load", "loadfile", "dofile", "collectgarbage", "__random_float", "__entity_list", "__error_text" }) do
+for _, name in ipairs({ "next", "load", "loadfile", "dofile", "collectgarbage", "__random_float", "__entity_list", "__error_text", "__compile_file" }) do
   _G[name] = nil
 end

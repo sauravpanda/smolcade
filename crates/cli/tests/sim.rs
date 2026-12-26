@@ -65,3 +65,23 @@ fn malformed_scripts_show_the_right_form() {
         assert!(error.contains(expected), "{input}: {error}");
     }
 }
+
+#[test]
+fn reports_show_a_camera_that_was_moved() {
+    let camera = concat!(env!("CARGO_MANIFEST_DIR"), "/../core/tests/camera");
+    let run = |game: &str, options: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_smolcade"))
+            .args(["sim", game, "--ticks", "10", "--input", "right:10"])
+            .args(options)
+            .output()
+            .unwrap();
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let text = run(camera, &[]);
+    assert!(text.contains("\n  camera: pos 37,0 zoom 1\n"), "{text}");
+    assert!(text.contains("\n  bar: pos 0,160 fixed\n"), "{text}");
+    let json: serde_json::Value = serde_json::from_str(&run(camera, &["--json"])).unwrap();
+    assert_eq!(json["camera"]["zoom"], 1.0);
+    assert!(!run(PONG, &[]).contains("camera"));
+    assert!(!run(PONG, &["--json"]).contains("camera"));
+}

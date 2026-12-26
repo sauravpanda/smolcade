@@ -14,6 +14,12 @@ const button = () => PADS[random(6)] + ["", "+a"][random(2)];
 const buttonAndTouch = () =>
   random(3) === 0 ? `${button()}+@${random(3201) / 10},${random(18001) / 100}` : button();
 
+// Taps and drags all over Smolony's larger screen, half of them on its buttons.
+const tapOrDrag = () => {
+  if (random(3) === 0) return "none";
+  return `@${random(6401) / 10},${random(2) === 0 ? 340 : 16 + random(2900) / 10}`;
+};
+
 // One game holds each thing in `steps` for a number of ticks, then nothing.
 const make = (kind, folder, count, ticks, held) =>
   Array.from({ length: count }, (_, i) => ({
@@ -30,6 +36,7 @@ export const GAMES = [
   ...make("Maths script", "experiments/maths", 100, 1000, key),
   ...make("Platformer by buttons", "games/platformer", 50, 2000, button),
   ...make("Shooter by buttons and touch", "games/shooter", 50, 2000, buttonAndTouch),
+  ...make("Smolony by touch", "games/smolony", 20, 12000, tapOrDrag),
 ];
 
 const BITS = { none: 0, up: 1, down: 2, left: 4, right: 8, a: 16, b: 32 };
@@ -46,8 +53,9 @@ function parse(held) {
 }
 
 // Plays one game in the browser build and returns its state hash.
-export async function playGame(loadGame, wasm, files, { folder, ticks, seed, steps }) {
-  const game = await loadGame(wasm, ...files[folder], BigInt(seed));
+// `readFile` gets a path such as games/pong/units.lua, for games with several files.
+export async function playGame(loadGame, wasm, files, readFile, { folder, ticks, seed, steps }) {
+  const game = await loadGame(wasm, ...files[folder], BigInt(seed), (file) => readFile(`${folder}/${file}`));
   const inputs = steps.flatMap(([held, count]) => Array(count).fill(parse(held)));
   for (let t = 0; t < ticks; t++) game.tick(...(inputs[t] ?? [0, null]));
   return game.hash();

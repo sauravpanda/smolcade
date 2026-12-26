@@ -321,6 +321,35 @@ own check: 3,000 fast moves with decimals into a wall, none of which went throug
 
 Both games also end the same natively and in the browser build, in 100 of 100 games each.
 
+## 14. Is a strategy game possible, and is it balanced?
+
+**What we did.** An agent built Smolony, a real-time strategy game, without changing the
+engine. Then simulated players, who only press the screen, played whole matches against
+the computer opponent. The 35 maps for each player were not used for tuning: 20 were run by
+the author and 15 by the reviewer.
+
+| Player | Acts every | Won | 95% range | Matches of 10 to 15 minutes |
+|---|---|---|---|---|
+| Idle | never | 0 of 35 | 0% to 10% | 27 of 35 |
+| Beginner | 4 s | 13 of 35 | 23% to 54% | 22 of 35 |
+| Average | 1.5 s | 25 of 35 | 55% to 84% | 16 of 35 |
+| Quick | 0.5 s | 32 of 35 | 78% to 97% | 15 of 35 |
+
+**In plain words.** Better players win more, and doing nothing always loses. No match hung
+or crashed. But fewer than half of the average and quick players' matches last the 10 to 15 minutes
+we wanted. The others are both shorter and longer, from 6:33 to 19:38.
+
+The quick player also builds a third barracks, so the table is not about speed alone. The
+players were improved together with the rules, after the first version showed no clear
+advantage for the quick one.
+
+**Speed.** 60 units crossing the map around rocks take 0.4 ms per tick in the browser, and
+1.7 ms at worst. A tick may take 16.7 ms. This was measured before the last rule changes,
+which did not touch movement.
+
+**What this cannot show:** whether the game is fun. No person has played a match yet. To repeat it:
+`node experiments/smolony/matches.mjs 20 --from 301`, and `15 --from 1501`.
+
 ## Not proven yet
 
 - That the browser version works on real phones, and that Pong plays well in Safari on

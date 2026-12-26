@@ -26,6 +26,8 @@ Touch screens get on-screen buttons. A new game in `games/` needs an entry in
 
 `node crates/web/bundle.mjs` puts the page, the engine and the games into
 `target/demo`. Those are plain static files that work from any path of a web server.
+It stops if the licence notice of anything in the engine is missing. With `--draft` it
+goes on, for testing only.
 
 The browser must support the standard WebAssembly exception instructions
 (`exnref`).

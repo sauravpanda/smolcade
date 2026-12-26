@@ -4,7 +4,7 @@
 
 use serde_json::json;
 use smolcade_core::{Error, Game, Input};
-use std::cell::RefCell;
+use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
 #[cfg(target_os = "unknown")]
 mod allocator;
@@ -13,6 +13,20 @@ mod allocator;
 struct Player {
     game: Option<Game>,
     text: Vec<u8>,
+    /// The game's Lua files other than main.lua, as far as the page has sent them.
+    files: Rc<RefCell<BTreeMap<String, String>>>,
+    /// The first file that the last `load` asked for and did not have.
+    missing: Rc<RefCell<Option<String>>>,
+}
+
+impl Player {
+    /// The two texts that the page wrote, of which the first has `len` bytes.
+    fn two_texts(&self, len: usize) -> Result<(&str, &str), Error> {
+        std::str::from_utf8(&self.text)
+            .ok()
+            .and_then(|s| s.split_at_checked(len))
+            .ok_or_else(|| Error("Game files must be UTF-8 text.".into()))
+    }
 }
 
 thread_local! {
@@ -56,17 +70,42 @@ pub extern "C" fn reserve(len: usize) -> *mut u8 {
     })
 }
 
+/// Adds a file for `require` from the reserved input: its name, such as `units.lua`,
+/// whose length is `name_len`, followed directly by its text.
+#[unsafe(no_mangle)]
+pub extern "C" fn add_file(name_len: usize) -> bool {
+    run(|player| {
+        let (name, source) = player.two_texts(name_len)?;
+        let mut files = player.files.borrow_mut();
+        files.insert(name.to_string(), source.to_string());
+        Ok(String::new())
+    })
+}
+
+/// Leaves the name of the file that the last `load` failed without in the text buffer,
+/// or nothing if that was not the reason. The page can add the file and load again.
+#[unsafe(no_mangle)]
+pub extern "C" fn missing_file() -> bool {
+    run(|player| Ok(player.missing.borrow().clone().unwrap_or_default()))
+}
+
 /// Starts a game from the reserved input: game.json, whose length is
 /// `json_len`, followed directly by main.lua.
 #[unsafe(no_mangle)]
 pub extern "C" fn load(json_len: usize, seed: u64) -> bool {
     run(|player| {
         player.game = None;
-        let sources = std::str::from_utf8(&player.text).ok();
-        let (json, lua) = sources
-            .and_then(|s| s.split_at_checked(json_len))
-            .ok_or_else(|| Error("Game files must be UTF-8 text.".into()))?;
-        player.game = Some(Game::new(json, lua, seed)?);
+        player.missing.take();
+        let (files, missing) = (player.files.clone(), player.missing.clone());
+        let read = move |file: &str| {
+            files.borrow().get(file).cloned().ok_or_else(|| {
+                let mut missing = missing.borrow_mut();
+                missing.get_or_insert(file.to_string());
+                Error(format!("there is no file {file} in the game's folder"))
+            })
+        };
+        let (json, lua) = player.two_texts(json_len)?;
+        player.game = Some(Game::with_files(json, lua, Rc::new(read), seed)?);
         Ok(String::new())
     })
 }
@@ -84,17 +123,19 @@ pub extern "C" fn tick(buttons: u8, pointing: bool, x: f64, y: f64) -> bool {
     })
 }
 
-/// Leaves what to draw in the text buffer, as JSON. Entities are an array in
-/// name order, because JavaScript would reorder an object with numeric names.
+/// Leaves what to draw in the text buffer, as JSON. Entities are an array of those
+/// on the screen, in the order in which to draw them: first those in the world, at world
+/// positions, then those that are `fixed`, at screen positions.
 #[unsafe(no_mangle)]
 pub extern "C" fn scene() -> bool {
     run(|player| {
         let world = loaded(player)?.world();
-        let entities: Vec<_> = world.entities.values().collect();
+        let entities: Vec<_> = world.drawn().into_iter().map(|(_, e)| e).collect();
         let scene = json!({
             "name": world.name,
             "size": world.size,
             "background": world.background,
+            "camera": world.camera,
             "entities": entities,
         });
         Ok(scene.to_string())
@@ -140,6 +181,25 @@ mod tests {
         }
         assert!(hash());
         text()
+    }
+
+    #[test]
+    fn a_missing_file_can_be_added() {
+        let write = |a: &str, b: &str| {
+            PLAYER.with_borrow_mut(|player| player.text = [a, b].concat().into_bytes());
+            a.len()
+        };
+        let json = include_str!("../../../games/pong/game.json");
+        let lua = "local n = require('units') function update() state.n = n end";
+        assert!(!load(write(json, lua), 1));
+        assert!(text().starts_with("main.lua:1: require(\"units\"): there is no file units.lua"));
+        assert!(missing_file());
+        assert_eq!(text(), "units.lua");
+        assert!(add_file(write("units.lua", "return 5")));
+        assert!(load(write(json, lua), 1), "{}", text());
+        assert!(missing_file());
+        assert_eq!(text(), "");
+        assert!(tick(0, false, 0.0, 0.0), "{}", text());
     }
 
     #[test]

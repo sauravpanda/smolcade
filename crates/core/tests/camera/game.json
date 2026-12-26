@@ -1,0 +1,14 @@
+{
+  "name": "Camera", "size": [320, 180], "background": "#101820", "pixelated": true,
+  "image": "art.png",
+  "sprites": {
+    "ground": { "at": [0, 0], "size": [16, 16], "tile": [16, 16] },
+    "unit": { "at": [16, 0], "size": [16, 16], "frames": 2 }
+  },
+  "entities": {
+    "ground": { "pos": [0, 0], "size": [1280, 720], "sprite": "ground", "layer": -1 },
+    "bar": { "pos": [0, 160], "size": [320, 20], "color": "#222222", "fixed": true },
+    "button": { "pos": [4, 162], "size": [40, 16], "color": "#884400", "fixed": true, "layer": 1 },
+    "finger": { "pos": [0, 0], "size": [1, 1], "visible": false, "fixed": true }
+  }
+}

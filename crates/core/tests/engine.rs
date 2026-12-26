@@ -1,4 +1,5 @@
-use smolcade_core::{Game, Input};
+use smolcade_core::{Error, Game, Input, Player, ReadFile};
+use std::rc::Rc;
 
 const JSON: &str = r##"{"name":"t","size":[100,100],"entities":{
   "ball":{"pos":[0,0],"size":[5,5]},"wall":{"pos":[50,0],"size":[5,5]}}}"##;
@@ -76,7 +77,6 @@ fn scripts_cannot_reach_the_host() {
     for name in [
         "os",
         "io",
-        "require",
         "load",
         "dofile",
         "debug",
@@ -174,7 +174,7 @@ fn step_drives_the_pointer() {
          test('malformed', function()
            step(1, '@5')
          end)";
-    let results = Game::run_tests(JSON, lua, tests).unwrap();
+    let results = Game::run_tests(JSON, lua, tests, &files(&[])).unwrap();
     assert!(results[0].outcome.is_ok(), "{:?}", results[0].outcome);
     let error = results[1].outcome.as_ref().unwrap_err().to_string();
     assert!(
@@ -529,7 +529,7 @@ fn removed_entities_are_gone_for_good() {
     assert!(game.world().entities.contains_key("shot"));
     assert_eq!(
         game.state().unwrap()["held"].to_string(),
-        r#"["shot (removed)","ball"]"#
+        r#"["<removed entity shot>","<entity ball>"]"#
     );
 }
 
@@ -662,7 +662,7 @@ fn failed_tests_show_the_line_and_the_state() {
          test('two', function() entities.bal.x = 1 end)
          test('three', function() state.long = string.rep('é', 5000) error('no') end)";
     let lua = "state.n = 0 function update() state.n = state.n + 1 end";
-    let results = Game::run_tests(JSON, lua, tests).unwrap();
+    let results = Game::run_tests(JSON, lua, tests, &files(&[])).unwrap();
     let errors: Vec<String> = results
         .into_iter()
         .map(|r| r.outcome.unwrap_err().to_string())
@@ -762,8 +762,10 @@ fn move_errors_say_what_to_do() {
 
 fn play(folder: &str, seed: u64, ticks: u32) -> Game {
     let folder = format!("{}/{folder}/", env!("CARGO_MANIFEST_DIR"));
-    let read = |file| std::fs::read_to_string(format!("{folder}{file}")).unwrap();
-    let mut game = Game::new(&read("game.json"), &read("main.lua"), seed).unwrap();
+    let read = move |file: &str| std::fs::read_to_string(format!("{folder}{file}")).unwrap();
+    let (json, main) = (read("game.json"), read("main.lua"));
+    let other = Rc::new(move |file: &str| Ok(read(file)));
+    let mut game = Game::with_files(&json, &main, other, seed).unwrap();
     for tick in 0..ticks {
         // Holds each mix of buttons for a while, and points now and then.
         let step = u64::from(tick / 23)
@@ -792,8 +794,11 @@ fn move_never_jumps_or_ends_inside_a_wall() {
 fn walls_and_example_games_match_the_pinned_hashes() {
     for (folder, ticks, want) in [
         ("tests/walls", 400, 0xd2ec_2950_f3c2_5b63),
+        ("tests/files", 400, 0x2582_9eac_2572_a1d2),
+        ("tests/sprites", 400, 0x64b7_6b94_0b9b_54e1),
         ("../../games/platformer", 3_000, 0x1ff1_66a9_8928_693d),
         ("../../games/shooter", 3_000, 0x5454_b520_538a_11e8),
+        ("../../games/smolony", 6_000, 0xf17f_3d31_bc64_6be6),
     ] {
         let got = play(folder, 1, ticks).hash().unwrap();
         assert_eq!(got, want, "{folder}: got {got:#018x}");
@@ -838,7 +843,7 @@ fn creating_and_removing_is_repeatable() {
 #[test]
 fn creating_and_removing_matches_the_pinned_hash() {
     let got = objects(1, 60).hash().unwrap();
-    assert_eq!(got, 0xeeff_2204_8e09_188e, "got {got:#018x}");
+    assert_eq!(got, 0xa8dc_9126_00a3_721f, "got {got:#018x}");
 }
 
 /// A caught error must read like an uncaught one, whichever way it is caught.
@@ -911,4 +916,511 @@ fn caught_errors_can_be_raised_again() {
         error.starts_with("main.lua:2: Unknown entity `bal`"),
         "{error}"
     );
+}
+
+const SPRITES: &str = r##"{"name": "t", "size": [80, 40], "image": "art.png",
+    "sprites": {"tree": {"at": [0, 0], "size": [8, 8], "frames": 4, "columns": 2},
+                "grass": {"at": [16, 0], "size": [8, 8], "tile": [4, 4]}},
+    "entities": {"a": {"pos": [0, 0], "size": [80, 40], "sprite": "grass", "layer": -1}}}"##;
+
+#[test]
+fn layers_set_what_covers_what() {
+    let lua = r#"
+        create("z", { x = 0, y = 0, w = 40, h = 20, layer = 2 })
+        create("b", { x = 0, y = 0, w = 80, h = 40, text = "HI", layer = 1 })
+        create("c", { x = 0, y = 0, w = 80, h = 40, layer = 1 })
+        entities.a.x = 0
+        function update() end"#;
+    let mut game = Game::new(SPRITES, lua, 1).unwrap();
+    let order = |game: &Game| {
+        let world = game.world();
+        let names: Vec<_> = world.drawn().into_iter().map(|(n, _)| n.clone()).collect();
+        names.concat()
+    };
+    // Text comes last within its layer, but the next layer covers it.
+    assert_eq!(order(&game), "acbz");
+    let zero = "create('b', { x = 0, y = 0, w = 1, h = 1, layer = -0.0 }) entities.a.layer = 0
+        function update() end";
+    assert_eq!(order(&Game::new(SPRITES, zero, 1).unwrap()), "ab");
+    game.tick(Input::default()).unwrap();
+    assert!(game.world().ascii(20).starts_with("zzzzzzzzzz"));
+}
+
+#[test]
+fn sprites_are_checked_when_they_are_set() {
+    let run = |code: &str| {
+        let lua = format!("local a = entities.a\n{code}\nfunction update() end");
+        Game::new(SPRITES, &lua, 1).err().map(|e| e.0)
+    };
+    assert_eq!(
+        run(
+            r#"a.sprite = "tree" a.frame = 3 a.sprite = "grass" assert(a.frame == 0) a.sprite = """#
+        ),
+        None
+    );
+    for (code, want) in [
+        (
+            r#"a.sprite = "tre""#,
+            "Unknown sprite `tre`. Did you mean `tree`?",
+        ),
+        (
+            r#"a.sprite = "tree" a.frame = 4"#,
+            "Sprite `tree` has no frame 4. Its frames are 0 to 3.",
+        ),
+        (r#"a.frame = 0.5"#, "must be a whole number from 0"),
+        (
+            r#"a.sprite = "" a.frame = 0"#,
+            "has no sprite. Set `sprite` first.",
+        ),
+    ] {
+        let error = run(code).unwrap();
+        assert!(error.contains(want), "{error}");
+    }
+    let json = SPRITES.replace("\"image\": \"art.png\",", "");
+    let error = Game::new(&json, "function update() end", 1).err().unwrap();
+    assert!(
+        error.0.contains("`image` and `sprites` go together"),
+        "{error}"
+    );
+}
+
+#[test]
+fn sprites_know_how_far_they_reach() {
+    let game = Game::new(SPRITES, "function update() end", 1).unwrap();
+    assert_eq!(game.world().sprites["tree"].end(), [16, 16]);
+    assert_eq!(game.world().sprites["grass"].end(), [24, 8]);
+}
+
+/// The files that a game can `require`, as (name, text).
+fn files(list: &[(&str, &str)]) -> ReadFile {
+    let list: Vec<(String, String)> = list
+        .iter()
+        .map(|(name, text)| (name.to_string(), text.to_string()))
+        .collect();
+    Rc::new(move |file| {
+        let found = list.iter().find(|(name, _)| name == file);
+        found
+            .map(|(_, text)| text.clone())
+            .ok_or_else(|| Error(format!("there is no file {file}")))
+    })
+}
+
+/// Error from loading a game with these files and running one tick.
+fn files_failure(main: &str, others: &[(&str, &str)]) -> String {
+    match Game::with_files(JSON, main, files(others), 1) {
+        Err(e) => e.to_string(),
+        Ok(mut game) => game.tick(Input::default()).unwrap_err().to_string(),
+    }
+}
+
+#[test]
+fn files_run_once_and_share_what_they_return() {
+    let main = "local units, map = require('units'), require('map')
+        assert(units == require('units') and map.units == units)
+        assert(require('plain') == true and require('off') == false)
+        assert(state.loads == 1 and helper() == 7)
+        function update() state.speed = require('units').speed end";
+    let others = [
+        (
+            "units.lua",
+            "state.loads = (state.loads or 0) + 1 return { speed = 3 }",
+        ),
+        ("map.lua", "return { units = require('units') }"),
+        ("plain.lua", "function helper() return 7 end"),
+        ("off.lua", "return false"),
+    ];
+    let mut game = Game::with_files(JSON, main, files(&others), 1).unwrap();
+    game.tick(Input::default()).unwrap();
+    assert_eq!(game.state().unwrap()["speed"], 3);
+}
+
+/// Lua allows 200 local names in a file, which is why games need several.
+#[test]
+fn each_file_has_its_own_200_local_names() {
+    let names = |n| {
+        (0..n)
+            .map(|i| format!("local v{i} = {i}\n"))
+            .collect::<String>()
+    };
+    let main = format!("{}function update() end", names(199));
+    let main = format!("local units = require('units')\n{main}");
+    let units = names(200);
+    Game::with_files(JSON, &main, files(&[("units.lua", &units)]), 1).unwrap();
+    let error = files_failure(&main, &[("units.lua", &names(201))]);
+    assert!(
+        error.starts_with("units.lua:201: too many local"),
+        "{error}"
+    );
+}
+
+#[test]
+fn errors_in_other_files_name_the_file_and_line() {
+    let main = "local units = require('units')\nfunction update()\n units.go() end";
+    for (units, expected) in [
+        (
+            "local x = 1\nlocal = 2",
+            "units.lua:2: <name> expected near '='",
+        ),
+        (
+            "\nentities.bal.x = 1",
+            "units.lua:2: Unknown entity `bal`. Did you mean `ball`?",
+        ),
+        ("\nerror('mine')", "units.lua:2: mine"),
+        (
+            "\nlocal x = nil + 1",
+            "units.lua:2: attempt to perform arithmetic on a nil value",
+        ),
+        ("\nwhile true do end", "units.lua:2: Script ran too long"),
+        (
+            "local U = {}\nfunction U.go()\n entities.ball.colr = 1 end\nreturn U",
+            "units.lua:3: Unknown field `colr`",
+        ),
+        (
+            "local U = {}\nfunction U.go()\n while true do end end\nreturn U",
+            "units.lua:3: Script ran too long",
+        ),
+        (
+            "return {}",
+            "main.lua:3: attempt to call a nil value (field 'go')",
+        ),
+        (
+            "\nrequire('map')",
+            "units.lua:2: require(\"map\"): there is no file map.lua",
+        ),
+        (
+            "return { go = function()\n require('map') end }",
+            "units.lua:2: require(\"map\") comes too late",
+        ),
+    ] {
+        let got = files_failure(main, &[("units.lua", units)]);
+        assert!(
+            got.starts_with(expected),
+            "\nwanted: {expected}\ngot:    {got}"
+        );
+        assert!(!got.contains("(engine)"), "{got}");
+    }
+}
+
+#[test]
+fn require_takes_only_files_in_the_games_folder() {
+    let usage = "needs the name of a file next to main.lua, without `.lua`";
+    let long = "x".repeat(51);
+    for (name, expected) in [
+        ("'units.lua'", usage),
+        ("'../units'", usage),
+        ("'/etc/passwd'", usage),
+        ("'maps/one'", usage),
+        ("'maps.one'", usage),
+        ("'maps\\\\one'", usage),
+        ("''", usage),
+        (&format!("'{long}'"), usage),
+        (
+            "nil",
+            "require(name) needs the name of a file, like require(\"units\"), got a nil",
+        ),
+        ("'main'", "the engine runs main.lua itself"),
+        ("'tests'", "the engine runs tests.lua itself"),
+    ] {
+        let got = files_failure(&format!("\nrequire({name})"), &[]);
+        assert!(
+            got.starts_with("main.lua:2: ") && got.contains(expected),
+            "\nwanted: {expected}\ngot:    {got}"
+        );
+    }
+}
+
+#[test]
+fn files_that_load_each_other_are_an_error() {
+    let main = "require('a')\nfunction update() end";
+    let circle = [
+        ("a.lua", "\nrequire('b')"),
+        ("b.lua", "\n\nrequire('c')"),
+        ("c.lua", "require('b')"),
+    ];
+    assert_eq!(
+        files_failure(main, &circle),
+        "c.lua:1: require(\"b\") goes round in a circle: b.lua, c.lua wait for each other. \
+         Move what they share into another file."
+    );
+    assert_eq!(
+        files_failure(main, &[("a.lua", "\nrequire('a')")]),
+        "a.lua:2: a.lua requires itself"
+    );
+    let error = files_failure(main, &[("a.lua", "require('main')")]);
+    let want = "a.lua:1: require(\"main\") is not possible: the engine runs main.lua itself.";
+    assert!(error.starts_with(want), "{error}");
+}
+
+/// Otherwise a game could go on without a file in one place, and with it in another.
+#[test]
+fn a_missing_file_cannot_be_caught() {
+    let main = "\npcall(require, 'units')\nfunction update() end";
+    let error = Game::with_files(JSON, main, files(&[]), 1).err().unwrap();
+    assert_eq!(error.0, "require(\"units\"): there is no file units.lua");
+    // Other errors can be caught, and the file can then be asked for again.
+    let main = "local ok, text = pcall(require, 'units')
+        assert(not ok and text == 'units.lua:1: no', text)
+        ok, text = pcall(require, 'units')
+        assert(not ok and text == 'units.lua:1: no', text)
+        function update() end";
+    Game::with_files(JSON, main, files(&[("units.lua", "error('no')")]), 1).unwrap();
+}
+
+#[test]
+fn tests_can_use_the_games_files() {
+    let main = "local units = require('units') function update() units.go() end";
+    let others = [
+        (
+            "units.lua",
+            "local U = { n = 0 }\nfunction U.go()\n U.n = U.n + 1 assert(U.n < 3) end\nreturn U",
+        ),
+        ("helpers.lua", "return { twice = function() step(2) end }"),
+    ];
+    let tests = "local units, helpers = require('units'), require('helpers')
+         test('same table', function() helpers.twice() assert(units.n == 2) end)
+         test('fails inside', function() step(3) end)
+         test('too late', function() require('other') end)";
+    let results = Game::run_tests(JSON, main, tests, &files(&others)).unwrap();
+    assert!(results[0].outcome.is_ok(), "{:?}", results[0].outcome);
+    let error = |i: usize| results[i].outcome.as_ref().unwrap_err().to_string();
+    let want = "tests.lua:3: units.lua:3: assertion failed!\nline: test(";
+    assert!(error(1).starts_with(want), "{}", error(1));
+    assert!(
+        error(2).starts_with("tests.lua:4: require(\"other\") comes too late"),
+        "{}",
+        error(2)
+    );
+}
+
+/// GAMES.md says all of this.
+#[test]
+fn state_and_names_work_as_the_guide_says() {
+    let game = run("state.hp = {}
+         function update()
+           local e = create('shot', { x = 1, y = 0, w = 1, h = 1 })
+           remove(e)
+           e = create('shot', { x = 2, y = 0, w = 1, h = 1 })
+           assert(entities.shot.x == 2 and entities.shot == e)
+           state.hp.shot, state.target, state.list = 3, e, { [1] = 'a', [5] = 'b' }
+           state.shown = e.x .. ' ' .. math.floor(e.x)
+         end");
+    let want =
+        r#"{"hp":{"shot":3},"list":{"1":"a","5":"b"},"shown":"2.0 2","target":"<entity shot>"}"#;
+    assert_eq!(game.state().unwrap().to_string(), want);
+    for key in ["entities.ball", "{}", "true", "1.5"] {
+        let game = run(&format!(
+            "function update() state.t = {{ [{key}] = 1 }} end"
+        ));
+        let error = game.hash().unwrap_err().0;
+        assert!(error.contains("use strings or integers"), "{key}: {error}");
+    }
+}
+
+fn player(source: &str) -> Player {
+    Player::new(JSON, "bot.lua", source, "", files(&[]), 1).unwrap()
+}
+
+/// Plays `ticks` ticks of a game with one unit list, and returns the game.
+fn play_with(player: &mut Player, lua: &str, ticks: u32) -> Result<Game, Error> {
+    let mut game = Game::new(JSON, lua, 1)?;
+    for _ in 0..ticks {
+        let input = player.next(&game)?;
+        game.tick(input)?;
+    }
+    Ok(game)
+}
+
+const UNITS: &str = "state.units, state.n = { { hp = 1 }, { hp = 2 } }, 0
+     state.chosen, state.ball = state.units[2], entities.ball
+     function update()
+       state.n = state.n + 1
+       state.roll = math.random()
+       if state.n == 3 then table.remove(state.units, 1) end
+       if state.n == 5 then remove(entities.wall) create('new', { x = 7, y = 0, w = 1, h = 1 }) end
+     end";
+
+#[test]
+fn a_player_sees_the_game_as_it_is_now() {
+    // `play` runs again only when its last answer has run out: at tick 0, 4 and 5.
+    let mut player = player(
+        "local n, second, wall = 0, nil, entities.wall
+         function play()
+           n = n + 1
+           assert(state.chosen == state.units[#state.units], 'one table, one copy')
+           assert(state.ball == entities.ball)
+           if n == 1 then
+             second = state.units[2]
+             assert(state.n == 0 and #state.units == 2 and exists(wall))
+             return 'right', 4
+           elseif n == 2 then
+             assert(state.n == 4 and #state.units == 1)
+             assert(state.units[1] == second and second.hp == 2, 'the same unit')
+             return
+           end
+           assert(state.n == 5 and not exists(wall) and entities.new.x == 7)
+           return 'up+@3.5,-4', 100
+         end",
+    );
+    play_with(&mut player, UNITS, 50).unwrap();
+    let game = Game::new(JSON, UNITS, 1).unwrap();
+    assert_eq!(player.next(&game).unwrap().to_string(), "up+@3.5,-4");
+}
+
+#[test]
+fn a_player_changes_only_the_input() {
+    let hash = |source: &str| {
+        let game = play_with(&mut player(source), UNITS, 20).unwrap();
+        (game.hash().unwrap(), game.world().log.len())
+    };
+    let (idle, _) = hash("function play() end");
+    let cheat = "function play()
+           state.n, state.units[1].hp, state.more = 99, 99, {}
+           state = { n = 5 }
+           entities.ball.x = 50
+           if exists('wall') then move(entities.ball, 60, 0, 'wall') remove(entities.wall) end
+           create('mine' .. math.random(), { x = 0, y = 0, w = 1, h = 1 })
+           emit('win')
+           print('cheating')
+         end";
+    assert_eq!(hash(cheat), (idle, 20));
+    let game = play_with(&mut player(cheat), UNITS, 2).unwrap();
+    assert_eq!(game.world().log[1], "[tick 1] player: cheating");
+}
+
+#[test]
+fn a_player_has_random_numbers_of_its_own() {
+    let mut rolls = player("function play() print(math.random()) end");
+    let game = play_with(&mut rolls, UNITS, 2).unwrap();
+    let game_roll = game.state().unwrap()["roll"].to_string();
+    assert!(
+        !game
+            .world()
+            .log
+            .iter()
+            .any(|line| line.contains(&game_roll[..8]))
+    );
+}
+
+#[test]
+fn errors_in_a_player_name_its_file() {
+    let error = |source: &str| match Player::new(JSON, "bot.lua", source, "", files(&[]), 1) {
+        Err(e) => e.0,
+        Ok(mut player) => play_with(&mut player, UNITS, 1).err().unwrap().0,
+    };
+    for (source, expected) in [
+        ("local = 1", "bot.lua:1: <name> expected"),
+        (
+            "function update() end",
+            "bot.lua: missing `function play() ... end`",
+        ),
+        (
+            "function play()\n entities.bal.x = 1 end",
+            "bot.lua:2: Unknown entity `bal`",
+        ),
+        (
+            "function play()\n while true do end end",
+            "bot.lua:2: Script ran too long",
+        ),
+        (
+            "function play() return 'jump' end",
+            "bot.lua: play(): Unknown button `jump`",
+        ),
+        (
+            "function play() return 5 end",
+            "bot.lua: play(): the first result must be what to hold",
+        ),
+        (
+            "function play() return 'up', 0 end",
+            "bot.lua: play(): the second result must be",
+        ),
+        (
+            "function play() return 'up', 1.5 end",
+            "bot.lua: play(): the second result must be",
+        ),
+        (
+            "function play() return 'up', 'a' end",
+            "bot.lua: play(): the second result must be",
+        ),
+    ] {
+        let got = error(source);
+        assert!(
+            got.starts_with(expected),
+            "\nwanted: {expected}\ngot:    {got}"
+        );
+    }
+    let mut idle = player("function play() end");
+    for (value, expected) in [
+        ("{ [entities.ball] = 1 }", "state.t has a userdata key"),
+        ("{ print }", "state.t[1] holds a function"),
+    ] {
+        let lua = format!("state.t = {value} function update() end");
+        let got = play_with(&mut idle, &lua, 1).err().unwrap().0;
+        assert!(got.starts_with(expected), "{got}");
+    }
+    let circle = "state.a = {} state.a.a = state.a function update() end";
+    let got = play_with(&mut idle, circle, 1)
+        .and_then(|game| game.hash())
+        .unwrap_err()
+        .0;
+    assert!(got.contains("nested too deeply"), "{got}");
+}
+
+/// The state and hash of a game with `state.t` set to this, or the error.
+fn with_state(value: &str) -> Result<(String, u64), String> {
+    let lua = format!(
+        "local gone = create('gone', {{ x = 0, y = 0, w = 1, h = 1 }}) remove(gone)
+         state.t = {value} function update() end"
+    );
+    let game = Game::new(JSON, &lua, 1).unwrap();
+    let state = game.state().map_err(|e| e.0)?;
+    Ok((state["t"].to_string(), game.hash().unwrap()))
+}
+
+#[test]
+fn different_states_never_look_the_same() {
+    let mut hashes = std::collections::BTreeMap::new();
+    for (value, shown) in [
+        ("{}", "{}"),
+        ("{ 1, 2 }", "[1,2]"),
+        ("{ 1.0, 2 }", "[1.0,2]"),
+        // Lists with a gap, whose length `#` may see past.
+        ("{ 1, 2, nil, 4 }", r#"{"1":1,"2":2,"4":4}"#),
+        ("{ 1, 2, nil, 4, x = 3 }", r#"{"1":1,"2":2,"4":4,"x":3}"#),
+        ("{ 1, 2, nil, 4, x = 9 }", r#"{"1":1,"2":2,"4":4,"x":9}"#),
+        ("{ 1, nil, 3, x = 3 }", r#"{"1":1,"3":3,"x":3}"#),
+        (
+            "{ [1]=1, [2]=2, [4]=4, y = 3 }",
+            r#"{"1":1,"2":2,"4":4,"y":3}"#,
+        ),
+        ("{ 1, 2, x = 3 }", r#"{"1":1,"2":2,"x":3}"#),
+        ("{ [0] = 1, 2 }", r#"{"0":1,"1":2}"#),
+        ("{ ['01'] = 1, ['1.0'] = 2 }", r#"{"01":1,"1.0":2}"#),
+        ("'ball'", r#""ball""#),
+        ("entities.ball", r#""<entity ball>""#),
+        ("gone", r#""<removed entity gone>""#),
+        ("'gone (removed)'", r#""gone (removed)""#),
+        ("'<b>'", r#""<b>""#),
+    ] {
+        let (state, hash) = with_state(value).unwrap();
+        assert_eq!(state, shown, "{value}");
+        assert_eq!(hashes.insert(hash, value), None, "{value}");
+    }
+    for (value, expected) in [
+        (
+            "{ ['1'] = 1 }",
+            "state.t has the string \"1\" as a key, which looks like the number 1",
+        ),
+        ("{ 5, ['1'] = 1 }", "state.t has the string \"1\" as a key"),
+        ("{ ['-3'] = 1 }", "state.t has the string \"-3\" as a key"),
+        (
+            "'<entity ball>'",
+            "state.t is \"<entity ball>\", which looks like an entity",
+        ),
+        ("'<removed entity gone>'", "which looks like an entity"),
+        ("'\\xff'", "state.t is not text (UTF-8)"),
+        ("{ ['\\xfe'] = 1 }", "a key in state.t is not text (UTF-8)"),
+    ] {
+        let error = with_state(value).unwrap_err();
+        assert!(error.contains(expected), "{value}: {error}");
+    }
 }

@@ -17,9 +17,24 @@ examples form one complete game.
 }
 ```
 
-Entities need `pos` (top-left corner) and `size`. Optional: `velocity`, `color`, `visible`, `text`.
+Entities need `pos` (top-left corner) and `size`. Optional: `velocity`, `color`, `visible`, `text`, `layer`, `sprite`, `frame`, `fixed`.
 Y grows downward. Entities are drawn as rectangles in name order, later names on top (`a10` before `a2`).
 With `text`, only the text shows: above all rectangles, centred, `h` pixels tall or smaller to fit `w`.
+A higher `layer` (0 if not set) covers all of a lower one, text too. For a view from above, set it to `y`.
+
+For pictures, put one PNG file in the folder and name its parts in `game.json`. `at` and `size` are in image pixels:
+
+```json
+  "image": "art.png",
+  "sprites": {
+    "hero": { "at": [0, 0], "size": [32, 32], "frames": 8, "columns": 4 },
+    "grass": { "at": [0, 64], "size": [64, 64], "tile": [32, 32] }
+  },
+```
+
+An entity with `sprite = "hero"` shows it stretched to `w` by `h`. `frame` counts from 0, to the right and then down
+after `columns`. A sprite with `tile` repeats at that size in game pixels. `"font": "serif"` or `"sans"` changes all text.
+For pixel art, `"pixelated": true` next to `image` keeps its pixels sharp.
 
 ## main.lua: what happens
 
@@ -72,17 +87,30 @@ state.grounded = stop ~= nil and state.vy > 0
 if stop then state.vy = 0 end
 ```
 
+A world can be larger than the screen. `camera.x` and `camera.y` say which position in the world is at the top left of the screen.
+At `camera.zoom = 2` the world looks twice as large. To follow the player, but not past the edges of the world:
+
+```lua
+camera.x = math.max(0, math.min(WORLD_W - screen.w / camera.zoom, player.x - screen.w / 2 / camera.zoom))
+```
+
+Give scores and buttons `fixed = true`: they stay in place on the screen, above the world. `hit` cannot compare them with the world.
+
+A long game can have more Lua files next to `main.lua`. End `units.lua` with `return Units`, a table with its functions.
+Write `local Units = require("units")` at the top of each file that uses it. Two files cannot require each other.
+
 | API | Meaning |
 |---|---|
-| `entities.ball.x` | Read or set `x y w h vx vy color visible text` |
+| `entities.ball.x` | Read or set `x y w h vx vy color visible text layer sprite frame fixed`. A new `sprite` starts at frame 0; `""` is a rectangle again. No fields of your own: use `state.hp[name]` |
 | `create(name, { x=, y=, w=, h= })` | Add an entity and return it. Also takes the other fields. Names must be unique; at most 1000 entities |
-| `remove(e)` | Remove an entity now. Using it afterwards is an error, but removing it again is not |
+| `remove(e)` | Remove an entity now. Using it afterwards is an error, but removing it again is not. Its name is free again |
 | `exists(e)` | Is it still there? Takes an entity or a name |
 | `pairs(entities)` | All names and entities, in name order. You may create and remove inside the loop; new ones are not visited |
-| `state.score = 0` | Your own values. Keep all that changes here, for tests and `sim` to see |
+| `state.score = 0` | Your own values. Keep all that changes here, for tests and `sim` to see. Holds numbers, strings, booleans, entities and tables. Table keys must be strings or whole numbers, not entities |
 | `input.down("up")` | Held now. Buttons: `up down left right a b` |
 | `input.pressed("a")` | Only on the tick it goes down |
-| `input.pointer()` | `x, y` while touching or mouse button held, else `nil`. Can be off screen |
+| `input.pointer()` | `x, y` while touching or mouse button held, else `nil`. Can be off screen. Like `x` and `y` of entities, these print as `43.0`; `math.floor` gives `43` |
+| `input.world_pointer()` | The same, as a position in the world if the camera moved |
 | `hit(a, b)` | Do two entities overlap? Edges that only touch do not count. Ignores `visible` |
 | `move(e, dx, dy, "wall")` | Move by `dx`, then by `dy`, up to the first entity whose name starts with `wall`, at any speed. Returns what stopped it each way, or `nil` |
 | `emit("bounce")` | Record an event for tests and `sim` |
@@ -90,7 +118,7 @@ if stop then state.vy = 0 end
 | `math.random(lo, hi)` | Seeded: same seed, same game |
 | `print(...)` | Debug output, shown by `sim` |
 
-Standard `math`, `string`, `table`, `utf8`, `pairs` and `ipairs` work. There is no `next`, `os`, `io`, `require`, `string.pack`, `string.dump`, `__gc` or `__mode`, and `%p` prints `(hidden)`.
+Standard `math`, `string`, `table`, `utf8`, `pairs` and `ipairs` work. There is no `next`, `os`, `io`, `string.pack`, `string.dump`, `__gc` or `__mode`, and `%p` prints `(hidden)`.
 Unknown names are errors, so declare variables with `local`.
 
 ## tests.lua: how you know it works
@@ -115,6 +143,7 @@ end)
 
 Tests may also set entities and `state`. Each test starts a fresh game with seed 1. `step(30)` holds nothing, `"up+a"` holds two buttons,
 `"@160,90"` touches x 160, y 90, and `"@160,90+a"` does both.
+Touches are on the screen: an entity in the world is at `(e.x - camera.x) * camera.zoom`.
 Two steps in a row with the same button or touch are one long press. Put `step(1)` between them to let go.
 
 ## The loop
@@ -125,3 +154,23 @@ Write all three files, then run the first two commands together:
 2. `smolcade test <game>` checks the gameplay. A failed test shows its line and the `state`.
 3. If you need a closer look: `smolcade sim <game> --ticks 300 --input up:60,none:30,@160,90:60 --ascii`
    shows every entity and event after that input.
+4. For balance over whole matches, write a player and run it with several seeds:
+   `smolcade sim <game> --player player.lua --seed 2 --ticks 9000`.
+
+```lua
+-- player.lua: drives to the first grass that is left.
+local mower = entities.mower
+
+function play()
+  for name, e in pairs(entities) do
+    if name:find("^grass") then
+      if e.x > mower.x + 8 then return "right", 4 end   -- what to hold, for how many ticks
+      if e.x < mower.x - 8 then return "left", 4 end
+      return e.y < mower.y and "up" or "down", 4
+    end
+  end
+end
+```
+
+`play()` runs again when its last answer has run out. It sees copies of `entities` and `state`, so only its answers change the game.
+It can `require` the game's files. `--skill quick` sets its global `skill`, so that one script can play in several ways.
