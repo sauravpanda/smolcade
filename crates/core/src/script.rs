@@ -3,6 +3,7 @@ use crate::{
     suggest::hint,
     world::{
         BUTTONS, Camera, Entity, Input, Sprite, World, check_color, check_sprite, parse_buttons,
+        random,
     },
 };
 use mlua::{
@@ -331,13 +332,8 @@ impl UserData for Entities {
                 let world = this.world.borrow();
                 if !world.entities.contains_key(&name) {
                     let names = world.entities.keys().map(String::as_str);
-                    let gone = if world.removed_any {
-                        " If it may have been removed, test with exists(name) first."
-                    } else {
-                        ""
-                    };
                     return err(format!(
-                        "Unknown entity `{name}`.{}{gone}",
+                        "Unknown entity `{name}`.{} If it may not exist, ask exists({name:?}) first.",
                         hint(&name, names)
                     ));
                 }
@@ -539,6 +535,7 @@ fn add_entity_api(lua: &Lua, world: &Shared) -> mlua::Result<()> {
                 return Ok((None, None));
             }
             let names: Vec<String> = list.world.borrow().entities.keys().cloned().collect();
+            list.world.borrow_mut().visited += names.len() as u64;
             let handles: Vec<AnyUserData> = names
                 .iter()
                 .map(|name| list.handle(lua, name))
@@ -628,6 +625,8 @@ pub struct Game {
     pub(crate) world: Shared,
     budget: Rc<Cell<u32>>,
     files: Rc<Files>,
+    /// Lua instructions of all ticks so far.
+    instructions: u64,
 }
 
 type Tests = Rc<RefCell<Vec<(String, Function)>>>;
@@ -663,6 +662,7 @@ impl Game {
                 world,
                 budget,
                 files,
+                instructions: 0,
             }),
             _ => Err(Error(
                 "main.lua: missing `function update() ... end`. The engine calls it once per tick (60 per second).".into(),
@@ -671,7 +671,16 @@ impl Game {
     }
 
     pub fn tick(&mut self, input: Input) -> Result<(), Error> {
-        advance(&self.lua, &self.world, &self.budget, input).map_err(|e| lua_error(&e))
+        let result = advance(&self.lua, &self.world, &self.budget, input);
+        self.instructions += u64::from((TICK_BUDGET - self.budget.get()) * HOOK_INTERVAL);
+        result.map_err(|e| lua_error(&e))
+    }
+
+    /// How much work all ticks took so far: Lua instructions, to the nearest 10,000, and
+    /// entities that the engine went through for the script. Unlike time, it is the same
+    /// on every computer.
+    pub fn work(&self) -> u64 {
+        self.instructions + self.world.borrow().visited
     }
 
     pub fn world(&self) -> std::cell::Ref<'_, World> {
@@ -858,7 +867,7 @@ pub(crate) fn setup(
     let w = world.clone();
     globals.raw_set(
         "__random_float",
-        lua.create_function(move |_, ()| Ok(w.borrow_mut().random()))?,
+        lua.create_function(move |_, ()| Ok(random(&mut w.borrow_mut().rng)))?,
     )?;
     globals.raw_set(
         "__error_text",

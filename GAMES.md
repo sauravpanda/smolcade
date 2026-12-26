@@ -101,16 +101,16 @@ Write `local Units = require("units")` at the top of each file that uses it. Two
 
 | API | Meaning |
 |---|---|
-| `entities.ball.x` | Read or set `x y w h vx vy color visible text layer sprite frame fixed`. A new `sprite` starts at frame 0; `""` is a rectangle again. No fields of your own: use `state.hp[name]` |
+| `entities.ball.x` | Read or set `x y w h vx vy color visible text layer sprite frame fixed`. A new `sprite` starts at frame 0; `""` is a rectangle again. No fields of your own: use `state.hp[name]`. A name that does not exist is an error: ask `exists("ball")` first |
 | `create(name, { x=, y=, w=, h= })` | Add an entity and return it. Also takes the other fields. Names must be unique; at most 1000 entities |
 | `remove(e)` | Remove an entity now. Using it afterwards is an error, but removing it again is not. Its name is free again |
-| `exists(e)` | Is it still there? Takes an entity or a name |
+| `exists(e)` | Is it there? Takes an entity or a name |
 | `pairs(entities)` | All names and entities, in name order. You may create and remove inside the loop; new ones are not visited |
 | `state.score = 0` | Your own values. Keep all that changes here, for tests and `sim` to see. Holds numbers, strings, booleans, entities and tables. Table keys must be strings or whole numbers, not entities |
 | `input.down("up")` | Held now. Buttons: `up down left right a b` |
 | `input.pressed("a")` | Only on the tick it goes down |
 | `input.pointer()` | `x, y` while touching or mouse button held, else `nil`. Can be off screen. Like `x` and `y` of entities, these print as `43.0`; `math.floor` gives `43` |
-| `input.world_pointer()` | The same, as a position in the world if the camera moved |
+| `input.world_pointer()` | The same, as a position in the world |
 | `hit(a, b)` | Do two entities overlap? Edges that only touch do not count. Ignores `visible` |
 | `move(e, dx, dy, "wall")` | Move by `dx`, then by `dy`, up to the first entity whose name starts with `wall`, at any speed. Returns what stopped it each way, or `nil` |
 | `emit("bounce")` | Record an event for tests and `sim` |
@@ -148,14 +148,13 @@ Two steps in a row with the same button or touch are one long press. Put `step(1
 
 ## The loop
 
-Write all three files, then run the first two commands together:
+Write all three files, then run `smolcade check <game>`. It finds typos, looks for crashes in 3,000 ticks of random
+buttons and touches, runs `tests.lua` and draws the screen as text. `smolcade test <game>` runs only the tests.
 
-1. `smolcade check <game>` finds typos and crashes, and draws the screen as text.
-2. `smolcade test <game>` checks the gameplay. A failed test shows its line and the `state`.
-3. If you need a closer look: `smolcade sim <game> --ticks 300 --input up:60,none:30,@160,90:60 --ascii`
-   shows every entity and event after that input.
-4. For balance over whole matches, write a player and run it with several seeds:
-   `smolcade sim <game> --player player.lua --seed 2 --ticks 9000`.
+- For a closer look, `smolcade sim <game> --ticks 300 --input up:60,none:30,@160,90:60 --ascii`
+  shows every entity and event after that input.
+- For balance, write a player and run it with several seeds:
+  `smolcade sim <game> --player player.lua --seed 2 --ticks 9000`.
 
 ```lua
 -- player.lua: drives to the first grass that is left.
