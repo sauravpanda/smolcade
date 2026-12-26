@@ -1,4 +1,4 @@
-use smolcade_core::{Error, Game, Input, ReadFile};
+use smolcade_core::{Error, Game, Input, Player, ReadFile};
 use std::rc::Rc;
 
 const JSON: &str = r##"{"name":"t","size":[100,100],"entities":{
@@ -1213,4 +1213,153 @@ fn state_and_names_work_as_the_guide_says() {
         let error = game.hash().unwrap_err().0;
         assert!(error.contains("use strings or integers"), "{key}: {error}");
     }
+}
+
+fn player(source: &str) -> Player {
+    Player::new(JSON, "bot.lua", source, "", files(&[]), 1).unwrap()
+}
+
+/// Plays `ticks` ticks of a game with one unit list, and returns the game.
+fn play_with(player: &mut Player, lua: &str, ticks: u32) -> Result<Game, Error> {
+    let mut game = Game::new(JSON, lua, 1)?;
+    for _ in 0..ticks {
+        let input = player.next(&game)?;
+        game.tick(input)?;
+    }
+    Ok(game)
+}
+
+const UNITS: &str = "state.units, state.n = { { hp = 1 }, { hp = 2 } }, 0
+     state.chosen, state.ball = state.units[2], entities.ball
+     function update()
+       state.n = state.n + 1
+       state.roll = math.random()
+       if state.n == 3 then table.remove(state.units, 1) end
+       if state.n == 5 then remove(entities.wall) create('new', { x = 7, y = 0, w = 1, h = 1 }) end
+     end";
+
+#[test]
+fn a_player_sees_the_game_as_it_is_now() {
+    // `play` runs again only when its last answer has run out: at tick 0, 4 and 5.
+    let mut player = player(
+        "local n, second, wall = 0, nil, entities.wall
+         function play()
+           n = n + 1
+           assert(state.chosen == state.units[#state.units], 'one table, one copy')
+           assert(state.ball == entities.ball)
+           if n == 1 then
+             second = state.units[2]
+             assert(state.n == 0 and #state.units == 2 and exists(wall))
+             return 'right', 4
+           elseif n == 2 then
+             assert(state.n == 4 and #state.units == 1)
+             assert(state.units[1] == second and second.hp == 2, 'the same unit')
+             return
+           end
+           assert(state.n == 5 and not exists(wall) and entities.new.x == 7)
+           return 'up+@3.5,-4', 100
+         end",
+    );
+    play_with(&mut player, UNITS, 50).unwrap();
+    let game = Game::new(JSON, UNITS, 1).unwrap();
+    assert_eq!(player.next(&game).unwrap().to_string(), "up+@3.5,-4");
+}
+
+#[test]
+fn a_player_changes_only_the_input() {
+    let hash = |source: &str| {
+        let game = play_with(&mut player(source), UNITS, 20).unwrap();
+        (game.hash().unwrap(), game.world().log.len())
+    };
+    let (idle, _) = hash("function play() end");
+    let cheat = "function play()
+           state.n, state.units[1].hp, state.more = 99, 99, {}
+           state = { n = 5 }
+           entities.ball.x = 50
+           if exists('wall') then move(entities.ball, 60, 0, 'wall') remove(entities.wall) end
+           create('mine' .. math.random(), { x = 0, y = 0, w = 1, h = 1 })
+           emit('win')
+           print('cheating')
+         end";
+    assert_eq!(hash(cheat), (idle, 20));
+    let game = play_with(&mut player(cheat), UNITS, 2).unwrap();
+    assert_eq!(game.world().log[1], "[tick 1] player: cheating");
+}
+
+#[test]
+fn a_player_has_random_numbers_of_its_own() {
+    let mut rolls = player("function play() print(math.random()) end");
+    let game = play_with(&mut rolls, UNITS, 2).unwrap();
+    let game_roll = game.state().unwrap()["roll"].to_string();
+    assert!(
+        !game
+            .world()
+            .log
+            .iter()
+            .any(|line| line.contains(&game_roll[..8]))
+    );
+}
+
+#[test]
+fn errors_in_a_player_name_its_file() {
+    let error = |source: &str| match Player::new(JSON, "bot.lua", source, "", files(&[]), 1) {
+        Err(e) => e.0,
+        Ok(mut player) => play_with(&mut player, UNITS, 1).err().unwrap().0,
+    };
+    for (source, expected) in [
+        ("local = 1", "bot.lua:1: <name> expected"),
+        (
+            "function update() end",
+            "bot.lua: missing `function play() ... end`",
+        ),
+        (
+            "function play()\n entities.bal.x = 1 end",
+            "bot.lua:2: Unknown entity `bal`",
+        ),
+        (
+            "function play()\n while true do end end",
+            "bot.lua:2: Script ran too long",
+        ),
+        (
+            "function play() return 'jump' end",
+            "bot.lua: play(): Unknown button `jump`",
+        ),
+        (
+            "function play() return 5 end",
+            "bot.lua: play(): the first result must be what to hold",
+        ),
+        (
+            "function play() return 'up', 0 end",
+            "bot.lua: play(): the second result must be",
+        ),
+        (
+            "function play() return 'up', 1.5 end",
+            "bot.lua: play(): the second result must be",
+        ),
+        (
+            "function play() return 'up', 'a' end",
+            "bot.lua: play(): the second result must be",
+        ),
+    ] {
+        let got = error(source);
+        assert!(
+            got.starts_with(expected),
+            "\nwanted: {expected}\ngot:    {got}"
+        );
+    }
+    let mut idle = player("function play() end");
+    for (value, expected) in [
+        ("{ [entities.ball] = 1 }", "state.t has a userdata key"),
+        ("{ print }", "state.t[1] holds a function"),
+    ] {
+        let lua = format!("state.t = {value} function update() end");
+        let got = play_with(&mut idle, &lua, 1).err().unwrap().0;
+        assert!(got.starts_with(expected), "{got}");
+    }
+    let circle = "state.a = {} state.a.a = state.a function update() end";
+    let got = play_with(&mut idle, circle, 1)
+        .and_then(|game| game.hash())
+        .unwrap_err()
+        .0;
+    assert!(got.contains("nested too deeply"), "{got}");
 }

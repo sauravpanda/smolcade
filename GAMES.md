@@ -143,3 +143,23 @@ Write all three files, then run the first two commands together:
 2. `smolcade test <game>` checks the gameplay. A failed test shows its line and the `state`.
 3. If you need a closer look: `smolcade sim <game> --ticks 300 --input up:60,none:30,@160,90:60 --ascii`
    shows every entity and event after that input.
+4. For balance over whole matches, write a player and run it with several seeds:
+   `smolcade sim <game> --player player.lua --seed 2 --ticks 9000`.
+
+```lua
+-- player.lua: drives to the first grass that is left.
+local mower = entities.mower
+
+function play()
+  for name, e in pairs(entities) do
+    if name:find("^grass") then
+      if e.x > mower.x + 8 then return "right", 4 end   -- what to hold, for how many ticks
+      if e.x < mower.x - 8 then return "left", 4 end
+      return e.y < mower.y and "up" or "down", 4
+    end
+  end
+end
+```
+
+`play()` runs again when its last answer has run out. It sees copies of `entities` and `state`, so only its answers change the game.
+It can `require` the game's files. `--skill quick` sets its global `skill`, so that one script can play in several ways.
