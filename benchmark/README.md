@@ -575,6 +575,31 @@ This covers the rules more than the drawing, and it cannot prove that no gap is 
   the second. So the pilot used at most about 7 points, with all other work in that time. A full run with 14 games
   could then use up to about 47 points with 20 runs, and 93 with 40.
 
+### Runner again, with one sentence corrected
+
+This part was committed before any new attempt.
+
+**What changed.** One sentence in the description of `runner`, about jumping on a bird:
+
+| | Text |
+|---|---|
+| Before | "... in either square of the runner **and also while `safe` is above 0**, the bird is gone, this scores 10, and the runner bounces (see part 3)." |
+| Now | "... in either square of the runner, the bird is gone, this scores 10, and the runner bounces (see part 3), **whether `safe` is above 0 or not**." |
+
+**Why.** In the pilot all 6 `runner` games failed. All six had read the old text as one more condition.
+The rule itself, the checks, the solutions and every other game stay the same.
+
+**What runs.** `runner` only, 3 attempts with each engine, with the same engine commit, prompts,
+limits and rule for a quiet computer.
+
+**What happens with the result**, fixed now:
+
+- It is reported next to the old one and never replaces it. The 58 of 84 stays as it is.
+- It does not change the games of a full run. With `runner` there would be at most 8 games for the first
+  rule, which needs 10. Between 58 and 64 of 84 is 69% to 76%, so the fallback gives all 14 games either way.
+- The description is not changed again. If attempts still fail because of wording, we stop and say so.
+- `cavern` stays as it is, with its 0 of 6.
+
 ## How the checks of version 1 were tested
 
 Before the second pilot, every check was tested in both directions, for the first
