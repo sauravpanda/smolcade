@@ -1,4 +1,7 @@
-use smolcade_core::{Camera, Error, Game, Input, Player, ReadFile, World, list_names};
+use smolcade_core::{
+    Camera, Entity, Error, Game, Input, Player, RandomInput, ReadFile, TestResult, World,
+    group_names, group_title, list_names, split_number,
+};
 use std::{collections::BTreeMap, io::Write, path::Path, process::ExitCode, rc::Rc};
 
 /// Like println, but tolerates a closed pipe, as in `smolcade sim ... | head`.
@@ -11,16 +14,26 @@ macro_rules! out {
 /// Width of the screen when drawn as text.
 const COLUMNS: usize = 64;
 
+/// How long `check` plays with random input, in ticks.
+const RANDOM_TICKS: u64 = 3000;
+/// It stops earlier once the script took this much work, in the units of `Game::work`.
+/// That is mostly below a second. Time would differ from run to run.
+const RANDOM_WORK: u64 = 20_000_000;
+
 const USAGE: &str = "\
-smolcade check <game>            Load the game, run 60 ticks without input and draw the screen
+smolcade check <game>            Load the game and draw the screen after 60 ticks without
+                                 input. Then look for crashes with random buttons and
+                                 touches, and run tests.lua if there is one
 smolcade test <game>             Run the gameplay tests in tests.lua
 smolcade sim <game> [options]    Run headless and print what happened
   --ticks N        Ticks to run, 60 per second (default 600)
   --input SCRIPT   What is held, and for how many ticks, e.g.
                    up:60,none:30,down+a:10 or a touch at x,y: @160,90:60
+                   `random` holds random buttons and touches, as check does
   --player FILE    A Lua script that plays instead: its play() sees the game and
                    returns what to hold and for how many ticks. With --json the
-                   report has that `input`, to run again with --input
+                   report has that `input`, to run again with --input.
+                   So it has with --input random
   --skill NAME     Text for the player's global `skill`, to make one script play
                    in several ways
   --seed N         Random seed (default 1)
@@ -109,9 +122,82 @@ fn check(dir: &str) -> Result<(), Error> {
     game.hash()?;
     check_image(dir, &game.world())?;
     out!("ok: {} loads and runs", game.world().name);
+
+    // What is wrong comes last, below the screen, and the tests run after a crash too.
+    let mut wrong = vec![];
+    match play_randomly(dir) {
+        Ok(ticks) => {
+            let slow = if ticks < RANDOM_TICKS {
+                " (fewer than usual, because its update() does a lot)"
+            } else {
+                ""
+            };
+            out!(
+                "ok: no crash in {} ticks of random play{slow}",
+                thousands(ticks)
+            );
+        }
+        Err(e) => wrong.push(e.0),
+    }
+    let mut failures = vec![];
+    if Path::new(dir).join("tests.lua").exists() {
+        match run_tests(dir) {
+            Ok(results) => match all_passed(&results) {
+                Ok(()) => out!("ok: tests.lua: {} passed", results.len()),
+                Err(e) => {
+                    wrong.push(e.0);
+                    failures = results;
+                    failures.retain(|r| r.outcome.is_err());
+                }
+            },
+            Err(e) => wrong.push(e.0),
+        }
+    }
     out!("The screen after 60 ticks without input:");
     out!("{}", game.world().ascii(COLUMNS).trim_end());
-    Ok(())
+    show_tests(&failures);
+    if wrong.is_empty() {
+        return Ok(());
+    }
+    Err(Error(wrong.join("\nerror: ")))
+}
+
+/// Looks for a crash with random input. Returns how many ticks it played.
+fn play_randomly(dir: &str) -> Result<u64, Error> {
+    let mut game = load(dir, 1)?;
+    let mut random = RandomInput::new(1);
+    let mut tick = 0;
+    while tick < RANDOM_TICKS && game.work() < RANDOM_WORK {
+        tick += 1;
+        let input = random.next(&game.world());
+        let mut result = game.tick(input);
+        // `state` can hold something that only shows when it is read.
+        if tick == RANDOM_TICKS || game.work() >= RANDOM_WORK {
+            result = result.and_then(|()| game.hash().map(drop));
+        }
+        result.map_err(|e| {
+            let dir = if dir.contains(' ') {
+                format!("\"{dir}\"")
+            } else {
+                dir.to_string()
+            };
+            Error(format!(
+                "tick {tick} of random play, holding {input}: {e}\n\
+                 To replay it: smolcade sim {dir} --input random --ticks {tick}\n\
+                 With --ticks {} --ascii it shows the game just before.",
+                tick - 1
+            ))
+        })?;
+    }
+    Ok(tick)
+}
+
+/// 3000 as "3,000".
+fn thousands(n: u64) -> String {
+    match n / 1000 {
+        0 => n.to_string(),
+        thousands => format!("{thousands},{:03}", n % 1000),
+    }
 }
 
 /// The engine never opens the image, so a wrong name or sprite would only show in
@@ -144,29 +230,42 @@ fn check_image(dir: &str, world: &World) -> Result<(), Error> {
 }
 
 fn test(dir: &str) -> Result<(), Error> {
+    let results = run_tests(dir)?;
+    show_tests(&results);
+    all_passed(&results)?;
+    out!("{} passed", results.len());
+    Ok(())
+}
+
+fn run_tests(dir: &str) -> Result<Vec<TestResult>, Error> {
     let results = Game::run_tests(
         &read(dir, "game.json")?,
         &read(dir, "main.lua")?,
         &read(dir, "tests.lua")?,
         &lua_files(dir)?,
     )?;
-    for r in &results {
-        match &r.outcome {
-            Ok(()) => out!("pass  {}", r.name),
-            Err(e) => out!("FAIL  {}\n{}", r.name, indent(&e.0)),
-        }
-    }
-    let failed = results.iter().filter(|r| r.outcome.is_err()).count();
     if results.is_empty() {
         return Err(Error(
             "tests.lua defines no tests. Add test(\"name\", function() ... end).".into(),
         ));
     }
-    if failed > 0 {
-        return Err(Error(format!("{failed} of {} tests failed", results.len())));
+    Ok(results)
+}
+
+fn show_tests(results: &[TestResult]) {
+    for r in results {
+        match &r.outcome {
+            Ok(()) => out!("pass  {}", r.name),
+            Err(e) => out!("FAIL  {}\n{}", r.name, indent(&e.0)),
+        }
     }
-    out!("{} passed", results.len());
-    Ok(())
+}
+
+fn all_passed(results: &[TestResult]) -> Result<(), Error> {
+    match results.iter().filter(|r| r.outcome.is_err()).count() {
+        0 => Ok(()),
+        failed => Err(Error(format!("{failed} of {} tests failed", results.len()))),
+    }
 }
 
 fn indent(text: &str) -> String {
@@ -178,6 +277,7 @@ fn sim(dir: &str, options: &[&str]) -> Result<(), Error> {
     let (mut ticks, mut seed, mut every) = (600u64, 1u64, 0u64);
     let (mut ascii, mut json) = (false, false);
     let (mut script, mut player, mut skill) = (None, None, None);
+    let mut random = false;
     let mut options = options.iter();
     while let Some(option) = options.next() {
         let mut value = || {
@@ -189,7 +289,11 @@ fn sim(dir: &str, options: &[&str]) -> Result<(), Error> {
             "--ticks" => ticks = number(value()?)?,
             "--seed" => seed = number(value()?)?,
             "--every" => every = number(value()?)?,
-            "--input" => script = Some(parse_script(value()?)?),
+            "--input" => {
+                let text = value()?;
+                random = *text == "random";
+                script = Some(if random { vec![] } else { parse_script(text)? });
+            }
             "--player" => player = Some(value()?),
             "--skill" => skill = Some(value()?),
             "--ascii" => ascii = true,
@@ -207,6 +311,7 @@ fn sim(dir: &str, options: &[&str]) -> Result<(), Error> {
     let mut player = player
         .map(|file| load_player(dir, file, skill.copied().unwrap_or_default(), seed))
         .transpose()?;
+    let mut random = random.then(|| RandomInput::new(seed));
     let mut held = script
         .into_iter()
         .flatten()
@@ -214,11 +319,12 @@ fn sim(dir: &str, options: &[&str]) -> Result<(), Error> {
     let mut played: Vec<(Input, u64)> = vec![];
     for tick in 1..=ticks {
         let failed = |e| Error(format!("tick {tick}: {e}"));
-        let input = match &mut player {
-            Some(player) => player.next(&game).map_err(failed)?,
-            None => held.next().unwrap_or_default(),
+        let input = match (&mut player, &mut random) {
+            (Some(player), _) => player.next(&game).map_err(failed)?,
+            (_, Some(random)) => random.next(&game.world()),
+            _ => held.next().unwrap_or_default(),
         };
-        if player.is_some() {
+        if player.is_some() || random.is_some() {
             match played.last_mut() {
                 Some((last, count)) if *last == input => *count += 1,
                 _ => played.push((input, 1)),
@@ -241,7 +347,7 @@ fn sim(dir: &str, options: &[&str]) -> Result<(), Error> {
         if world.camera != Camera::default() {
             report["camera"] = serde_json::json!(world.camera);
         }
-        if player.is_some() {
+        if player.is_some() || random.is_some() {
             let steps: Vec<String> = played.iter().map(|(i, n)| format!("{i}:{n}")).collect();
             report["input"] = steps.join(",").into();
         }
@@ -275,18 +381,9 @@ fn report(game: &Game) -> Result<(), Error> {
             short(zoom)
         );
     }
-    for (name, e) in world.entities.iter().filter(|(_, e)| e.visible) {
-        let mut line = format!("  {name}: pos {},{}", short(e.x), short(e.y));
-        if e.vx != 0.0 || e.vy != 0.0 {
-            line += &format!(" vel {},{}", short(e.vx), short(e.vy));
-        }
-        if !e.text.is_empty() {
-            line += &format!(" text {:?}", e.text);
-        }
-        if e.fixed {
-            line += " fixed";
-        }
-        out!("{line}");
+    let visible = world.entities.iter().filter(|(_, e)| e.visible);
+    for names in group_names(visible.map(|(name, _)| name.as_str())) {
+        out!("  {}", describe(&world, &names));
     }
     let hidden = world.entities.iter().filter(|(_, e)| !e.visible);
     let hidden = list_names(hidden.map(|(name, _)| name.as_str()));
@@ -294,6 +391,42 @@ fn report(game: &Game) -> Result<(), Error> {
         out!("  not visible: {hidden}");
     }
     Ok(())
+}
+
+/// One line for an entity, or for a group with similar names. What differs within the
+/// group is listed with the number of each name.
+fn describe(world: &World, names: &[&str]) -> String {
+    type Field = fn(&Entity) -> Option<String>;
+    let fields: [(&str, Field); 4] = [
+        ("pos", |e| Some(format!("{},{}", short(e.x), short(e.y)))),
+        ("vel", |e| {
+            let moves = e.vx != 0.0 || e.vy != 0.0;
+            moves.then(|| format!("{},{}", short(e.vx), short(e.vy)))
+        }),
+        ("text", |e| {
+            (!e.text.is_empty()).then(|| format!("{:?}", e.text))
+        }),
+        ("fixed", |e| e.fixed.then(|| "yes".into())),
+    ];
+    let mut line = format!("{}:", group_title(names));
+    for (label, field) in fields {
+        let values: Vec<_> = names.iter().map(|n| field(&world.entities[*n])).collect();
+        let same = values.iter().all(|v| *v == values[0]);
+        if same && values[0].is_none() {
+            continue;
+        }
+        line += &format!(" {label}");
+        if !same {
+            for (name, value) in names.iter().zip(&values) {
+                if let Some(value) = value {
+                    line += &format!(" {}={value}", split_number(name).1);
+                }
+            }
+        } else if label != "fixed" {
+            line += &format!(" {}", values[0].as_deref().unwrap_or_default());
+        }
+    }
+    line
 }
 
 /// At most two decimals, and none that are zero.

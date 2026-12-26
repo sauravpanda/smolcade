@@ -215,8 +215,10 @@ pub struct World {
     pub(crate) input: Input,
     pub(crate) previous_buttons: u8,
     pub(crate) rng: u64,
-    /// Whether the script ever removed an entity. Only changes an error message.
+    /// Whether the script ever removed an entity. Only changes what `move` accepts as a mistake.
     pub(crate) removed_any: bool,
+    /// Entities that `move` and `pairs(entities)` went through so far, for `Game::work`.
+    pub(crate) visited: u64,
 }
 
 impl World {
@@ -298,16 +300,8 @@ impl World {
             previous_buttons: 0,
             rng: seed,
             removed_any: false,
+            visited: 0,
         })
-    }
-
-    /// SplitMix64, mapped to [0, 1).
-    pub(crate) fn random(&mut self) -> f64 {
-        self.rng = self.rng.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.rng;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
     }
 
     /// Moves an entity by `dx`, then by `dy`. Each way it stops at the nearest
@@ -319,6 +313,7 @@ impl World {
         [dx, dy]: [f64; 2],
         solids: &str,
     ) -> [Option<String>; 2] {
+        self.visited += self.entities.len() as u64;
         let e = &self.entities[name];
         let fixed = e.fixed;
         let (mut x, mut y, w, h) = (e.x, e.y, e.w, e.h);
@@ -408,7 +403,7 @@ impl World {
     }
 
     /// Position and size on the screen, as the camera shows it.
-    fn on_screen(&self, e: &Entity) -> [f64; 4] {
+    pub(crate) fn on_screen(&self, e: &Entity) -> [f64; 4] {
         if e.fixed {
             return [e.x, e.y, e.w, e.h];
         }
@@ -471,6 +466,15 @@ impl World {
             .map(|r| r.into_iter().collect::<String>() + "\n")
             .collect()
     }
+}
+
+/// SplitMix64, mapped to [0, 1).
+pub(crate) fn random(state: &mut u64) -> f64 {
+    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut z = *state;
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
 }
 
 fn write_text(grid: &mut [Vec<char>], text: &str, [x, y]: [f64; 2], [cell_w, cell_h]: [f64; 2]) {

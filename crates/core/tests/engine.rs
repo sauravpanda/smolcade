@@ -608,11 +608,11 @@ fn errors_about_creating_and_removing_say_what_to_do() {
         ),
         (
             "remove(entities.ball) entities.ball.x = 1",
-            "Valid names: wall. If it may have been removed, test with exists(name) first.",
+            "Valid names: wall. If it may not exist, ask exists(\"ball\") first.",
         ),
         (
             "for i = 1, 12 do create('c' .. i, GOOD) end entities.c13.x = 1",
-            "Unknown entity `c13`. Valid names: ball, c1 to c12 (12 names), wall.",
+            "Unknown entity `c13`. Valid names: ball, c1 to c12 (12 names), wall. If it may not exist, ask exists(\"c13\") first.",
         ),
         (
             "entities.shot = GOOD",

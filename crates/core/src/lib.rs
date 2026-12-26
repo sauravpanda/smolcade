@@ -2,13 +2,15 @@
 //! pass sources in as strings and drive the game one tick at a time.
 
 mod player;
+mod random;
 mod script;
 mod suggest;
 mod world;
 
 pub use player::Player;
+pub use random::RandomInput;
 pub use script::{Game, ReadFile, TestResult};
-pub use suggest::list_names;
+pub use suggest::{group_names, group_title, list_names, split_number};
 pub use world::{BUTTONS, Camera, Entity, Font, Input, Sprite, World, parse_buttons};
 
 /// An error meant to be read by the author of a game, human or model.

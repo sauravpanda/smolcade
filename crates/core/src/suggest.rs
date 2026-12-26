@@ -21,30 +21,8 @@ pub fn hint<'a>(name: &str, options: impl IntoIterator<Item = &'a str>) -> Strin
 /// Joins names with commas. Four or more that differ only in the number at the
 /// end become one entry, such as "cell1 to cell128 (128 names)".
 pub fn list_names<'a>(names: impl IntoIterator<Item = &'a str>) -> String {
-    let names: Vec<&str> = names.into_iter().collect();
-    let mut series: BTreeMap<&str, Vec<(u64, &str)>> = BTreeMap::new();
-    for name in &names {
-        let (stem, number) = split_number(name);
-        if let Ok(number) = number.parse() {
-            series.entry(stem).or_default().push((number, name));
-        }
-    }
-    let mut entries = vec![];
-    for name in &names {
-        let (stem, number) = split_number(name);
-        let members = series.get(stem).filter(|_| number.parse::<u64>().is_ok());
-        match members {
-            Some(members) if members.len() >= 4 => {
-                // The whole series goes where its first name was.
-                if members[0].1 == *name {
-                    let first = members.iter().min().expect("not empty").1;
-                    let last = members.iter().max().expect("not empty").1;
-                    entries.push(format!("{first} to {last} ({} names)", members.len()));
-                }
-            }
-            _ => entries.push(name.to_string()),
-        }
-    }
+    let groups = group_names(names);
+    let mut entries: Vec<String> = groups.iter().map(|names| group_title(names)).collect();
     let more = entries.len().saturating_sub(LISTED);
     entries.truncate(LISTED);
     if more > 0 {
@@ -53,8 +31,42 @@ pub fn list_names<'a>(names: impl IntoIterator<Item = &'a str>) -> String {
     entries.join(", ")
 }
 
+/// Puts four or more names that differ only in the number at the end into one group,
+/// ordered by that number. It goes where its first name was. Other names stay alone.
+pub fn group_names<'a>(names: impl IntoIterator<Item = &'a str>) -> Vec<Vec<&'a str>> {
+    let names: Vec<&str> = names.into_iter().collect();
+    let mut series: BTreeMap<&str, Vec<(u64, &str)>> = BTreeMap::new();
+    for name in &names {
+        let (stem, number) = split_number(name);
+        if let Ok(number) = number.parse() {
+            series.entry(stem).or_default().push((number, name));
+        }
+    }
+    series.retain(|_, members| members.len() >= 4);
+    let mut groups = vec![];
+    for name in names {
+        let (stem, number) = split_number(name);
+        if number.parse::<u64>().is_err() || !series.contains_key(stem) {
+            groups.push(vec![name]);
+        } else if series[stem][0].1 == name {
+            let mut members = series[stem].clone();
+            members.sort_unstable();
+            groups.push(members.into_iter().map(|(_, name)| name).collect());
+        }
+    }
+    groups
+}
+
+/// The name, or "cell1 to cell128 (128 names)" for a group.
+pub fn group_title(names: &[&str]) -> String {
+    match names {
+        [first, .., last] => format!("{first} to {last} ({} names)", names.len()),
+        _ => names.concat(),
+    }
+}
+
 /// Splits "cell12" into "cell" and "12".
-fn split_number(name: &str) -> (&str, &str) {
+pub fn split_number(name: &str) -> (&str, &str) {
     name.split_at(name.trim_end_matches(|c: char| c.is_ascii_digit()).len())
 }
 

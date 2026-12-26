@@ -85,3 +85,71 @@ fn reports_show_a_camera_that_was_moved() {
     assert!(!run(PONG, &[]).contains("camera"));
     assert!(!run(PONG, &["--json"]).contains("camera"));
 }
+
+/// Runs a game of 80 by 40 pixels with only these entities, and this main.lua.
+fn small(name: &str, main: &str, options: &[&str]) -> String {
+    let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    std::fs::create_dir_all(&folder).unwrap();
+    let json = r#"{"name": "t", "size": [80, 40], "entities": {}}"#;
+    std::fs::write(folder.join("game.json"), json).unwrap();
+    std::fs::write(folder.join("main.lua"), main).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_smolcade"))
+        .arg("sim")
+        .arg(folder)
+        .args(options)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn similar_names_share_a_line_that_shows_what_differs() {
+    let main = "
+        local function add(name, x, y, more)
+          local e = create(name, { x = x, y = y, w = 1, h = 1 })
+          for key, value in pairs(more or {}) do e[key] = value end
+        end
+        for i = 1, 11 do add('car' .. i, i, 5, { vx = 1.5 }) end
+        remove(entities.car3)
+        for i = 1, 4 do add('lamp' .. i, 7, 7, { text = 'x', fixed = true }) end
+        for i = 1, 4 do add('mix' .. i, i, 0) end
+        entities.mix2.vy, entities.mix3.vy = 1, -1
+        entities.mix1.text, entities.mix4.text = 'a b', '2=c'
+        entities.mix4.fixed = true
+        for i = 1, 3 do add('rock' .. i, i, 0) end
+        for i = 1, 5 do add('wall' .. i, i, 0, { visible = i > 1 }) end
+        function update() end";
+    let text = small("similar", main, &["--ticks", "0"]);
+    let lines: Vec<&str> = text.lines().skip(1).collect();
+    let want = [
+        "  car1 to car11 (10 names): pos 1=1,5 2=2,5 4=4,5 5=5,5 6=6,5 7=7,5 8=8,5 9=9,5 \
+         10=10,5 11=11,5 vel 1.5,0",
+        "  lamp1 to lamp4 (4 names): pos 7,7 text \"x\" fixed",
+        "  mix1 to mix4 (4 names): pos 1=1,0 2=2,0 3=3,0 4=4,0 vel 2=0,1 3=0,-1 \
+         text 1=\"a b\" 4=\"2=c\" fixed 4=yes",
+        "  rock1: pos 1,0",
+        "  rock2: pos 2,0",
+        "  rock3: pos 3,0",
+        "  wall2 to wall5 (4 names): pos 2=2,0 3=3,0 4=4,0 5=5,0",
+        "  not visible: wall1",
+    ];
+    assert_eq!(lines, want);
+}
+
+#[test]
+fn random_input_is_repeatable_and_leaves_the_game_alone() {
+    let main = "function update() state.r = math.random() end";
+    let run = |input: &str, seed: &str| -> serde_json::Value {
+        let options = ["--json", "--ticks", "500", "--seed", seed, "--input", input];
+        serde_json::from_str(&small("random", main, &options)).unwrap()
+    };
+    let random = run("random", "1");
+    assert_eq!(random, run("random", "1"));
+    let input = random["input"].as_str().unwrap();
+    assert!(input.contains('@') && input.contains("up"), "{input}");
+    assert_ne!(run("random", "2")["input"], random["input"]);
+    // The report's input gives the same game, and the game's random numbers are its own.
+    assert_eq!(run(input, "1")["hash"], random["hash"]);
+    assert_eq!(run("none:500", "1")["state"], random["state"]);
+}
