@@ -43,7 +43,7 @@ Steps 1 and 2 decide whether the approach works.
 
 Done when Pong plays on a phone and every recorded hash matches.
 
-## 3. Benchmark against Phaser: stopped, no advantage shown
+## 3. Benchmark against Phaser: no advantage shown, full run to be decided
 
 The method, limits and cost are in [benchmark/README.md](benchmark/README.md).
 It runs on a Claude plan, without the API. The first pilot's games were too easy.
@@ -52,11 +52,18 @@ reply. With a higher limit, the third pilot succeeded 94% of the time with both 
 together, and Smolcade used 30% more tokens. By the rule fixed beforehand there is no
 full run with these games.
 
-**Next: measure again.** Games can now create objects during play, and the guide and
-error reports were changed to save replies. A second set of games is being written that
-needs those features. Details: experiments 10 and 11 in [EXPERIMENTS.md](EXPERIMENTS.md).
+**Measured again with 14 new, longer games.** In this pilot 69% of the attempts succeeded with
+both engines together, so the rules allow a full run with all 14. Smolcade succeeded about as
+often as Phaser (28 against 30 of 42) and used 20% more tokens. One game, `runner`, had an
+unclear sentence. It was corrected, and 6 of 6 new attempts passed. Another, `cavern`, always hits the
+limit for one reply and stays as it is. Details: experiments 10 and 15 in [EXPERIMENTS.md](EXPERIMENTS.md).
 
-- 10 games, each built by the same small model with each engine.
+**Next: decide about the full run.** With 20 runs per game and engine it could use up to about 47% of a plan's weekly
+limit, with 40 runs 93%. It would measure the engine from before sprites and the camera.
+
+How the benchmark works:
+
+- 10 to 14 games, each built by the same small model with each engine.
 - Same prompts, token limit and number of attempts. Several runs per game.
 - Pass or fail comes from checks written before any run, not from the agent's
   own tests.

@@ -9,8 +9,8 @@ fewer tokens, when it uses Smolcade instead of Phaser?
   the attempts in the [third](#the-third-pilot) succeeded. By the rule fixed before that pilot, there
   is no full run with them. It is frozen.
 - **[Version 2](#version-2)** has 14 new and longer games. In its [pilot](#the-pilot-of-version-2) 69% of the
-  attempts succeeded, so a full run with all 14 games is allowed. It has not started, and
-  two of the games have problems that should be settled first.
+  attempts succeeded, so a full run with all 14 games is allowed. It has not started. One unclear
+  sentence in `runner` was corrected, and [6 new attempts](#runner-again-with-one-sentence-corrected) all passed.
 
 ## What counts as success
 
@@ -568,9 +568,11 @@ This covers the rules more than the drawing, and it cannot prove that no gap is 
 
 #### Before a full run
 
-- **`cavern` and `runner` say nothing about the engines as they are**: 0 of 6, one through a
-  limit and one through our wording. With the fallback they would be 2 of the 14 games.
-- Correcting the unclear sentences changes descriptions. By the rule above, those games would then need a new pilot.
+- **`cavern` and `runner` say nothing about the engines as they were in this pilot**: 0 of 6, one through a
+  limit and one through our wording. With the fallback they are 2 of the 14 games.
+- `runner` has been [corrected and run again](#runner-again-with-one-sentence-corrected). `cavern` stays as it is.
+- **The run has to start from a commit with the pinned engine**, for example `c369bdd`. The engine on `main` is newer
+  now, so the rig refuses to run there.
 - **The plan may be too small.** The weekly limit went from 8% to 14% in the first part and stayed at 15% in
   the second. So the pilot used at most about 7 points, with all other work in that time. A full run with 14 games
   could then use up to about 47 points with 20 runs, and 93 with 40.
@@ -599,6 +601,23 @@ limits and rule for a quiet computer.
   rule, which needs 10. Between 58 and 64 of 84 is 69% to 76%, so the fallback gives all 14 games either way.
 - The description is not changed again. If attempts still fail because of wording, we stop and say so.
 - `cavern` stays as it is, with its 0 of 6.
+
+**The result**, on 26 December 2026, from commit `c369bdd`:
+
+| `runner` | Smolcade | Phaser | Together |
+|---|---|---|---|
+| Pilot, old sentence: correct | 0 of 3 | 0 of 3 | 0 of 6 (0% to 39%) |
+| New attempts, corrected sentence: correct | 3 of 3 | 3 of 3 | 6 of 6 (61% to 100%) |
+| Pilot: tokens per attempt | 167,000 | 123,000 | 145,000 |
+| New attempts: tokens per attempt | 122,000 | 111,000 | 116,000 |
+
+- **The sentence was the cause.** Nothing else changed, and all six new games treat birds as we meant it. We read
+  that part in all six, and one game of each engine in full. Both follow the description.
+- No attempt was stopped by a limit, no command hit a time limit, and every look found the computer quiet.
+- **`runner` is now easy for this model.** It says little about the difference between the engines.
+  6 of 6 does not fit the first rule either, so the fallback still gives all 14 games.
+- With 3 attempts per engine, the token numbers are too rough to compare.
+- The weekly limit stayed at 15%.
 
 ## How the checks of version 1 were tested
 

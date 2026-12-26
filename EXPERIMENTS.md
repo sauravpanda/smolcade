@@ -10,7 +10,7 @@ Measured on 24 December 2026 on one Apple M1 Max running macOS 27.0.1.
 | Did the random spin fix endless rallies? | Yes | Stuck games fell from 98.3% to 0% |
 | Do error messages help fix typos? | Mostly | All 1,000 typos caught; 75.6% got the right suggestion |
 | Does the browser build match the native version? | Yes, after fixing the maths | Pong: 0 of 200 differed. All-maths script: 100 of 100 differed before the fix, 0 of 100 after |
-| Do agents do better with Smolcade than Phaser? | **No sign of it so far** | Three pilots, no full run: equal success, 30% more tokens with Smolcade |
+| Do agents do better with Smolcade than Phaser? | **No sign of it so far** | Four pilots, no full run. In the latest, success was about equal, and Smolcade used 20% more tokens |
 
 Rerun experiments 1 to 4 in about a minute:
 
@@ -350,10 +350,60 @@ which did not touch movement.
 **What this cannot show:** whether the game is fun. No person has played a match yet. To repeat it:
 `node experiments/smolony/matches.mjs 20 --from 301`, and `15 --from 1501`.
 
+## 15. Fourth pilot: 14 new and longer games
+
+**Why it matters.** The games of experiment 10 were too easy, and they left out things
+Smolcade could not do then, such as creating objects during play.
+
+**What we did.** Wrote 14 new games, such as a kitchen, a cave with falling boulders and a
+swarm of monsters. Haiku 5.5 built each one 3 times with each engine, 84 attempts in all.
+The rules were fixed before the run, and it ran only while the computer was quiet.
+
+**Both engines together: 58 of 84 games were correct (69%, 95% range 59% to 78%).** That is
+in the range we wanted, 25% to 85%, so the rules allow a full run with all 14 games.
+
+| Average per attempt (95% range) | Smolcade | Phaser |
+|---|---|---|
+| Correct games | 28 of 42, 67% (52% to 79%) | 30 of 42, 71% (56% to 83%) |
+| Tokens | 215,000 (189,000 to 244,000) | 179,000 (163,000 to 195,000) |
+| Replies | 3.6 (3.2 to 4.0) | 2.9 (2.7 to 3.1) |
+
+**Success: no difference seen.** Smolcade is 5 points behind (95% range: 24 behind to 15 ahead).
+
+**Tokens: Smolcade used 20% more** (95% range: 2% to 40% more). Our target is half as many.
+
+**Phaser's longer prompt does not explain this.** It is 4,262 tokens longer and is read again
+in every reply, about 12,000 tokens per attempt. That adds to Phaser's side, so without it the gap would be
+about 48,000 tokens and not 36,000. Both engines write about the same amount. Smolcade
+needs more replies, and each one reads the whole conversation again.
+
+**Why 26 attempts failed.** We read all of them, and found no wrong check.
+
+| Cause | Attempts |
+|---|---|
+| Cut off at 64,000 tokens in one reply | 7: `cavern` 6 of 6, `rally` once |
+| An unclear sentence of ours | 6: `runner` 6 of 6 |
+| A mistake in the game | 13: Smolcade 7, Phaser 6 |
+
+**We corrected the sentence and ran `runner` again.** All 6 new attempts were correct, 3 with each
+engine. They are reported here and do not change the 58 of 84. `cavern` stays as it is: 0 of 6.
+
+**In plain words.** The games now have the right difficulty overall, but a small model still
+does about equally well with both engines, and Smolcade costs more. This is a pilot, not a
+verdict.
+
+**Limits.** One small model, and 3 attempts per game and engine. `cavern` and `runner` say
+little about the engines: one always fails, the other now always works. The engine
+was the version from before sprites and the camera.
+
+**Next.** Decide about the full run. It could use half of a plan's weekly limit or more. Details are in the
+[benchmark](benchmark/README.md#the-pilot-of-version-2).
+
 ## Not proven yet
 
 - That the browser version works on real phones, and that Pong plays well in Safari on
   a Mac.
 - That results match on Windows, or on GitHub's own Linux machines.
-- That agents do better with Smolcade, in success or in tokens. The pilots point the
+- That agents do better with Smolcade, in success or in tokens. The last two pilots point the
   other way on tokens. The [benchmark](benchmark/README.md) has not had a full run.
+- Whether sprites, the camera and other changes since that pilot help agents. It used an older engine.
