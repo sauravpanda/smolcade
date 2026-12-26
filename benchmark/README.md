@@ -619,6 +619,129 @@ limits and rule for a quiet computer.
 - With 3 attempts per engine, the token numbers are too rough to compare.
 - The weekly limit stayed at 15%.
 
+### Why Smolcade needs more replies
+
+In the pilot, Smolcade's agents used 3.6 replies and 215,000 tokens per attempt, and Phaser's 2.9 and 179,000.
+We looked for the reason in the stored attempts: the 84 of the pilot and the 6 new ones of `runner`. No model ran again.
+
+**In short.** The largest part of the gap is a second look after everything has passed: Smolcade's agents take one more often.
+More than half of the gap comes from only two long attempts. Errors from the engine explain about a tenth.
+The engine on `main` changes none of this.
+
+**How we counted.** `node replies.mjs` lists what each reply did, read and wrote, in
+[replies.md](replies.md). An attempt's tokens are the sum over its replies, so the gap splits up exactly. The script finds
+the cause of a reply by fixed rules, from what happened just before. Where only reading could tell, the answer is in
+[replies-read.json](replies-read.json): the cause of 3 replies, and what was wrong with each of the 33 wrong tests.
+
+**What we read.** In all 90 attempts, every reply between the first and the last, 114 in total: what the agent said and
+changed, and every error it got. We read the two longest attempts from start to end, without the games' code. The agents'
+thinking is not stored, so their reasons are what they said.
+
+#### Where the 36,000 tokens come from
+
+The pilot, per attempt. "S" is Smolcade and "P" is Phaser. The last column leaves out the two longest attempts of Smolcade:
+
+| Cause of the reply | Replies, S and P | Tokens, S | Tokens, P | Gap | 95% range of the gap | Gap without two attempts |
+|---|---|---|---|---|---|---|
+| A second look with `sim`, though all had passed | 30 and 17 | 42,600 | 26,100 | **+16,500** | 4,300 to 28,500 | +13,000 |
+| A wrong test by the agent | 19 and 13 | 28,000 | 18,100 | +9,900 | −3,500 to 24,300 | +2,000 |
+| Tests run one reply after `check`, not with it | 10 and 7 | 14,500 | 10,200 | +4,300 | −4,400 to 12,900 | +1,800 |
+| An error from the engine | 3 and 0 | 4,200 | 0 | **+4,200** | 1,300 to 7,200 | +4,400 |
+| One more test, or all run again, though all had passed | 6 and 4 | 10,200 | 6,200 | +4,000 | −4,300 to 12,600 | +500 |
+| A wrong call of a tool | 1 and 0 | 1,600 | 0 | +1,600 | 0 to 4,700 | +1,600 |
+| The text picture was hard to read | 1 and 0 | 1,400 | 0 | +1,400 | 0 to 4,100 | +1,400 |
+| The first reply, which writes the game | 42 and 42 | 56,900 | 60,400 | −3,500 | −4,900 to −2,000 | −3,800 |
+| The closing message | 38 and 39 | 55,200 | 58,000 | −2,700 | −6,400 to 500 | −4,300 |
+| **Together** | 150 and 122 | 214,600 | 179,000 | **+35,600** | 4,000 to 68,000 | +16,600 |
+
+Every reply after the first reads about 60,000 tokens again, however small it is. So the number of replies decides, not their size.
+Most of that is read from the cache, which is cheap: at API prices the gap is about 3%, not 20%.
+
+**What is common and what is not:**
+
+- **Two attempts make up more than half of the gap**: `rally-smolcade-02` (675,000 tokens, 9 replies) and
+  `digger-smolcade-03` (514,000, 7 replies). Without them the gap is 16,600 tokens. Leaving out only Smolcade's longest is kind
+  to Smolcade. Without the two longest of each engine it is 24,600.
+- A typical attempt differs little: the median is 191,000 tokens with Smolcade and 182,000 with Phaser.
+- **The second look is common.** Of the attempts that were not cut off, 28 of 38 with Smolcade had one, and 16 of 39 with
+  Phaser. The errors from the engine are few: 3 attempts against none.
+- The other causes are too rare or too uneven to say that the engines differ.
+- **The new `runner` attempts add little.** Their gap of 11,100 tokens comes from one Smolcade attempt, with one wrong
+  test and one second look.
+
+#### What the causes look like
+
+- **The second look.** A typical agent says: `check` and `test` pass, now a longer simulation to catch crashes in the later parts.
+  **None of the 47 led to a change in a game**, and 11 of the 44 games they looked at were wrong. One other `sim`
+  was useful: it ran beside a test in `rally-smolcade-02` and showed a car hidden under the road.
+  We do not know why Smolcade's agents look more often. Both guides say the same about `sim`: "If you need a closer look".
+  The model may trust an engine less that it has never seen, but that is a guess.
+- **Wrong tests.** The game was right, and the test expected something wrong. In 29 of 33 cases one reply
+  repaired it, so the messages help enough. Two mistakes came with one engine only. With Smolcade, 4 replies in 3 attempts repaired tests
+  that forgot that Lua's lists start at 1. With Phaser, 8 repaired tests that went on where the last test had ended, although our page says
+  that each starts a fresh game. One Phaser agent changed its game to please a wrong test.
+- **The error from the engine** is the same each time: `if entities[name] == nil then create(...)`. Asking for a name that does not
+  exist is an error in Smolcade. The guide does not say so where it explains `entities`. The message mentions `exists` only
+  if something was removed before. All three agents repaired it in one reply.
+- **The text picture** uses the first letter of a name. With 480 squares called `cell0_0` and so on, every
+  square is a `c`. Two of the three `digger` agents were puzzled. One spent a reply on it, and one ran an extra `sim` beside its tests.
+- **No missing feature** caused a reply, and no Phaser agent opened a document. Smolcade has none to open.
+
+#### Game by game
+
+| Game | Replies, S | Replies, P | Gap in tokens | What it mostly comes from |
+|---|---|---|---|---|
+| `rally` | 4.3 | 2.7 | +122,600 | one attempt: wrong tests, and a second look that the agent misread |
+| `rocks` | 4.3 | 2.7 | +108,200 | second looks, tests run apart, one wrong call |
+| `digger` | 4.7 | 3.0 | +88,800 | wrong tests, mostly in one attempt, and the picture |
+| `barrage` | 5.0 | 3.7 | +74,500 | more tests and second looks, one engine error |
+| `missiles` | 4.7 | 3.7 | +65,400 | two engine errors, more tests |
+| `depths` | 4.7 | 3.7 | +48,900 | wrong tests: lists from 1, and counting characters |
+| `runner` | 3.0 | 2.3 | +43,600 | one wrong test and one second look more |
+| `bubbles` | 3.3 | 2.7 | +34,200 | one wrong test, run apart |
+| `swarm` | 3.3 | 2.7 | +32,900 | second looks: 3 against 0 |
+| `kitchen` | 3.3 | 3.0 | −2,300 | second looks, against tests run apart with Phaser |
+| `cavern` | 1.0 | 1.0 | −4,300 | all cut off in the first reply |
+| `sparks` | 3.0 | 3.0 | −8,600 | nothing stands out |
+| `garden` | 2.3 | 2.3 | −37,600 | Phaser wrote more, and ran tests apart once |
+| `siege` | 3.0 | 4.3 | −67,700 | Phaser's wrong tests, and tests run apart |
+
+With three attempts each, one long attempt changes a row a lot.
+
+#### Is this still so on `main`?
+
+Yes. `node replies.mjs --replay` ran all 152 `check`, `test` and `sim` commands of Smolcade's agents again, with their files of that
+moment, on the engine of `50ed4ac`. **All end the same way, with the same errors and the same failed tests.**
+
+- The error about unknown names and the letters in the picture are as they were.
+- `layer` now puts a car above a road without renaming it. That is easier, but would not have saved a reply here.
+- Several files, sprites, the camera, `sim --player` and the `state` fix touch none of these causes.
+- **The guide has grown** from 5,100 to 7,900 characters, and is read in every reply. We estimate about 1,100 tokens
+  more per reply and 4,000 per attempt, also for games that use none of it. We have not measured this.
+
+#### What we recommend
+
+Nothing is changed yet. The savings are tokens per attempt with Smolcade, for this model and games of this size.
+They overlap, so they must not be added up. "At most" is counted. The rest is our judgement.
+
+| | Change | Saves | Evidence | Helps |
+|---|---|---|---|---|
+| 1 | `check` also plays a few thousand ticks with random buttons and touches, and says so: "no crash in 3,000 ticks of random play" | 10,000 to 20,000, at most 42,600 | 30 second looks in 28 of 42 attempts. In 20 the agent said it was looking for crashes or errors | any game |
+| 2 | `check` also runs `tests.lua` if it is there | about 9,000, at most 14,500 | 10 attempts ran the tests one reply later. In 6 of them that was all the reply did | any game |
+| 3 | Say in the guide and in every such error: a name that does not exist is an error, so ask `exists("name")` first | at most 4,200 | 3 of 42 attempts, the same line each time | any game that creates things when needed |
+| 4 | `sim` shows things with similar names in one line, as it already does for hidden ones | 1,000 to 2,000, at most 3,000 | its output costs 3,000 when it is read again, against 800 with Phaser. In `rally` most of it is 128 squares of road | any game with a grid |
+| 5 | A letter for each colour in the text picture, with a list below, as our Phaser tool does | at most 1,400 | 1 reply, and 1 more `sim`, both in `digger` | any game with a grid, but the evidence is thin |
+
+- **Number 1 is the least certain.** It takes away the reason that agents give, and they may look again all the same.
+- **Changes 1 and 2 raise a question of fairness.** We wrote the `check` of Phaser ourselves. If it gets
+  the same, Phaser's agents save as well, and the gap closes less. That must be decided before a new benchmark.
+- **We advise against a note that Lua's lists start at 1.** It could save up to 6,600, but the evidence is 3 attempts in `depths` and `digger`,
+  whose descriptions count rows from 0. That would tune the guide to our games.
+- **None of this reaches half of Phaser's tokens**, which the second success rule asks for. Without any second
+  look or engine error, and with Phaser unchanged, Smolcade would still use about 168,000 against 179,000.
+- Any of these changes needs a new engine commit, and so a new benchmark. We chose them after seeing these games, so
+  a fair test of them should use other games.
+
 ## How the checks of version 1 were tested
 
 Before the second pilot, every check was tested in both directions, for the first
@@ -1016,6 +1139,7 @@ Sign in with `claude auth login` and a claude.ai plan. Then:
     node rescore.mjs pilot                      # after a check was corrected
     node select.mjs pilot-2                     # which games fit the rule
     node run.mjs --runs 3 --games v2 --start --name v2-pilot
+    node replies.mjs                            # what each reply of the pilot did, and why
 
 Run it on a quiet computer. On a very busy one a correct game can hit a time
 limit: a command of the agent may take 30 seconds. The hidden checks wait 120 seconds.

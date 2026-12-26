@@ -1,0 +1,43 @@
+{
+ "about": "What only reading could tell about a reply. replies.mjs finds every other cause by rule.",
+ "causes": {
+  "v2-pilot/digger-smolcade-01:2": "picture",
+  "v2-pilot/rally-smolcade-02:7": "look",
+  "v2-pilot/rally-smolcade-02:8": "test"
+ },
+ "tests": {
+  "v2-pilot/bubbles-smolcade-03:3": "expected a wrong value",
+  "v2-pilot/depths-smolcade-01:3": "miscounted the characters of a text",
+  "v2-pilot/depths-smolcade-02:2": "counted from 0, but Lua's lists start at 1",
+  "v2-pilot/depths-smolcade-03:3": "counted from 0, but Lua's lists start at 1",
+  "v2-pilot/depths-smolcade-03:4": "miscounted the characters of a text",
+  "v2-pilot/digger-smolcade-02:2": "expected a wrong value",
+  "v2-pilot/digger-smolcade-03:3": "counted from 0, but Lua's lists start at 1",
+  "v2-pilot/digger-smolcade-03:4": "counted from 0, but Lua's lists start at 1",
+  "v2-pilot/kitchen-smolcade-01:2": "two touches or presses without letting go",
+  "v2-pilot/kitchen-smolcade-02:2": "expected a wrong value",
+  "v2-pilot/rally-smolcade-02:3": "expected a wrong value",
+  "v2-pilot/rally-smolcade-02:4": "expected a wrong value",
+  "v2-pilot/rally-smolcade-02:8": "expected a wrong value",
+  "v2-pilot/rocks-smolcade-01:2": "expected a wrong value",
+  "v2-pilot/runner-smolcade-01:2": "expected a wrong value",
+  "v2-pilot/runner-smolcade-03:2": "expected a wrong value",
+  "v2-pilot/siege-smolcade-03:2": "expected a wrong value",
+  "v2-pilot/sparks-smolcade-02:2": "miscounted the characters of a text",
+  "v2-pilot/swarm-smolcade-02:2": "expected a wrong value",
+  "v2-pilot/barrage-phaser-01:2": "expected the last test's game to go on",
+  "v2-pilot/barrage-phaser-02:3": "expected a wrong value",
+  "v2-pilot/depths-phaser-03:3": "expected the last test's game to go on",
+  "v2-pilot/kitchen-phaser-01:3": "expected a wrong value",
+  "v2-pilot/missiles-phaser-01:2": "expected the last test's game to go on",
+  "v2-pilot/missiles-phaser-01:3": "expected the last test's game to go on",
+  "v2-pilot/rocks-phaser-01:2": "expected a wrong value",
+  "v2-pilot/runner-phaser-01:2": "expected a wrong value",
+  "v2-pilot/siege-phaser-01:2": "two touches or presses without letting go",
+  "v2-pilot/siege-phaser-02:3": "expected the last test's game to go on",
+  "v2-pilot/siege-phaser-03:3": "expected the last test's game to go on",
+  "v2-pilot/sparks-phaser-01:2": "expected the last test's game to go on",
+  "v2-pilot/swarm-phaser-02:3": "expected the last test's game to go on",
+  "v2-runner-again/runner-smolcade-01:2": "expected a wrong value"
+ }
+}
