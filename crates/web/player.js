@@ -60,7 +60,7 @@ function source({ at, size, columns }, frame) {
 }
 
 // Fills the entity with copies. A pattern leaves no lines between them.
-function drawTiles(context, art, sprite, { x, y, w, h, sprite: name, frame = 0 }) {
+function drawTiles(context, art, sprite, { x, y, w, h, sprite: name, frame = 0 }, nudge) {
   const key = `${name} ${frame}`;
   if (!art.tiles.has(key)) {
     const tile = new OffscreenCanvas(...sprite.size);
@@ -69,7 +69,7 @@ function drawTiles(context, art, sprite, { x, y, w, h, sprite: name, frame = 0 }
   }
   const pattern = art.tiles.get(key);
   const scale = [sprite.tile[0] / sprite.size[0], sprite.tile[1] / sprite.size[1]];
-  pattern.setTransform(new DOMMatrix().translate(x, y).scale(...scale));
+  pattern.setTransform(new DOMMatrix().translate(x + nudge, y + nudge).scale(...scale));
   context.fillStyle = pattern;
   context.fillRect(x, y, w, h);
 }
@@ -79,25 +79,44 @@ function toPixels(scale, { x, y, w, h }) {
   return [x, y, w, h].map((value) => Math.round(value * scale) / scale);
 }
 
-function draw(canvas, art, { size, background, entities }) {
+export function draw(canvas, art, { size, background, camera, entities }) {
   const context = canvas.getContext("2d");
-  context.setTransform(canvas.width / size[0], 0, 0, canvas.height / size[1], 0, 0);
+  const scale = [canvas.width / size[0], canvas.height / size[1]];
+  const onScreen = () => context.setTransform(scale[0], 0, 0, scale[1], 0, 0);
+  // The world moves by whole screen pixels if the art is sharp, all of it by the same
+  // number. If each entity were rounded for itself, neighbours would wobble.
+  const zoomed = scale.map((s) => s * camera.zoom);
+  const offset = [camera.x * zoomed[0], camera.y * zoomed[1]];
+  const [left, top] = art.pixelated ? offset.map(Math.round) : offset;
+  // At sizes such as 1.5, the middle of a screen pixel can fall right between two pixels of
+  // the image. Rounding would then pick another one as the camera moves.
+  const nudge = art.pixelated && (left !== 0 || top !== 0) ? 0.01 : 0;
+  onScreen();
   // Every time, because a new canvas size sets it back.
   context.imageSmoothingEnabled = !art.pixelated;
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillStyle = background;
   context.fillRect(0, 0, ...size);
-  // They come in the order in which they cover each other.
+  // They come in the order in which they cover each other: the world, then what is fixed.
+  context.setTransform(zoomed[0], 0, 0, zoomed[1], -left, -top);
+  let pixels = zoomed[0];
+  let inWorld = true;
   for (const e of entities) {
+    if (inWorld && e.fixed) {
+      inWorld = false;
+      onScreen();
+      pixels = scale[0];
+    }
     context.fillStyle = e.color;
     const sprite = art.sheet && e.sprite && art.sprites[e.sprite];
     if (e.text) drawText(context, art.font, e);
     else if (!sprite) context.fillRect(e.x, e.y, e.w, e.h);
-    else if (sprite.tile) drawTiles(context, art, sprite, e);
+    else if (sprite.tile) drawTiles(context, art, sprite, e, nudge);
     else if (e.w > 0 && e.h > 0) {
-      const place = art.pixelated ? toPixels(canvas.width / size[0], e) : [e.x, e.y, e.w, e.h];
-      context.drawImage(art.sheet, ...source(sprite, e.frame ?? 0), ...place);
+      const place = art.pixelated ? toPixels(pixels, e) : [e.x, e.y, e.w, e.h];
+      const [x, y, ...part] = source(sprite, e.frame ?? 0);
+      context.drawImage(art.sheet, x + nudge, y + nudge, ...part, ...place);
     }
   }
 }

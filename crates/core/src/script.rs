@@ -1,7 +1,9 @@
 use crate::{
     Error,
     suggest::hint,
-    world::{BUTTONS, Entity, Input, Sprite, World, check_color, check_sprite, parse_buttons},
+    world::{
+        BUTTONS, Camera, Entity, Input, Sprite, World, check_color, check_sprite, parse_buttons,
+    },
 };
 use mlua::{
     AnyUserData, Function, HookTriggers, Lua, LuaOptions, LuaString, MetaMethod, StdLib, Table,
@@ -23,8 +25,8 @@ type Unary = fn(f64) -> f64;
 pub type ReadFile = Rc<dyn Fn(&str) -> Result<String, Error>>;
 
 /// `sprite` comes before `frame`, because setting it starts at frame 0.
-const FIELDS: [&str; 12] = [
-    "x", "y", "w", "h", "vx", "vy", "color", "visible", "text", "sprite", "frame", "layer",
+const FIELDS: [&str; 13] = [
+    "x", "y", "w", "h", "vx", "vy", "color", "visible", "text", "sprite", "frame", "layer", "fixed",
 ];
 const HOOK_INTERVAL: u32 = 10_000;
 /// Lua instructions allowed per tick, in units of HOOK_INTERVAL.
@@ -89,6 +91,7 @@ impl UserData for EntityRef {
                 "sprite" => Value::String(lua.create_string(&e.sprite)?),
                 "frame" => Value::Integer(e.frame.into()),
                 "layer" => Value::Number(e.layer),
+                "fixed" => Value::Boolean(e.fixed),
                 _ => return err(unknown_field(&this.name, &key)),
             })
         });
@@ -165,6 +168,13 @@ fn set_field(
             }
             _ => return bad("true or false"),
         },
+        "fixed" => match value {
+            Value::Boolean(b) => {
+                e.fixed = *b;
+                return Ok(());
+            }
+            _ => return bad("true or false"),
+        },
         "color" => match value {
             Value::String(s) => {
                 let color = s.to_str()?.to_string();
@@ -203,6 +213,66 @@ fn unknown_field(entity: &str, key: &str) -> String {
     format!(
         "Unknown field `{key}` on entities.{entity}.{in_lua} Keep your own values in the `state` table."
     )
+}
+
+/// Smallest and largest `camera.zoom`. Beyond these nothing useful would show.
+const ZOOM: std::ops::RangeInclusive<f64> = 0.01..=100.0;
+
+/// The `camera` global.
+struct CameraRef(Shared);
+
+fn unknown_camera_field(key: &str) -> String {
+    format!(
+        "Unknown field `{key}` on camera.{}",
+        hint(key, ["x", "y", "zoom"])
+    )
+}
+
+impl UserData for CameraRef {
+    fn add_methods<M: UserDataMethods<Self>>(methods: &mut M) {
+        methods.add_meta_method(MetaMethod::Index, |_, this, key: String| {
+            let camera = this.0.borrow().camera;
+            match key.as_str() {
+                "x" => Ok(camera.x),
+                "y" => Ok(camera.y),
+                "zoom" => Ok(camera.zoom),
+                _ => err(unknown_camera_field(&key)),
+            }
+        });
+        methods.add_meta_method(
+            MetaMethod::NewIndex,
+            |_, this, (key, value): (String, Value)| {
+                let camera = &mut this.0.borrow_mut().camera;
+                let slot = match key.as_str() {
+                    "x" => &mut camera.x,
+                    "y" => &mut camera.y,
+                    "zoom" => &mut camera.zoom,
+                    _ => return err(unknown_camera_field(&key)),
+                };
+                let number = match value {
+                    Value::Integer(i) => i as f64,
+                    Value::Number(n) if n.is_finite() => n,
+                    Value::Number(n) => {
+                        return err(format!("camera.{key} must be a finite number, got {n}"));
+                    }
+                    v => {
+                        let got = v.type_name();
+                        return err(format!("camera.{key} must be a finite number, got a {got}"));
+                    }
+                };
+                if key == "zoom" && !ZOOM.contains(&number) {
+                    return err(format!(
+                        "camera.zoom must be from {} to {}, got {number}. \
+                         1 is the normal size and 2 is twice as large.",
+                        ZOOM.start(),
+                        ZOOM.end()
+                    ));
+                }
+                *slot = number;
+                Ok(())
+            },
+        );
+    }
 }
 
 /// The `entities` global. `handles` maps names to the handles made so far.
@@ -723,7 +793,11 @@ impl Game {
 }
 
 fn advance(lua: &Lua, world: &Shared, budget: &Cell<u32>, input: Input) -> mlua::Result<()> {
-    world.borrow_mut().input = input;
+    {
+        let mut world = world.borrow_mut();
+        world.input = input;
+        world.seen = world.camera;
+    }
     budget.set(TICK_BUDGET);
     lua.globals()
         .raw_get::<Function>("update")?
@@ -848,7 +922,16 @@ pub(crate) fn setup(
             };
             let (a, b) = (entity(&a)?, entity(&b)?);
             let world = a.world.borrow();
-            Ok(world.entities[&a.name].overlaps(&world.entities[&b.name]))
+            let (first, second) = (&world.entities[&a.name], &world.entities[&b.name]);
+            if first.fixed != second.fixed {
+                let (fixed, other) = if first.fixed { (&a, &b) } else { (&b, &a) };
+                return err(format!(
+                    "hit() cannot compare `{}`, which is fixed on the screen, with `{}`, which \
+                     is in the world.",
+                    fixed.name, other.name
+                ));
+            }
+            Ok(first.overlaps(second))
         })?,
     )?;
 
@@ -871,7 +954,18 @@ pub(crate) fn setup(
             Ok((p.map(|p| p.0), p.map(|p| p.1)))
         })?,
     )?;
+    let w = world.clone();
+    input.raw_set(
+        "world_pointer",
+        lua.create_function(move |_, ()| {
+            let world = w.borrow();
+            let Camera { x, y, zoom } = world.seen;
+            let p = world.input.pointer;
+            Ok((p.map(|p| x + p.0 / zoom), p.map(|p| y + p.1 / zoom)))
+        })?,
+    )?;
     globals.raw_set("input", input)?;
+    globals.raw_set("camera", CameraRef(world.clone()))?;
     globals.raw_set("state", lua.create_table()?)?;
     let screen = lua.create_table()?;
     screen.raw_set("w", world.borrow().size[0])?;
@@ -882,9 +976,10 @@ pub(crate) fn setup(
     strict.raw_set(
         "__index",
         lua.create_function(|_, (_, name): (Value, String)| -> mlua::Result<()> {
-            const API: [&str; 17] = [
+            const API: [&str; 18] = [
                 "entities", "create", "remove", "exists", "move", "state", "input", "screen",
                 "hit", "emit", "print", "math", "string", "table", "pairs", "ipairs", "require",
+                "camera",
             ];
             err(format!(
                 "Unknown global `{name}`.{} Declare your own with `local`, or keep it in `state`.",

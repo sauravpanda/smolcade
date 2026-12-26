@@ -17,7 +17,7 @@ examples form one complete game.
 }
 ```
 
-Entities need `pos` (top-left corner) and `size`. Optional: `velocity`, `color`, `visible`, `text`, `layer`, `sprite`, `frame`.
+Entities need `pos` (top-left corner) and `size`. Optional: `velocity`, `color`, `visible`, `text`, `layer`, `sprite`, `frame`, `fixed`.
 Y grows downward. Entities are drawn as rectangles in name order, later names on top (`a10` before `a2`).
 With `text`, only the text shows: above all rectangles, centred, `h` pixels tall or smaller to fit `w`.
 A higher `layer` (0 if not set) covers all of a lower one, text too. For a view from above, set it to `y`.
@@ -87,12 +87,21 @@ state.grounded = stop ~= nil and state.vy > 0
 if stop then state.vy = 0 end
 ```
 
+A world can be larger than the screen. `camera.x` and `camera.y` say which position in the world is at the top left of the screen.
+At `camera.zoom = 2` the world looks twice as large. To follow the player, but not past the edges of the world:
+
+```lua
+camera.x = math.max(0, math.min(WORLD_W - screen.w / camera.zoom, player.x - screen.w / 2 / camera.zoom))
+```
+
+Give scores and buttons `fixed = true`: they stay in place on the screen, above the world. `hit` cannot compare them with the world.
+
 A long game can have more Lua files next to `main.lua`. End `units.lua` with `return Units`, a table with its functions.
 Write `local Units = require("units")` at the top of each file that uses it. Two files cannot require each other.
 
 | API | Meaning |
 |---|---|
-| `entities.ball.x` | Read or set `x y w h vx vy color visible text layer sprite frame`. A new `sprite` starts at frame 0; `""` is a rectangle again. No fields of your own: use `state.hp[name]` |
+| `entities.ball.x` | Read or set `x y w h vx vy color visible text layer sprite frame fixed`. A new `sprite` starts at frame 0; `""` is a rectangle again. No fields of your own: use `state.hp[name]` |
 | `create(name, { x=, y=, w=, h= })` | Add an entity and return it. Also takes the other fields. Names must be unique; at most 1000 entities |
 | `remove(e)` | Remove an entity now. Using it afterwards is an error, but removing it again is not. Its name is free again |
 | `exists(e)` | Is it still there? Takes an entity or a name |
@@ -101,6 +110,7 @@ Write `local Units = require("units")` at the top of each file that uses it. Two
 | `input.down("up")` | Held now. Buttons: `up down left right a b` |
 | `input.pressed("a")` | Only on the tick it goes down |
 | `input.pointer()` | `x, y` while touching or mouse button held, else `nil`. Can be off screen. Like `x` and `y` of entities, these print as `43.0`; `math.floor` gives `43` |
+| `input.world_pointer()` | The same, as a position in the world if the camera moved |
 | `hit(a, b)` | Do two entities overlap? Edges that only touch do not count. Ignores `visible` |
 | `move(e, dx, dy, "wall")` | Move by `dx`, then by `dy`, up to the first entity whose name starts with `wall`, at any speed. Returns what stopped it each way, or `nil` |
 | `emit("bounce")` | Record an event for tests and `sim` |
@@ -133,6 +143,7 @@ end)
 
 Tests may also set entities and `state`. Each test starts a fresh game with seed 1. `step(30)` holds nothing, `"up+a"` holds two buttons,
 `"@160,90"` touches x 160, y 90, and `"@160,90+a"` does both.
+Touches are on the screen: an entity in the world is at `(e.x - camera.x) * camera.zoom`.
 Two steps in a row with the same button or touch are one long press. Put `step(1)` between them to let go.
 
 ## The loop

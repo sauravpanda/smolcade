@@ -124,7 +124,8 @@ pub extern "C" fn tick(buttons: u8, pointing: bool, x: f64, y: f64) -> bool {
 }
 
 /// Leaves what to draw in the text buffer, as JSON. Entities are an array of those
-/// that can be seen, in the order in which to draw them.
+/// on the screen, in the order in which to draw them: first those in the world, at world
+/// positions, then those that are `fixed`, at screen positions.
 #[unsafe(no_mangle)]
 pub extern "C" fn scene() -> bool {
     run(|player| {
@@ -134,6 +135,7 @@ pub extern "C" fn scene() -> bool {
             "name": world.name,
             "size": world.size,
             "background": world.background,
+            "camera": world.camera,
             "entities": entities,
         });
         Ok(scene.to_string())

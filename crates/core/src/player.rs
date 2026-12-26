@@ -126,6 +126,7 @@ impl Player {
             let mut own = self.world.borrow_mut();
             own.tick = theirs.tick;
             own.removed_any = theirs.removed_any;
+            own.camera = theirs.camera;
             let mut stale = vec![];
             own.entities.retain(|name, _| {
                 let keep = theirs.entities.contains_key(name);

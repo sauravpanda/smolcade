@@ -9,7 +9,7 @@ mod world;
 pub use player::Player;
 pub use script::{Game, ReadFile, TestResult};
 pub use suggest::list_names;
-pub use world::{BUTTONS, Entity, Font, Input, Sprite, World, parse_buttons};
+pub use world::{BUTTONS, Camera, Entity, Font, Input, Sprite, World, parse_buttons};
 
 /// An error meant to be read by the author of a game, human or model.
 #[derive(Debug, Clone)]
