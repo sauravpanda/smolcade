@@ -100,15 +100,21 @@ engine was not changed for it. Speed is not the problem: 60 units crossing the m
 11. No camera. One screen was enough so far.
 
 The first two come first for the next version, because everything else builds on them.
-They wait until the version 2 benchmark pilot is done, since the engine is pinned for it.
+The benchmark pilot does not hold them up: it runs in its own checkout, with the engine
+pinned there. A benchmark run on `main` would refuse to start once the engine changes.
+
+**Next, on the way to a deeper game:** sprites, draw layers and tiled ground, then Smolony
+redrawn with them. After that games in several files, a simulated player in the tools, a
+camera with a larger map, and sound. The deeper rules are designed separately.
+
 How the game was measured: [experiments/smolony](experiments/smolony/README.md).
 
 ## 6. First public release
 
 - Done: a demo page with all five games and on-screen buttons for phones. It is not
   online yet.
-- Before it goes online: licence notices for Lua and the Rust crates, and a try on a
-  real phone.
+- Done: licence notices for everything in the engine. The demo is not built without them.
+- Before it goes online: a try on a real phone.
 - Playable demo online, `cargo install smolcade`, public repository.
 
 ## 7. Android and iOS apps: later
