@@ -8,8 +8,9 @@ fewer tokens, when it uses Smolcade instead of Phaser?
 - **Version 1** has 24 games. Three pilots showed that they are too easy: 94% of
   the attempts in the [third](#the-third-pilot) succeeded. By the rule fixed before that pilot, there
   is no full run with them. It is frozen.
-- **[Version 2](#version-2)** has 14 new and longer games. Its rules are fixed, and no
-  model has played it yet.
+- **[Version 2](#version-2)** has 14 new and longer games. In its [pilot](#the-pilot-of-version-2) 69% of the
+  attempts succeeded, so a full run with all 14 games is allowed. It has not started, and
+  two of the games have problems that should be settled first.
 
 ## What counts as success
 
@@ -35,7 +36,7 @@ check passes.
 | Setting | Value |
 |---|---|
 | Model | `claude-haiku-5-5`, effort `medium` (its default) |
-| Games | version 1: too easy for a full run. Version 2: chosen by its pilot |
+| Games | version 1: too easy for a full run. Version 2: all 14, by the fallback |
 | Runs | 20 or 40 per game and engine, see [below](#how-many-runs-are-needed) |
 | Limits per attempt | 40 replies, 2,000,000 tokens, 64,000 tokens per reply |
 | Run through | Claude Code, signed in with a claude.ai plan |
@@ -254,8 +255,8 @@ Version 1 is everything above and below that speaks of 24 games. It is frozen,
 with its results: its games, checks and limits stay as they are. Its prompts are
 in commit `54eaf09`, because the engine and its guide have changed since.
 
-Version 2 is a separate set of 14 games. **No model has been run on it yet.**
-Everything in this section was committed before the first attempt.
+Version 2 is a separate set of 14 games. Everything in this section was committed before
+the first attempt, except [the pilot](#the-pilot-of-version-2) at its end.
 
 ### Why there is a version 2, and what we knew
 
@@ -309,7 +310,7 @@ help neither `move` in Smolcade nor Arcade Physics in Phaser.
 
 "Favours" is a judgement made before any run, not a measurement. How hard the
 games are is a guess as well. They were written for a success rate of 25% to
-85%, by having more rules act together. The pilot will show whether that worked.
+85%, by having more rules act together. In the [pilot](#the-pilot-of-version-2) it was 69%.
 
 Every value that a check looks at is stated in the description. The descriptions
 name no engine and no feature of one.
@@ -453,11 +454,126 @@ came to `main`, and nothing was taken from one to the other.
 | Make no difference in any game we could find | 6 |
 
 So a game that passes is very probably right, but not certainly. The agent that built the 14
-games is much stronger than the model of the benchmark. Its success shows that
-the descriptions are clear, not that the games are easy.
+games is much stronger than the model of the benchmark. We took its success
+as a sign that the descriptions are clear. For `runner` [that was wrong](#why-attempts-failed-1).
 
 These agents worked outside the rig, and none was the small model of the benchmark.
-So nobody knows yet how it will do.
+
+### The pilot of version 2
+
+On 26 December 2026 all 14 games ran 3 times with each engine, 84 attempts, from commit
+`bfc52c6`. **These results do not count towards the verdict.**
+
+**With both engines added together, 58 of 84 attempts succeeded (69%, 95% range 59% to 78%).**
+The games were written for 25% to 85%, so they are neither too easy nor too hard.
+
+**Seven attempts were stopped by a limit**, all by the same one:
+
+| Limit | Allowed | Attempts stopped, Smolcade | Attempts stopped, Phaser |
+|---|---|---|---|
+| Tokens in one reply | 64,000 | 4 (`cavern` 3, `rally` 1) | 3 (`cavern` 3) |
+| Tokens in one attempt | 2,000,000 | 0 (most used: 675,000) | 0 (352,000) |
+| Replies | 40 | 0 (most used: 9) | 0 (5) |
+
+In all seven, the first reply spent 58,600 to 64,000 tokens on thinking, before a game was finished.
+
+**What the rules give.** 7 games fit the first rule, and it needs 10. The fallback holds,
+because 69% is between 25% and 85%. So a full run would use all 14 games.
+
+| Successes of 6 | Games |
+|---|---|
+| 0, does not fit | `cavern`, `runner` |
+| 1, does not fit | `missiles` |
+| 4, fits | `bubbles`, `siege` |
+| 5, fits | `barrage`, `depths`, `rally`, `rocks`, `sparks` |
+| 6, does not fit | `digger`, `garden`, `kitchen`, `swarm` |
+
+**Per engine**, averages per attempt with 95% ranges:
+
+| | Smolcade | Phaser | Difference |
+|---|---|---|---|
+| Correct | 28 of 42, 67% (52% to 79%) | 30 of 42, 71% (56% to 83%) | −5 points (−24 to +15) |
+| Tokens | 215,000 (189,000 to 244,000) | 179,000 (163,000 to 195,000) | +36,000 (4,000 to 68,000) |
+| Replies | 3.6 (3.2 to 4.0) | 2.9 (2.7 to 3.1) | +0.7 (0.2 to 1.1) |
+| Tokens written | 51,000 | 50,000 | |
+| Tokens read | 163,000 | 129,000 | |
+| Same work at API prices | $0.033 | $0.032 | |
+
+Smolcade used 120% of Phaser's tokens (102% to 140%). In the third pilot of version 1 it was 130%.
+The games differ, so this does not show that the engine got better.
+
+**What this suggests, without being a verdict.** Neither success rule is in sight. Rule 1
+needs 20 points more success, and rule 2 half the tokens.
+
+**Phaser's longer prompt explains none of the gap.** It is 4,262 tokens longer, and is read again in
+every reply. With 2.9 replies that is about 12,000 tokens per attempt, on Phaser's side. Without it the gap
+would be about 48,000 tokens and not 36,000. Both engines write about the same amount. Smolcade needs more replies,
+and each reply reads everything before it again.
+
+#### Did a busy computer change the result?
+
+No sign of it. None of the 258 commands (145 with Smolcade, 113 with Phaser) hit a time limit, so no attempt was repeated or
+left out. Of 143 looks at the computer, 94 were good. In those the slowest command took 1.5 seconds
+with Smolcade and 1.3 with Phaser.
+
+- **The run stopped twice after 30 attempts, through a fault of ours.** During a look the browser could not start within
+  30 seconds, and the rig stopped instead of waiting. No attempt was running and none was lost.
+- The run was not changed. A script outside the repository started it again when the computer was ready.
+  [lib/ready.mjs](lib/ready.mjs) is corrected now, and `prove.mjs` tests it.
+- **The wait was a little over the limit.** The last good look was at 05:24 and the next at 08:25 (UTC), about
+  1.5 minutes more than 3 hours. The script checked the time only after a bad look, and this one was good.
+
+#### Why attempts failed
+
+We read all 26 failures. **No check was found wrong, so no check, game, prompt or limit has changed.** For the 19
+that were not cut off, we corrected only the mistakes named here in a copy. All 19 copies then pass every check.
+
+| Cause | Attempts |
+|---|---|
+| A reply that was too long | 7 |
+| An unclear sentence in a description | 6 (`runner`, 3 with each engine) |
+| A mistake in the game | 13 (Smolcade 7, Phaser 6) |
+
+**`runner` failed 6 times because of our wording.** A bird can be jumped on "in either square of the runner
+and also while `safe` is above 0". We meant "even while". All six games read it as one more condition.
+Another part of the same description gives the rule without it, so the check is right, but the sentence is at fault.
+
+The mistakes in the games:
+
+| Game | Mistake |
+|---|---|
+| `barrage`, Phaser | the outline of the shield is 1 pixel too large |
+| `bubbles`, once with each engine | a blaster that has popped does not explode in its turn |
+| `depths`, Phaser | the stairs do not put the player on the stairs of the other floor |
+| `missiles`, 3 with Smolcade and 2 with Phaser | a blast hits the rocket it has just cracked, or keeps the old speed for the parts, or bases are drawn at the wrong height |
+| `rocks`, Smolcade | the mark on the ship is hidden under it, because things are drawn in the order of their names |
+| `siege`, once with each engine | one step too late, or things that are gone still count in the same step |
+| `sparks`, Smolcade | old dots stay when the next level starts |
+
+Two more sentences were misread, in `missiles` ("The same n holds for rockets that start lower") and in
+`bubbles` ("This is also done if the bubble stuck in row 11"). Neither decided an attempt alone.
+
+#### Are the checks too kind?
+
+We found no sign of it, in three ways:
+
+- We read four passing games in full next to their descriptions: `swarm` and `garden` with
+  Smolcade, `kitchen` and `rally` with Phaser. All follow the rules.
+- We looked at pictures of 12 passing games. Everything asked for is there.
+- We played all 58 passing games against our own model of the rules in new games, with five new seeds. None
+  differed. `digger` and `rally` play a fixed list of buttons, so there we changed buttons at random, eight times.
+  Many of those `rally` games ended early, so its later part got less new testing.
+
+This covers the rules more than the drawing, and it cannot prove that no gap is left.
+
+#### Before a full run
+
+- **`cavern` and `runner` say nothing about the engines as they are**: 0 of 6, one through a
+  limit and one through our wording. With the fallback they would be 2 of the 14 games.
+- Correcting the unclear sentences changes descriptions. By the rule above, those games would then need a new pilot.
+- **The plan may be too small.** The weekly limit went from 8% to 14% in the first part and stayed at 15% in
+  the second. So the pilot used at most about 7 points, with all other work in that time. A full run with 14 games
+  could then use up to about 47 points with 20 runs, and 93 with 40.
 
 ## How the checks of version 1 were tested
 
@@ -707,8 +823,9 @@ the rule gives the same answer either way. Nothing else changed after the pilot.
 
 ## Tokens and cost
 
-The three pilots are measured. The full runs are estimates from the third: 138,000
-tokens and 54 seconds per attempt, with 2 at once. **None of them is planned now.**
+The pilots are measured. The full runs are estimates. For version 1 they come from the third pilot: 138,000
+tokens and 54 seconds per attempt, with 2 at once. **They are not planned any more.** For version 2 they come
+from its own pilot: 197,000 tokens and 107 seconds per attempt, with 2 at once and without waiting for a quiet computer.
 
 | Size of run | Attempts | Tokens | Time, 2 at once | Same work at API prices |
 |---|---|---|---|---|
@@ -719,6 +836,9 @@ tokens and 54 seconds per attempt, with 2 at once. **None of them is planned now
 | 10 games, 40 runs | 800 | 111 million | 12 hours | $13.30 |
 | 14 games, 20 runs | 560 | 77 million | 8.5 hours | $9.30 |
 | 14 games, 40 runs | 1,120 | 155 million | 17 hours | $18.60 |
+| Pilot of version 2 (measured) | 84 | 16.5 million | 2.5 hours without the waiting | $2.74 |
+| Version 2, 14 games, 20 runs | 560 | 110 million | 17 hours | $18.30 |
+| Version 2, 14 games, 40 runs | 1,120 | 221 million | 33 hours | $36.50 |
 
 The API prices for Haiku 5.5 are $0.10 per million tokens read and $0.50 per
 million written. Cached text costs $0.01 to read again and $0.125 to store
@@ -731,7 +851,8 @@ limits instead. The dollars show what the same work would cost through the API.
 **How much of the plan is that?** Claude Code reports whole percentages only. The
 weekly limit went from 1% to 2% during the third pilot. So 84 attempts used somewhere
 between almost nothing and 2 points, together with any other work at that time. For 14
-games, 20 runs would use at most about 13 points and 40 runs about 27.
+games of version 1, 20 runs would use at most about 13 points and 40 runs about 27. Version 2
+uses [more](#before-a-full-run).
 
 **Why Haiku 5.5.** It is the smallest current Claude model, and small models are
 who Smolcade is for.
@@ -795,7 +916,7 @@ Endless loops are stopped: at once in Smolcade, after 30 to 60 seconds in Phaser
 This calls no real model. It took 2 minutes and 32 seconds on a Mac with 10 cores that other
 programs kept busy. The aim was 90 seconds, and **that has not been reached**. The proof needs about
 8 minutes of processor time, spread over all cores, so a quiet computer should be faster. We have
-not measured that. On 25 December 2026 everything held:
+not measured that. On 26 December 2026 it took 1 minute and 48 seconds, and everything held:
 
 | What was tried | Smolcade | Phaser |
 |---|---|---|

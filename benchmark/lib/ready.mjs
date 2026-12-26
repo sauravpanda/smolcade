@@ -37,10 +37,10 @@ async function idlePart(seconds) {
 }
 
 /** One round: how idle the processor is, and how long the commands take, two at a time as in a run. */
-export async function look() {
+export async function look({ seconds: watch = 10, run = (engine, ...args) => engines[engine].command(...args) } = {}) {
   const temp = mkdtempSync(join(tmpdir(), "bench-ready-"));
   const at = new Date().toISOString();
-  const idle = await idlePart(10);
+  const idle = await idlePart(watch);
   const slowest = { smolcade: 0, phaser: 0 };
   const wrong = [];
   try {
@@ -53,7 +53,10 @@ export async function look() {
         writeFileSync(join(folder, TESTS[engine][0]), TESTS[engine][1]);
         for (const [name, args] of COMMANDS) {
           const start = performance.now();
-          const { ok, output } = await engines[engine].command(folder, name, args);
+          const { ok, output } = await run(engine, folder, name, args).catch((error) => {
+            if (!error.stuck) throw error;
+            return { ok: false, output: "the browser did not start in time" }; // too busy, not a fault in the rig
+          });
           const seconds = (performance.now() - start) / 1000;
           slowest[engine] = Math.max(slowest[engine], Math.round(seconds * 100) / 100);
           if (!ok) wrong.push(`${game} ${engine} ${name}: ${output.slice(-200)}`);

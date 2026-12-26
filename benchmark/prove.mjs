@@ -18,7 +18,7 @@ import * as phaser from "./lib/phaser.mjs";
 import * as smolcade from "./lib/smolcade.mjs";
 import * as sandbox from "./lib/sandbox.mjs";
 import { Attempt, BusyComputer } from "./lib/agent.mjs";
-import { RULE, TooBusy, gate } from "./lib/ready.mjs";
+import { look, RULE, TooBusy, gate } from "./lib/ready.mjs";
 import { CANDIDATES, GAMES, V2, checkNames, engines, score } from "./lib/score.mjs";
 import { attemptsNeeded, differenceRange, generator, judge, rateRange } from "./lib/stats.mjs";
 import { apiRunner, runners } from "./prove-runners.mjs";
@@ -147,6 +147,11 @@ async function quiet() {
   expect(!start.error && start.minutes === RULE.everyMinutes && start.left === 1, "a run starts only after three good looks in a row");
   const never = await waits(false);
   expect(never.error instanceof TooBusy && never.minutes === RULE.giveUpMinutes, "and gives up after three hours");
+
+  const stuck = await look({ seconds: 0.1, run: async () => { throw Object.assign(new Error("too long"), { stuck: true }); } }).catch((e) => e);
+  expect(stuck.ready === false && stuck.wrong?.length === 24, "a browser that cannot start in time means too busy, and does not stop the run", String(stuck));
+  const fault = await look({ seconds: 0.1, run: async () => { throw new Error("no browser"); } }).catch((e) => e);
+  expect(fault instanceof Error, "any other fault in the rig still stops it");
 
   const attempt = (name, files) => {
     const a = new Attempt({ game: "catch", engine: "phaser", folder: join(temp, name) });
