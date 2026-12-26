@@ -9,6 +9,7 @@ do
   local gestures, rest = {}, 0
   local attacking = false
   local next_balance = 0
+  local looked, acted = 0, 0 -- how often it looked for something to do, and found it
   local real_update = update
   input.pointer = function() return touch_x, touch_y end
 
@@ -90,12 +91,13 @@ do
       local stock = side.stock
       local rich, poor
       for _, good in ipairs(GOODS) do
-        if not rich or stock[good] > stock[rich] then rich = good end
+        local worked = nearest(settlers, town.x, town.y, function(u) return u.job == good and u.order == "gather" end)
+        if worked and (not rich or stock[good] > stock[rich]) then rich = good end
         if not poor or stock[good] < stock[poor] then poor = good end
       end
       local node = nearest(state.nodes, town.x, town.y, function(n) return n.kind == poor end)
       local settler = nearest(settlers, town.x, town.y, function(u) return u.job == rich and u.order == "gather" end)
-      if #barracks > 0 and node and settler and stock[poor] < 60 and stock[rich] > stock[poor] + 100 then
+      if #barracks > 0 and rich and node and settler and stock[poor] < 60 and stock[rich] > stock[poor] + 100 then
         next_balance = state.tick + 10 * SECOND
         tap(settler.x, settler.y)
         tap(node.x, node.y)
@@ -103,7 +105,8 @@ do
       end
     end
     if not unfinished then
-      if (#barracks == 0 and count.settler >= 7 or #barracks == 1 and state.tick > 6 * 60 * SECOND)
+      if (#barracks == 0 and count.settler >= 7 or #barracks == 1 and state.tick > 6 * 60 * SECOND
+        or #barracks < PLAYER_BARRACKS and side.stock.wood > 300)
         and can_pay(side, BUILDINGS.barracks.cost) and put_up(BARRACKS, "barracks", town) then return end
       if room - people <= 2 and room < MOST_PEOPLE and can_pay(side, BUILDINGS.house.cost)
         and put_up(HOUSE, "house", town) then return end
@@ -140,7 +143,7 @@ do
         press_button(ARMY)
         tap(target.x, target.y)
       end
-    elseif #soldiers >= PLAYER_WAVE and #soldiers > rivals + 1 and not threat then
+    elseif #soldiers >= PLAYER_WAVE and (#soldiers > rivals + 1 or people >= MOST_PEOPLE) and not threat then
       attacking = true
     end
   end
@@ -150,7 +153,12 @@ do
       rest = rest - 1
       if rest <= 0 and state.phase ~= "over" then
         rest = PLAYER_GAP
-        if state.phase == "title" then tap(320, 150) elseif PLAYER_GAP < 100000 then decide() end
+        if state.phase == "title" then
+          tap(320, 150)
+        elseif PLAYER_GAP < 100000 then
+          decide()
+          looked, acted = looked + 1, acted + (#gestures > 0 and 1 or 0)
+        end
       end
     end
     local gesture = table.remove(gestures, 1)
@@ -168,6 +176,7 @@ do
           count.pikeman, count.cavalry, people, room, floor(town_of(team).health), side.stock.food, side.stock.wood, side.stock.gold,
           worth(side.earned))
       end
+      line[#line + 1] = "acted " .. acted .. " of " .. looked
       print(state.tick // (60 * SECOND) .. " min: " .. table.concat(line, "  |  "))
     end
   end

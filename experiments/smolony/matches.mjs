@@ -10,12 +10,13 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 // `gap` is the ticks between two actions, `wave` the soldiers before an attack, and
-// `looks` whether it compares the armies before it attacks or retreats.
+// `looks` whether it compares the armies before it attacks or retreats, and `barracks`
+// how many it builds when it has wood to spare.
 const PLAYERS = {
-  idle: { gap: 1e9, wave: 99, looks: false },
-  beginner: { gap: 240, wave: 8, looks: false },
-  average: { gap: 90, wave: 9, looks: true },
-  quick: { gap: 30, wave: 9, looks: true },
+  idle: { gap: 1e9, wave: 99, looks: false, barracks: 2 },
+  beginner: { gap: 240, wave: 8, looks: false, barracks: 2 },
+  average: { gap: 90, wave: 9, looks: true, barracks: 2 },
+  quick: { gap: 30, wave: 9, looks: true, barracks: 3 },
 };
 const LONGEST = 30 * 60 * 60; // half an hour. A match that lasts longer is a stalemate.
 const AT_ONCE = 3;
@@ -56,8 +57,8 @@ for (const name of chosen.length ? chosen : Object.keys(PLAYERS)) {
   const folder = `${root}target/smolony/${name}`;
   mkdirSync(folder, { recursive: true });
   writeFileSync(`${folder}/game.json`, readFileSync(`${root}games/smolony/game.json`));
-  const { gap, wave, looks } = PLAYERS[name];
-  writeFileSync(`${folder}/main.lua`, `${main}\nlocal PLAYER_GAP, PLAYER_WAVE, PLAYER_LOOKS = ${gap}, ${wave}, ${looks}\n${player}`);
+  const { gap, wave, looks, barracks } = PLAYERS[name];
+  writeFileSync(`${folder}/main.lua`, `${main}\nlocal PLAYER_GAP, PLAYER_WAVE, PLAYER_LOOKS = ${gap}, ${wave}, ${looks}\nlocal PLAYER_BARRACKS = ${barracks}\n${player}`);
   for (let seed = from; seed < from + seeds; seed++) jobs.push([name, seed]);
 }
 const results = [];
@@ -85,7 +86,9 @@ for (const name of new Set(results.map((r) => r.name))) {
   const wins = own.filter((r) => r.result === "win").length;
   console.log(
     `${name}: won ${wins} of ${own.length}, length ${clock(times[0])} to ${clock(times.at(-1))}, ` +
-      `median ${clock(times[Math.floor(times.length / 2)])}`,
+      `median ${clock(times[Math.floor(times.length / 2)])}, ` +
+      `${times.filter((t) => t < 36000).length} under 10 min, ${times.filter((t) => t >= 36000 && t <= 54000).length} in 10 to 15, ` +
+      `${times.filter((t) => t > 54000).length} over 15`,
   );
 }
 if (results.some((r) => !["win", "loss"].includes(r.result))) process.exitCode = 1;

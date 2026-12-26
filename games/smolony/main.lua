@@ -47,13 +47,13 @@ local SOLDIERS = { "musketeer", "pikeman", "cavalry" }
 
 -- `houses` is how many people a building makes room for. `size` is in cells.
 local BUILDINGS = {
-  town = { name = "town center", label = "TOWN", size = 4, health = 4500, houses = 10, trains = { "settler" } },
+  town = { name = "town center", label = "TOWN", size = 4, health = 6500, houses = 10, trains = { "settler" } },
   house = { name = "house", label = "HOUSE", size = 2, health = 600, houses = 5, cost = { wood = 60 }, time = 15 * SECOND, trains = {} },
   barracks = { name = "barracks", label = "BARR", size = 3, health = 1400, houses = 0, cost = { wood = 120 }, time = 25 * SECOND, trains = SOLDIERS },
 }
 local LONGEST_QUEUE = 5
 -- From SIEGE_TIME on, buildings take more damage every minute, so no match lasts for ever.
-local SIEGE_TIME, SIEGE_GROWTH = 12 * 60 * SECOND, 0.3
+local SIEGE_TIME, SIEGE_GROWTH = 10 * 60 * SECOND, 1
 local GUN = { range = 105, damage = 20, reload = 45 } -- the town center shoots
 
 -- `pace` is how long a settler takes for one piece.
@@ -315,10 +315,10 @@ local function show_shot(from, to)
   state.shots[#state.shots + 1] = { id = id, stop = state.tick + ticks }
 end
 
-local function clear_old_shots()
+local function clear_old_shots(all)
   local kept = {}
   for _, shot in ipairs(state.shots) do
-    if state.tick >= shot.stop then remove(entities["g" .. shot.id]) else kept[#kept + 1] = shot end
+    if all or state.tick >= shot.stop then remove(entities["g" .. shot.id]) else kept[#kept + 1] = shot end
   end
   state.shots = kept
 end
@@ -810,7 +810,7 @@ end
 
 local function build(unit)
   local building = thing_by_id[unit.target]
-  if not building or building.done then
+  if not building or building.done or building.health <= 0 then
     -- Back to what it gathered before.
     unit.order, unit.target = unit.job and "gather" or "idle", nil
     return
@@ -1066,10 +1066,13 @@ do -- a file may have 200 local names, so each large section keeps its own
 
 local THINK_EVERY = 40
 local COUNTER = { musketeer = "cavalry", pikeman = "musketeer", cavalry = "pikeman" }
-local FIRST_WAVE, LARGEST_WAVE = 6, 14
+local FIRST_WAVE, LARGEST_WAVE = 6, 11 -- with the guard, no more than a full colony has
 -- It keeps at most this many soldiers, and one more for each time in ONE_MORE. These two
 -- set how hard it is: they hold it back, and never give it anything.
 local ARMY_AT_START, ONE_MORE = 5, 100 * SECOND
+-- It leaves this share of its soldiers at home, and calls its raiders back when more
+-- soldiers than that stand at its door.
+local GUARD = 0.25
 local PEACE = 4 * 60 * SECOND  -- it does not attack before this
 
 local function new_brain()
@@ -1171,11 +1174,16 @@ local function choose_soldier(team, brain)
 end
 
 local function run_army(team, brain, town, soldiers)
-  local threat
+  local threat, attackers = nil, 0
   for _, unit in ipairs(state.units) do
-    if unit.team ~= team and not threat then
+    if unit.team ~= team then
+      local near = false
       for _, building in ipairs(state.buildings) do
-        if building.team == team and distance_between(unit, building) < 110 then threat = unit end
+        near = near or building.team == team and distance_between(unit, building) < 110
+      end
+      if near then
+        threat = threat or unit
+        if unit.kind ~= "settler" then attackers = attackers + 1 end
       end
     end
   end
@@ -1186,6 +1194,7 @@ local function run_army(team, brain, town, soldiers)
     local list = unit.raiding and away or home
     list[#list + 1] = unit
   end
+  local guards = floor(#home * GUARD + 0.5)
   if threat then
     local free = {}
     for _, unit in ipairs(home) do
@@ -1193,7 +1202,12 @@ local function run_army(team, brain, town, soldiers)
     end
     if #free > 0 then go_to(free, threat.x, threat.y) end
   end
-  if brain.attacking then
+  if brain.attacking and attackers > #home and distance_between(away[1] or town, town) > 150 then
+    send(away, "march", town.x, town.y)
+    for _, unit in ipairs(away) do unit.raiding = nil end
+    brain.attacking = false
+    emit("recall")
+  elseif brain.attacking then
     if #away <= brain.sent * 0.3 then
       retreat(away)
       for _, unit in ipairs(away) do unit.raiding = nil end
@@ -1207,15 +1221,19 @@ local function run_army(team, brain, town, soldiers)
     if #idle == 0 then return end
     local target = nearest(state.buildings, idle[1].x, idle[1].y, function(b) return b.team ~= team end)
     if target then give(idle, "attack", target) end
-  elseif #home >= min(brain.wave, FIRST_WAVE + 2 + defenders) and not threat and state.tick > PEACE then
+  elseif #home - guards >= min(brain.wave, FIRST_WAVE + 2 + defenders) and not threat and state.tick > PEACE then
     -- Small waves raid the nearest building. Large ones go for the town center.
     local target = town_of(3 - team)
-    if #home < 9 then
+    local raiders = {}
+    for _, unit in ipairs(home) do
+      if #raiders < #home - guards then raiders[#raiders + 1] = unit end
+    end
+    if #raiders < 9 then
       target = nearest(state.buildings, town.x, town.y, function(b) return b.team ~= team end)
     end
-    for _, unit in ipairs(home) do unit.raiding = true end
-    give(home, "attack", target)
-    brain.attacking, brain.sent = true, #home
+    for _, unit in ipairs(raiders) do unit.raiding = true end
+    give(raiders, "attack", target)
+    brain.attacking, brain.sent = true, #raiders
     emit("wave")
   else
     -- Wait together in front of the town.
@@ -1837,6 +1855,7 @@ local function finish(winner)
   state.phase, state.winner, state.wait = "over", winner, SECOND
   state.choosing, state.placing, state.press = false, nil, nil
   Screen.hide_drag()
+  clear_old_shots(true) -- the engine would keep moving them
   local time = Screen.clock()
   emit(winner == PLAYER and "win" or "lose")
   if winner == PLAYER then
@@ -1859,11 +1878,13 @@ local function run_match()
   move_units(state.units)
   clear_old_shots()
   bury_the_dead()
+  -- Nothing below may run without both town centers.
+  if not town_of(PLAYER) then return finish(RIVAL) end
+  if not town_of(RIVAL) then return finish(PLAYER) end
   run_shipments(PLAYER)
   run_shipments(RIVAL)
   if state.tick >= state.mark_until and Screen.mark.visible then Screen.mark.visible = false end
   if state.tick % 6 == 0 then Screen.draw() end
-  if not town_of(PLAYER) then finish(RIVAL) elseif not town_of(RIVAL) then finish(PLAYER) end
 end
 
 -- What tests and simulated players may use. A test cannot see local names.

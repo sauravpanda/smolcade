@@ -462,3 +462,77 @@ test("the rival pays the same prices and obeys the same limits", function()
     assert(side.stock[good] == side.earned[good] - side.spent[good] and side.stock[good] >= 0)
   end
 end)
+
+test("a town center may fall on the tick that a shipment arrives", function()
+  for team = PLAYER, RIVAL do
+    start()
+    for other = PLAYER, RIVAL do
+      state.sides[other].arrivals[1] = { card = 5, at = state.tick + 1 } -- three musketeers
+    end
+    smolony.town_of(team).health = 0
+    state.anyone_died = true
+    step(2)
+    assert(state.phase == "over" and state.winner == 3 - team)
+    step(120) -- the end screen takes a tap after a second
+  end
+end)
+
+test("the rival leaves a guard at home, and calls its raiders back to a larger attack", function()
+  start(true)
+  step(1)
+  state.tick = 4 * 3600 -- it keeps the peace until then
+  local town = smolony.town_of(RIVAL)
+  for i = 1, 12 do smolony.add_unit(RIVAL, "pikeman", town.x - 60, town.y + (i - 6) * 9) end
+  local function count_raiders()
+    local raiders, guards = {}, 0
+    for _, unit in ipairs(state.units) do
+      if unit.team == RIVAL and unit.kind ~= "settler" then
+        if unit.raiding then raiders[#raiders + 1] = unit else guards = guards + 1 end
+      end
+    end
+    return raiders, guards
+  end
+  step(45)
+  local raiders, guards = count_raiders()
+  assert(event_count("wave") == 1 and #raiders == 9 and guards == 3, #raiders .. " raiders, " .. guards .. " guards")
+  step(500)
+  assert(event_count("recall") == 0 and town.x - raiders[1].x > 150)
+  local x = raiders[1].x
+  -- More soldiers than it has at home. They hold still, so that only the rival moves.
+  for i = 1, 8 do smolony.add_unit(PLAYER, "musketeer", town.x + 40, town.y + (i - 4) * 9) end
+  step(45)
+  assert(event_count("recall") == 1 and #count_raiders() == 0)
+  step(120)
+  assert(raiders[1].x > x + 20, "went from " .. x .. " to " .. raiders[1].x)
+end)
+
+test("a settler cannot save a building that was destroyed on the same tick", function()
+  start()
+  local x, y = open_place("house")
+  button(HOUSE)
+  press(x, y)
+  local house
+  for _, building in ipairs(state.buildings) do if building.kind == "house" then house = building end end
+  for _ = 1, 60 do if house.work == 0 then step(20) end end
+  assert(house.work > 0 and not house.done)
+  house.health = 0
+  state.anyone_died = true
+  step(1)
+  assert(not smolony.thing(house.id) and #state.buildings == 2)
+  step(60)
+end)
+
+test("no shot stays on the end screen", function()
+  start()
+  local town = smolony.town_of(RIVAL)
+  for i = 1, 5 do smolony.add_unit(PLAYER, "musketeer", town.x - 60, town.y + (i - 3) * 10) end
+  button(ARMY)
+  press(town.x, town.y)
+  for _ = 1, 600 do if #state.shots == 0 then step(1) end end
+  assert(#state.shots > 0)
+  town.health = 0
+  state.anyone_died = true
+  step(1)
+  assert(state.phase == "over" and #state.shots == 0)
+  for name in pairs(entities) do assert(not name:match("^g%d"), name .. " is still there") end
+end)
