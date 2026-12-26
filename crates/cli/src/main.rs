@@ -1,4 +1,4 @@
-use smolcade_core::{Error, Game, Input, Player, ReadFile, World, list_names};
+use smolcade_core::{Camera, Error, Game, Input, Player, ReadFile, World, list_names};
 use std::{collections::BTreeMap, io::Write, path::Path, process::ExitCode, rc::Rc};
 
 /// Like println, but tolerates a closed pipe, as in `smolcade sim ... | head`.
@@ -238,6 +238,9 @@ fn sim(dir: &str, options: &[&str]) -> Result<(), Error> {
             "tick": world.tick, "hash": format!("{:016x}", game.hash()?),
             "entities": world.entities, "state": game.state()?, "events": world.events,
         });
+        if world.camera != Camera::default() {
+            report["camera"] = serde_json::json!(world.camera);
+        }
         if player.is_some() {
             let steps: Vec<String> = played.iter().map(|(i, n)| format!("{i}:{n}")).collect();
             report["input"] = steps.join(",").into();
@@ -263,6 +266,15 @@ fn report(game: &Game) -> Result<(), Error> {
         game.hash()?,
         game.state()?
     );
+    let Camera { x, y, zoom } = world.camera;
+    if world.camera != Camera::default() {
+        out!(
+            "  camera: pos {},{} zoom {}",
+            short(x),
+            short(y),
+            short(zoom)
+        );
+    }
     for (name, e) in world.entities.iter().filter(|(_, e)| e.visible) {
         let mut line = format!("  {name}: pos {},{}", short(e.x), short(e.y));
         if e.vx != 0.0 || e.vy != 0.0 {
@@ -270,6 +282,9 @@ fn report(game: &Game) -> Result<(), Error> {
         }
         if !e.text.is_empty() {
             line += &format!(" text {:?}", e.text);
+        }
+        if e.fixed {
+            line += " fixed";
         }
         out!("{line}");
     }

@@ -97,6 +97,8 @@ struct EntityDef {
     frame: u32,
     #[serde(default)]
     layer: f64,
+    #[serde(default)]
+    fixed: bool,
 }
 
 fn one() -> u32 {
@@ -133,6 +135,28 @@ pub struct Entity {
     pub frame: u32,
     #[serde(skip_serializing_if = "is_zero")]
     pub layer: f64,
+    /// Whether it keeps its place on the screen when the camera moves.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub fixed: bool,
+}
+
+/// What part of the world the screen shows: `x` and `y` are at its top left.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct Camera {
+    pub x: f64,
+    pub y: f64,
+    pub zoom: f64,
+}
+
+impl Default for Camera {
+    /// With this, positions in the world and on the screen are the same.
+    fn default() -> Camera {
+        Camera {
+            x: 0.0,
+            y: 0.0,
+            zoom: 1.0,
+        }
+    }
 }
 
 impl Default for Entity {
@@ -151,6 +175,7 @@ impl Default for Entity {
             sprite: String::new(),
             frame: 0,
             layer: 0.0,
+            fixed: false,
         }
     }
 }
@@ -184,6 +209,9 @@ pub struct World {
     pub tick: u64,
     pub events: Vec<(u64, String)>,
     pub log: Vec<String>,
+    pub camera: Camera,
+    /// The camera of the last picture, which is what the player points at.
+    pub(crate) seen: Camera,
     pub(crate) input: Input,
     pub(crate) previous_buttons: u8,
     pub(crate) rng: u64,
@@ -248,6 +276,7 @@ impl World {
                     sprite: e.sprite,
                     frame: e.frame,
                     layer: e.layer,
+                    fixed: e.fixed,
                 },
             );
         }
@@ -263,6 +292,8 @@ impl World {
             tick: 0,
             events: vec![],
             log: vec![],
+            camera: Camera::default(),
+            seen: Camera::default(),
             input: Input::default(),
             previous_buttons: 0,
             rng: seed,
@@ -289,12 +320,13 @@ impl World {
         solids: &str,
     ) -> [Option<String>; 2] {
         let e = &self.entities[name];
+        let fixed = e.fixed;
         let (mut x, mut y, w, h) = (e.x, e.y, e.w, e.h);
         let others = self
             .entities
             .range::<str, _>((Included(solids), Unbounded))
             .take_while(|(other, _)| other.starts_with(solids))
-            .filter(|(other, _)| *other != name);
+            .filter(|(other, s)| *other != name && s.fixed == fixed);
         let mut stops = [None, None];
         let mut target = x + dx;
         for (other, s) in others.clone() {
@@ -357,6 +389,15 @@ impl World {
                 add(&e.frame.to_le_bytes());
                 add(&e.layer.to_bits().to_le_bytes());
             }
+            if e.fixed {
+                add(b"fixed");
+            }
+        }
+        if self.camera != Camera::default() {
+            add(b"camera");
+            for v in [self.camera.x, self.camera.y, self.camera.zoom] {
+                add(&v.to_bits().to_le_bytes());
+            }
         }
         for (tick, name) in &self.events {
             add(&tick.to_le_bytes());
@@ -366,14 +407,38 @@ impl World {
         h
     }
 
-    /// The visible entities, in the order in which they are drawn: by layer. Within a
-    /// layer, text comes last, and the rest is ordered by name.
+    /// Position and size on the screen, as the camera shows it.
+    fn on_screen(&self, e: &Entity) -> [f64; 4] {
+        if e.fixed {
+            return [e.x, e.y, e.w, e.h];
+        }
+        let Camera { x, y, zoom } = self.camera;
+        [(e.x - x) * zoom, (e.y - y) * zoom, e.w * zoom, e.h * zoom]
+    }
+
+    /// Whether any of it can show on the screen. Letters may reach a little out of their
+    /// box, and drawing on whole pixels may move an edge by up to one.
+    fn in_view(&self, e: &Entity) -> bool {
+        let [x, y, w, h] = self.on_screen(e);
+        let margin = if e.text.is_empty() { 1.0 } else { h.max(1.0) };
+        let shows =
+            |from: f64, length: f64, size: f64| from < size + margin && from + length > -margin;
+        shows(x, w, self.size[0]) && shows(y, h, self.size[1])
+    }
+
+    /// The visible entities on the screen, in the order in which they are drawn: first
+    /// the world, then what is fixed. Each is ordered by layer. Within a layer, text
+    /// comes last, and the rest is ordered by name.
     pub fn drawn(&self) -> Vec<(&String, &Entity)> {
-        let mut list: Vec<_> = self.entities.iter().filter(|(_, e)| e.visible).collect();
+        let entities = self.entities.iter();
+        let mut list: Vec<_> = entities
+            .filter(|(_, e)| e.visible && self.in_view(e))
+            .collect();
         let text = |e: &Entity| !e.text.is_empty();
         list.sort_by(|(_, a), (_, b)| {
             let layers = a.layer.partial_cmp(&b.layer).unwrap_or(Ordering::Equal);
-            layers.then_with(|| text(a).cmp(&text(b)))
+            let kinds = a.fixed.cmp(&b.fixed).then(layers);
+            kinds.then_with(|| text(a).cmp(&text(b)))
         });
         list
     }
@@ -386,15 +451,17 @@ impl World {
         let rows = (self.size[1] / cell_h).ceil() as usize;
         let mut grid = vec![vec!['.'; columns]; rows];
         for (name, e) in self.drawn() {
+            let [left, top, w, h] = self.on_screen(e);
             if !e.text.is_empty() {
-                write_text(&mut grid, e, [cell_w, cell_h]);
+                let middle = [left + w / 2.0, top + h / 2.0];
+                write_text(&mut grid, &e.text, middle, [cell_w, cell_h]);
                 continue;
             }
             let mark = name.chars().next().unwrap_or('?');
             for (r, row) in grid.iter_mut().enumerate() {
                 for (c, cell) in row.iter_mut().enumerate() {
                     let (x, y) = (c as f64 * cell_w, r as f64 * cell_h);
-                    if x < e.x + e.w && e.x < x + cell_w && y < e.y + e.h && e.y < y + cell_h {
+                    if x < left + w && left < x + cell_w && y < top + h && top < y + cell_h {
                         *cell = mark;
                     }
                 }
@@ -406,11 +473,10 @@ impl World {
     }
 }
 
-fn write_text(grid: &mut [Vec<char>], e: &Entity, [cell_w, cell_h]: [f64; 2]) {
-    let row = ((e.y + e.h / 2.0) / cell_h).floor();
-    let middle = (e.x + e.w / 2.0) / cell_w;
-    let left = (middle - e.text.chars().count() as f64 / 2.0).round();
-    for (i, letter) in e.text.chars().enumerate() {
+fn write_text(grid: &mut [Vec<char>], text: &str, [x, y]: [f64; 2], [cell_w, cell_h]: [f64; 2]) {
+    let row = (y / cell_h).floor();
+    let left = (x / cell_w - text.chars().count() as f64 / 2.0).round();
+    for (i, letter) in text.chars().enumerate() {
         let column = left + i as f64;
         // Negative numbers would become 0 below.
         if row < 0.0 || column < 0.0 {
