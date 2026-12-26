@@ -1,6 +1,7 @@
 // What an attempt is, whoever runs the model: the prompt, the tools, the limits
 // and the counting. claude-code.mjs and api.mjs carry the messages.
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { engines, score } from "./score.mjs";
 
@@ -105,11 +106,11 @@ async function useTool(engine, folder, name, input) {
   if (name === "search_api") return { ok: true, output: searchApi(input.query) };
   if (name === "run") {
     const args = input.command === "sim" ? (input.args ?? "").split(/\s+/).filter(Boolean) : [];
-    const { ok, output } = await engines[engine].command(folder, input.command, args);
-    if (output.length <= MAX_OUTPUT) return { ok, output };
+    const { ok, output, timedOut } = await engines[engine].command(folder, input.command, args);
+    if (output.length <= MAX_OUTPUT) return { ok, output, timedOut };
     const half = MAX_OUTPUT / 2;
     const note = `\n[${output.length - MAX_OUTPUT} characters left out]\n`;
-    return { ok, output: output.slice(0, half) + note + output.slice(-half) };
+    return { ok, output: output.slice(0, half) + note + output.slice(-half), timedOut };
   }
   const path = join(folder, input.file);
   if (name === "write_file") {
@@ -138,13 +139,17 @@ export function cost(model, usage) {
   return (usage.input_tokens * price.input + written * price.write + cached * price.read + output * price.output) / 1e6;
 }
 
+/** A command was too slow because of the computer, not the game. The attempt does not count. */
+export class BusyComputer extends Error {}
+
 /** One attempt: counts every reply, runs the tools and says when a limit is reached. */
 export class Attempt {
-  constructor({ game, engine, folder, spend = () => {} }) {
-    Object.assign(this, { game, engine, folder, spend, work: join(folder, "work"), tools: toolList(engine) });
+  constructor({ game, engine, folder, spend = () => {}, quiet = async () => {} }) {
+    Object.assign(this, { game, engine, folder, spend, quiet, work: join(folder, "work"), tools: toolList(engine) });
     Object.assign(this, prompt(game, engine));
     this.messages = [{ role: "user", content: this.user }];
     this.replies = [];
+    this.timeouts = []; // commands that hit a time limit, with the files of that moment
     this.used = { turns: 0, tokens: 0, input: 0, cached: 0, output: 0, dollars: 0, fixes: 0 };
     this.failing = false; // the last command failed and nothing has changed since
     this.started = Date.now();
@@ -171,7 +176,11 @@ export class Attempt {
   }
 
   async tool(name, input) {
-    const { ok, output } = await useTool(this.engine, this.work, name, input);
+    const { ok, output, timedOut } = await useTool(this.engine, this.work, name, input);
+    if (timedOut) {
+      const files = Object.fromEntries(readdirSync(this.work).map((file) => [file, readFileSync(join(this.work, file), "utf8")]));
+      this.timeouts.push({ reply: this.used.turns, input, files });
+    }
     if (name === "run") this.failing = !ok;
     else if (ok && this.failing && /^(write|edit)_file$/.test(name)) {
       this.used.fixes++;
@@ -186,6 +195,24 @@ export class Attempt {
     if (this.used.tokens >= SETTINGS.maxTokens) return "token limit";
   }
 
+  /**
+   * Repeats each command that hit a time limit, with the same files on a quiet computer.
+   * If it finishes now, the computer was at fault. If not, the game is, and the attempt counts.
+   */
+  async judgeTimeouts() {
+    if (this.timeouts.length) await this.quiet();
+    for (const { input, files } of this.timeouts) {
+      const folder = mkdtempSync(join(tmpdir(), "bench-again-"));
+      try {
+        for (const [file, content] of Object.entries(files)) writeFileSync(join(folder, file), content);
+        const { timedOut } = await useTool(this.engine, folder, "run", input);
+        if (!timedOut) throw new BusyComputer(`\`${input.command}\` hit a time limit, but not when it was repeated`);
+      } finally {
+        rmSync(folder, { recursive: true, force: true });
+      }
+    }
+  }
+
   save() {
     const { system, tools, messages, replies } = this;
     writeFileSync(join(this.folder, "transcript.json"), JSON.stringify({ system, tools, messages, replies }, null, 1));
@@ -195,10 +222,18 @@ export class Attempt {
   async finish(ending) {
     this.save();
     const { game, engine } = this;
-    const { success, passed, checks } = await score(game, engine, this.work);
+    await this.judgeTimeouts();
+    let scored = await score(game, engine, this.work);
+    const scoredAgain = Boolean(scored.timedOut);
+    if (scoredAgain) {
+      await this.quiet();
+      scored = await score(game, engine, this.work); // this one counts
+    }
+    const { success, passed, checks } = scored;
+    const timeouts = { commands: this.timeouts.map(({ reply, input }) => ({ reply, ...input })), scoredAgain };
     const seconds = Math.round((Date.now() - this.started) / 1000);
     const { model } = SETTINGS; // reply() refuses any other
-    const result = { game, engine, model, success, passed, of: checks.length, ending, ...this.used, seconds, checks };
+    const result = { game, engine, model, success, passed, of: checks.length, ending, ...this.used, seconds, timeouts, checks };
     writeFileSync(join(this.folder, "result.json"), JSON.stringify(result, null, 1));
     return result;
   }

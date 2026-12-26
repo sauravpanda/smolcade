@@ -6,13 +6,14 @@
 //
 // Running the same command again continues where it stopped.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { SETTINGS } from "./lib/agent.mjs";
+import { BusyComputer, SETTINGS } from "./lib/agent.mjs";
 import * as api from "./lib/api.mjs";
 import * as claudeCode from "./lib/claude-code.mjs";
 import { pinned } from "./lib/engine.mjs";
+import { RULE, TooBusy, gate } from "./lib/ready.mjs";
 import { report } from "./lib/report.mjs";
 import { CANDIDATES, GAMES, V2 } from "./lib/score.mjs";
 import { generator } from "./lib/stats.mjs";
@@ -60,7 +61,7 @@ mkdirSync(base, { recursive: true });
 // The commit fixes the engine, the prompts and the checks.
 const git = (...args) => execFileSync("git", args, { cwd: import.meta.dirname, encoding: "utf8" }).trim();
 if (git("status", "--porcelain")) throw new Error("Commit all changes first, so that the results belong to one version.");
-const settings = { ...SETTINGS, runner: client.version ?? "API", runs, games, commit: git("rev-parse", "HEAD"), engines: pinned() };
+const settings = { ...SETTINGS, runner: client.version ?? "API", runs, games, commit: git("rev-parse", "HEAD"), engines: pinned(), quiet: RULE };
 const settingsFile = join(base, "settings.json");
 if (existsSync(settingsFile) && readFileSync(settingsFile, "utf8") !== JSON.stringify(settings)) {
   throw new Error(`${base} was made with other settings. Use another --name.`);
@@ -91,14 +92,25 @@ const pause = new AbortController();
 const queue = plan.filter((item) => !existsSync(join(folderOf(item), "result.json")));
 let stopped = options.paid && spent >= limit ? "the money limit was reached" : "";
 let errors = 0;
+const quiet = gate(join(base, "ready.jsonl"));
+const busy = join(base, "not-counted"); // attempts that the computer spoiled
+mkdirSync(busy, { recursive: true });
 async function work() {
   while (queue.length && !stopped) {
+    try {
+      await quiet();
+    } catch (error) {
+      if (!(error instanceof TooBusy)) throw error;
+      stopped ||= error.message;
+      continue;
+    }
+    if (!queue.length || stopped) continue;
     const item = queue.shift();
     const folder = folderOf(item);
     const name = `${item.game} ${item.engine} ${item.n}`;
     rmSync(folder, { recursive: true, force: true }); // an unfinished attempt starts afresh
     try {
-      const r = await runner.attempt({ client, ...item, folder, spend, onPlan, signal: pause.signal });
+      const r = await runner.attempt({ client, ...item, folder, spend, onPlan, quiet, signal: pause.signal });
       console.log(`${name}: ${r.success ? "pass" : "fail"} ${r.passed}/${r.of}, ${r.tokens} tokens, ${r.ending}`);
     } catch (error) {
       if (error instanceof OutOfMoney) {
@@ -108,6 +120,18 @@ async function work() {
       if (error instanceof claudeCode.PlanLimit) {
         stopped ||= error.message;
         pause.abort(); // the other running attempts would hit the same limit
+        continue;
+      }
+      if (error instanceof TooBusy) {
+        stopped ||= error.message;
+        continue;
+      }
+      if (error instanceof BusyComputer) {
+        // Decided by the time limit alone, before the game is scored.
+        console.error(`${name}: not counted, ${error.message}`);
+        writeFileSync(join(folder, "why.txt"), error.message);
+        renameSync(folder, join(busy, `${item.game}-${item.engine}-${item.n}-${Date.now()}`));
+        queue.push(item);
         continue;
       }
       console.error(`${name}: not counted, ${error.stack}`);

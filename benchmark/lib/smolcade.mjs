@@ -9,6 +9,7 @@ const cli = join(root, "../target/release/smolcade");
 
 export function open(folder, { patience = 30 } = {}) {
   const running = new Set();
+  let timedOut = false; // a command of a game was stopped for taking too long
   async function newGame(seed = 1) {
     const { child, ended, stop } = start(driver, () => [folder, String(seed)], { readable: [folder] });
     running.add(stop);
@@ -19,7 +20,10 @@ export function open(folder, { patience = 30 } = {}) {
       async play(request) {
         if (failed) return { error: failed };
         child.stdin.write(JSON.stringify(request) + "\n");
-        const timer = setTimeout(() => child.kill("SIGKILL"), patience * 1000);
+        const timer = setTimeout(() => {
+          timedOut = true;
+          child.kill("SIGKILL");
+        }, patience * 1000);
         const { value } = await lines.next();
         clearTimeout(timer);
         const answer = value ? JSON.parse(value) : { error: `The game stopped (${await ended}).` };
@@ -33,7 +37,7 @@ export function open(folder, { patience = 30 } = {}) {
       },
     };
   }
-  return { newGame, close: () => Promise.all([...running].map((stop) => stop())) };
+  return { newGame, close: () => Promise.all([...running].map((stop) => stop())), timedOut: () => timedOut };
 }
 
 /**

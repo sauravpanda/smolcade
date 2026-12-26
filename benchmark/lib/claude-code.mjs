@@ -68,11 +68,9 @@ export function planProblem(info) {
   if (!info?.rateLimitType && !info?.overageStatus) return "Claude Code did not report the plan's limits";
   if (info.isUsingOverage || info.overageInUse) return "the plan is using paid extra usage";
   if (info.status === "rejected") return "the plan's usage limit was reached";
-  // If extra usage is not certainly off, stop before the limit instead of at it.
+  // Claude Code may still say "allowed" when a limit is near, so the used part decides too.
   const high = Object.values(info.unifiedWindows ?? {}).some((w) => w.utilization >= 0.8);
-  if (info.overageStatus !== "rejected" && (info.status !== "allowed" || high)) {
-    return "the plan's usage limit is near, and paid extra usage may be on";
-  }
+  if (info.status !== "allowed" || high) return "the plan's usage limit is near";
 }
 
 const resets = (info) => (info?.resetsAt ? `. It resets at ${new Date(info.resetsAt * 1000).toLocaleString("en-GB")}` : "");

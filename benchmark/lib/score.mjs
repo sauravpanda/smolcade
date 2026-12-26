@@ -160,5 +160,6 @@ export async function score(game, engine, folder, only) {
   } finally {
     await session.close();
   }
-  return { success: results.every((r) => r.passed), passed: results.filter((r) => r.passed).length, checks: results };
+  const timedOut = session.timedOut();
+  return { success: results.every((r) => r.passed), passed: results.filter((r) => r.passed).length, checks: results, ...(timedOut && { timedOut }) };
 }

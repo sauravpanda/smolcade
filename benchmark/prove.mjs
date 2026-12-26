@@ -17,6 +17,8 @@ import { plain } from "./lib/twin.mjs";
 import * as phaser from "./lib/phaser.mjs";
 import * as smolcade from "./lib/smolcade.mjs";
 import * as sandbox from "./lib/sandbox.mjs";
+import { Attempt, BusyComputer } from "./lib/agent.mjs";
+import { look, RULE, TooBusy, gate } from "./lib/ready.mjs";
 import { CANDIDATES, GAMES, V2, checkNames, engines, score } from "./lib/score.mjs";
 import { attemptsNeeded, differenceRange, generator, judge, rateRange } from "./lib/stats.mjs";
 import { apiRunner, runners } from "./prove-runners.mjs";
@@ -128,6 +130,44 @@ async function scoring(games = ALL) {
     expect(why && !why.startsWith("the game stopped with"), `${game}, ${engine}: ${mistake}`, why ?? `not caught by "${caughtBy}"`);
   }
   expect(results.every((r) => !r.success && r.passed === 0), "an empty folder passes nothing, in both engines");
+}
+
+/** A busy computer must not decide who wins. */
+async function quiet() {
+  console.log("\nA busy computer delays a run, and never fails a game");
+  const waits = async (...ready) => {
+    const minutes = [];
+    const open = gate(join(temp, "ready.jsonl"), {
+      looking: async () => ({ ready: ready.length > 1 ? ready.shift() : ready[0] }), minutes: async (n) => minutes.push(n), say: () => {},
+    });
+    const error = await open().then(() => undefined, (e) => e);
+    return { error, minutes: minutes.reduce((a, b) => a + b, 0), left: ready.length };
+  };
+  const start = await waits(true, true, false, true, true, true, true);
+  expect(!start.error && start.minutes === RULE.everyMinutes && start.left === 1, "a run starts only after three good looks in a row");
+  const never = await waits(false);
+  expect(never.error instanceof TooBusy && never.minutes === RULE.giveUpMinutes, "and gives up after three hours");
+
+  const stuck = await look({ seconds: 0.1, run: async () => { throw Object.assign(new Error("too long"), { stuck: true }); } }).catch((e) => e);
+  expect(stuck.ready === false && stuck.wrong?.length === 24, "a browser that cannot start in time means too busy, and does not stop the run", String(stuck));
+  const fault = await look({ seconds: 0.1, run: async () => { throw new Error("no browser"); } }).catch((e) => e);
+  expect(fault instanceof Error, "any other fault in the rig still stops it");
+
+  const attempt = (name, files) => {
+    const a = new Attempt({ game: "catch", engine: "phaser", folder: join(temp, name) });
+    for (const [file, content] of Object.entries(files)) writeFileSync(join(a.work, file), content);
+    return a;
+  };
+  const good = readFileSync(join(solution("catch", "phaser"), "main.js"), "utf8");
+  const slow = attempt("slow", { "main.js": good });
+  slow.timeouts.push({ reply: 1, input: { command: "check" }, files: { "main.js": good } });
+  const error = await slow.finish("finished").then(() => undefined, (e) => e);
+  expect(error instanceof BusyComputer && !existsSync(join(temp, "slow/result.json")),
+    "an attempt does not count if a command hit a time limit, but finishes when it is repeated", String(error));
+  const endless = attempt("endless", { "main.js": "while (true) {}" });
+  const { output } = await endless.tool("run", { command: "check" });
+  const judged = await endless.judgeTimeouts().then(() => undefined, (e) => e);
+  expect(endless.timeouts.length === 1 && /too long/.test(output) && !judged, "an endless loop in the game itself counts", `${output} ${judged}`);
 }
 
 /** Agent code tries to get out. A control shows that each way out is real. */
@@ -285,7 +325,7 @@ function statistics() {
 }
 
 try {
-  const parts = { fairness, statistics, isolation, runners: () => runners({ expect, temp }), api: () => apiRunner({ expect, temp }), scoring };
+  const parts = { quiet, fairness, statistics, isolation, runners: () => runners({ expect, temp }), api: () => apiRunner({ expect, temp }), scoring };
   const chosen = process.argv.slice(2);
   for (const name of chosen) if (ALL.includes(name)) parts[name] = () => scoring([name]);
   for (const name of chosen) if (!(name in parts)) throw new Error(`There is no part called ${name}`);
