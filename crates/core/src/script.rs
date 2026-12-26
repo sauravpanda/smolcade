@@ -919,6 +919,11 @@ pub(crate) fn setup(
     Ok(lua)
 }
 
+/// How `state` shows an entity. No string in `state` may start like this.
+const ENTITY_MARKS: [&str; 2] = ["<entity ", "<removed entity "];
+
+/// `state` as JSON, for reports and the hash. Two different states never give the same
+/// JSON: what could be mistaken for something else is an error.
 fn to_json(value: &Value, path: &str, depth: usize) -> Result<Json, String> {
     if depth > STATE_DEPTH {
         return Err(format!(
@@ -932,14 +937,27 @@ fn to_json(value: &Value, path: &str, depth: usize) -> Result<Json, String> {
         Value::Number(n) => serde_json::Number::from_f64(*n)
             .map(Json::Number)
             .ok_or_else(|| format!("{path} is {n}, which is not a finite number"))?,
-        Value::String(s) => s.to_string_lossy().into(),
+        Value::String(s) => {
+            let text = readable(s, path)?;
+            if ENTITY_MARKS.iter().any(|mark| text.starts_with(mark)) {
+                return Err(format!(
+                    "{path} is {text:?}, which looks like an entity. Start it another way."
+                ));
+            }
+            text.into()
+        }
         Value::Table(t) => {
-            let len = t.raw_len();
             let entries: Vec<(Value, Value)> = t
                 .pairs()
                 .collect::<mlua::Result<_>>()
                 .map_err(|e| e.to_string())?;
-            if len > 0 && entries.len() == len {
+            // A list has the keys 1, 2, 3 and so on, without a gap. `#` can see past one.
+            let len = entries.len();
+            let in_list = |k: &Value| match k {
+                Value::Integer(i) => (1..=len as i64).contains(i),
+                _ => false,
+            };
+            if len > 0 && entries.iter().all(|(k, _)| in_list(k)) {
                 let items = (1..=len).map(|i| {
                     let v: Value = t.raw_get(i).map_err(|e| e.to_string())?;
                     to_json(&v, &format!("{path}[{i}]"), depth + 1)
@@ -949,8 +967,17 @@ fn to_json(value: &Value, path: &str, depth: usize) -> Result<Json, String> {
             let mut map = serde_json::Map::new();
             for (k, v) in entries {
                 let key = match &k {
-                    Value::String(s) => s.to_string_lossy(),
                     Value::Integer(i) => i.to_string(),
+                    Value::String(s) => {
+                        let key = readable(s, &format!("a key in {path}"))?;
+                        if key.parse::<i64>().is_ok_and(|i| i.to_string() == key) {
+                            return Err(format!(
+                                "{path} has the string \"{key}\" as a key, which looks like the \
+                                 number {key}. Use the number: tonumber(key)."
+                            ));
+                        }
+                        key
+                    }
                     _ => {
                         return Err(format!(
                             "{path} has a {} key; use strings or integers",
@@ -965,8 +992,8 @@ fn to_json(value: &Value, path: &str, depth: usize) -> Result<Json, String> {
         }
         Value::UserData(u) if u.is::<EntityRef>() => {
             let e = u.borrow::<EntityRef>().map_err(|e| e.to_string())?;
-            let gone = if e.removed.get() { " (removed)" } else { "" };
-            format!("{}{gone}", e.name).into()
+            let mark = ENTITY_MARKS[usize::from(e.removed.get())];
+            format!("{mark}{}>", e.name).into()
         }
         other => {
             return Err(format!(
@@ -975,6 +1002,14 @@ fn to_json(value: &Value, path: &str, depth: usize) -> Result<Json, String> {
             ));
         }
     })
+}
+
+/// A string from `state`, which must be text. Other bytes would all look the same.
+fn readable(s: &LuaString, path: &str) -> Result<String, String> {
+    let text = s.to_str().map_err(|_| {
+        format!("{path} is not text (UTF-8). Was it made with string.char or cut inside a letter?")
+    })?;
+    Ok(text.to_string())
 }
 
 /// Whether a place in an error is in a file of the game, not in the engine.
