@@ -1,0 +1,13 @@
+{
+  "name": "Sprites",
+  "size": [200, 100],
+  "font": "sans",
+  "image": "none.png",
+  "sprites": {
+    "ground": { "at": [0, 0], "size": [16, 16], "tile": [8, 8] },
+    "walker": { "at": [16, 0], "size": [16, 16], "frames": 12, "columns": 4 }
+  },
+  "entities": {
+    "ground": { "pos": [0, 0], "size": [200, 100], "sprite": "ground", "layer": -1000 }
+  }
+}
