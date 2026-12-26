@@ -36,6 +36,21 @@ export const GAMES = {
     pad: ["up", "down", "left", "right"],
     actions: [["a", "A"]],
   },
+  smolony: {
+    title: "Smolony",
+    about: "Gather, build, train and take the rival town center. A match lasts about 10 to 15 minutes.",
+    controls: [
+      ["Select", "Click a unit or building, or drag a box", "Tap or drag a box"],
+      ["Select all of a kind", "Double-click a unit", "Tap a unit twice"],
+      ["Walk, gather or attack", "Click where to go or what to use", "Tap"],
+      ["Build, train and ship", "Buttons below the map", "Buttons below the map"],
+      ["Place a building", "Press on the map to aim, let go to build", "Hold a finger on the map to aim, let go to build"],
+      ["Select the army", "Z or Space", "ARMY button"],
+      ["Select idle settlers", "X", "IDLE button"],
+    ],
+    pad: [],
+    actions: [],
+  },
   lawn: {
     title: "Lawn",
     about: "Mow the grass, or sow some more.",

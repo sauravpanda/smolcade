@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Time per tick</title>
+<!-- Times a game without input in this browser. Serve the repository and open
+     /experiments/smolony/ticktime.html?game=/games/smolony&ticks=6000&seed=1
+     For the crowd, write main.lua and crowd.lua, one after the other, to
+     target/smolony/crowd/main.lua, with game.json, and use game=/target/smolony/crowd
+     matches.mjs leaves folders with simulated players next to it. -->
+<pre id="out">Running...</pre>
+<script type="module">
+  import { loadGame } from "/crates/web/smolcade.js";
+  const query = new URLSearchParams(location.search);
+  const folder = query.get("game") ?? "/games/smolony";
+  const get = (path) => fetch(path, { cache: "no-store" });
+  const game = await loadGame(
+    await (await get("/target/wasm32-unknown-unknown/web/smolcade_web.wasm")).arrayBuffer(),
+    await (await get(`${folder}/game.json`)).text(),
+    await (await get(`${folder}/main.lua`)).text(),
+    BigInt(query.get("seed") ?? 1),
+  );
+  const times = { tick: [], scene: [], control: [] };
+  const time = (name, action) => {
+    const start = performance.now();
+    action();
+    times[name].push(performance.now() - start);
+  };
+  const ticks = Number(query.get("ticks") ?? 6000);
+  for (let i = 0; i < ticks; i++) {
+    time("tick", () => game.tick());
+    // The player asks for the scene once per frame.
+    time("scene", () => game.scene());
+    // The same small sum every time. Where this is slow, the machine was busy.
+    time("control", () => {
+      let sum = 0;
+      for (let k = 0; k < 400000; k++) sum += k % 7;
+      return sum;
+    });
+    if (i % 100 === 0) await new Promise((done) => setTimeout(done));
+  }
+  const lines = Object.entries(times).map(([name, list]) => {
+    list.sort((a, b) => a - b);
+    const at = (share) => list[Math.floor((list.length - 1) * share)].toFixed(2);
+    return `${name} ms: median ${at(0.5)}, 99% ${at(0.99)}, 99.9% ${at(0.999)}, worst ${at(1)}`;
+  });
+  document.getElementById("out").textContent = `Done, ${ticks} ticks\n${lines.join("\n")}`;
+</script>

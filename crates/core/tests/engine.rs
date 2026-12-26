@@ -794,6 +794,7 @@ fn walls_and_example_games_match_the_pinned_hashes() {
         ("tests/walls", 400, 0xd2ec_2950_f3c2_5b63),
         ("../../games/platformer", 3_000, 0x1ff1_66a9_8928_693d),
         ("../../games/shooter", 3_000, 0x5454_b520_538a_11e8),
+        ("../../games/smolony", 6_000, 0x9dc0_5d72_4fe7_3b15),
     ] {
         let got = play(folder, 1, ticks).hash().unwrap();
         assert_eq!(got, want, "{folder}: got {got:#018x}");

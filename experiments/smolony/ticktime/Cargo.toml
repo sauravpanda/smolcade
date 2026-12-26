@@ -1,0 +1,11 @@
+# Not part of the engine's workspace: it only measures.
+[package]
+name = "ticktime"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+smolcade-core = { path = "../../../crates/core" }
+
+[workspace]

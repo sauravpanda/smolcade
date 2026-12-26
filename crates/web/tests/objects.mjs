@@ -45,6 +45,7 @@ async function compare(folder, ticks) {
 await compare("games/lawn", 600);
 await compare("games/platformer", 600);
 await compare("games/shooter", 600);
+await compare("games/smolony", 1500);
 await compare("crates/core/tests/walls", 100);
 await compare("crates/core/tests/objects", 60);
 await compare("crates/core/tests/errors", 40);
