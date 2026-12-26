@@ -49,3 +49,4 @@ await compare("games/smolony", 1500);
 await compare("crates/core/tests/walls", 100);
 await compare("crates/core/tests/objects", 60);
 await compare("crates/core/tests/errors", 40);
+await compare("crates/core/tests/sprites", 100);

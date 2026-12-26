@@ -6,7 +6,7 @@
 // The default folder is replaced. Any other has to be new or empty. Stops if a
 // licence notice is missing. With --draft it goes on, for testing only, and the
 // notices page says what is missing.
-import { copyFile, mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GAMES } from "./games.js";
@@ -60,7 +60,8 @@ await writeFile(
 await writeFile(join(out, "notices.html"), notices);
 for (const name of folders) {
   await mkdir(join(out, "games", name), { recursive: true });
-  for (const file of ["game.json", "main.lua"]) {
+  const { image } = JSON.parse(await readFile(join(root, "games", name, "game.json"), "utf8"));
+  for (const file of ["game.json", "main.lua", ...(image ? [image] : [])]) {
     await copyFile(join(root, "games", name, file), join(out, "games", name, file));
   }
 }

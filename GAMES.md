@@ -17,9 +17,23 @@ examples form one complete game.
 }
 ```
 
-Entities need `pos` (top-left corner) and `size`. Optional: `velocity`, `color`, `visible`, `text`.
+Entities need `pos` (top-left corner) and `size`. Optional: `velocity`, `color`, `visible`, `text`, `layer`, `sprite`, `frame`.
 Y grows downward. Entities are drawn as rectangles in name order, later names on top (`a10` before `a2`).
 With `text`, only the text shows: above all rectangles, centred, `h` pixels tall or smaller to fit `w`.
+A higher `layer` (0 if not set) covers all of a lower one, text too. For a view from above, set it to `y`.
+
+For pictures, put one PNG file in the folder and name its parts in `game.json`. `at` and `size` are in image pixels:
+
+```json
+  "image": "art.png",
+  "sprites": {
+    "hero": { "at": [0, 0], "size": [32, 32], "frames": 8, "columns": 4 },
+    "grass": { "at": [0, 64], "size": [64, 64], "tile": [32, 32] }
+  },
+```
+
+An entity with `sprite = "hero"` shows it stretched to `w` by `h`. `frame` counts from 0, to the right and then down
+after `columns`. A sprite with `tile` repeats at that size in game pixels. `"font": "serif"` or `"sans"` changes all text.
 
 ## main.lua: what happens
 
@@ -74,7 +88,7 @@ if stop then state.vy = 0 end
 
 | API | Meaning |
 |---|---|
-| `entities.ball.x` | Read or set `x y w h vx vy color visible text` |
+| `entities.ball.x` | Read or set `x y w h vx vy color visible text layer sprite frame`. A new `sprite` starts at frame 0; `""` is a rectangle again |
 | `create(name, { x=, y=, w=, h= })` | Add an entity and return it. Also takes the other fields. Names must be unique; at most 1000 entities |
 | `remove(e)` | Remove an entity now. Using it afterwards is an error, but removing it again is not |
 | `exists(e)` | Is it still there? Takes an entity or a name |

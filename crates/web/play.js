@@ -15,7 +15,7 @@ const get = async (path) => {
 
 try {
   // Imported here, not at the top, so a file that fails to load is reported.
-  const [{ addButtons }, { ALL_BUTTONS, GAMES }, { GAMES_FOLDER, WASM }, { play }, { loadGame }] =
+  const [{ addButtons }, { ALL_BUTTONS, GAMES }, { GAMES_FOLDER, WASM }, { loadArt, play }, { loadGame }] =
     await Promise.all([
       import("./buttons.js"),
       import("./games.js"),
@@ -31,10 +31,14 @@ try {
     get(`${GAMES_FOLDER}${name}/main.lua`).then((response) => response.text()),
   ]);
   const game = await loadGame(wasm, json, lua);
+  const art = await loadArt(
+    JSON.parse(json),
+    (file) => new URL(`${GAMES_FOLDER}${name}/${file}`, import.meta.url),
+  );
   const title = game.scene().name;
   document.title = `${title} - Smolcade`;
   byId("screen").setAttribute("aria-label", title);
-  const press = play(game, byId("stage"), byId("screen"), showError);
+  const press = play(game, art, byId("stage"), byId("screen"), showError);
   const buttons = Object.hasOwn(GAMES, name) ? GAMES[name] : ALL_BUTTONS;
   addButtons({ pad: byId("pad"), actions: byId("actions") }, buttons, press);
 } catch (error) {

@@ -792,6 +792,7 @@ fn move_never_jumps_or_ends_inside_a_wall() {
 fn walls_and_example_games_match_the_pinned_hashes() {
     for (folder, ticks, want) in [
         ("tests/walls", 400, 0xd2ec_2950_f3c2_5b63),
+        ("tests/sprites", 400, 0x64b7_6b94_0b9b_54e1),
         ("../../games/platformer", 3_000, 0x1ff1_66a9_8928_693d),
         ("../../games/shooter", 3_000, 0x5454_b520_538a_11e8),
         ("../../games/smolony", 6_000, 0x9dc0_5d72_4fe7_3b15),
@@ -912,4 +913,77 @@ fn caught_errors_can_be_raised_again() {
         error.starts_with("main.lua:2: Unknown entity `bal`"),
         "{error}"
     );
+}
+
+const SPRITES: &str = r##"{"name": "t", "size": [80, 40], "image": "art.png",
+    "sprites": {"tree": {"at": [0, 0], "size": [8, 8], "frames": 4, "columns": 2},
+                "grass": {"at": [16, 0], "size": [8, 8], "tile": [4, 4]}},
+    "entities": {"a": {"pos": [0, 0], "size": [80, 40], "sprite": "grass", "layer": -1}}}"##;
+
+#[test]
+fn layers_set_what_covers_what() {
+    let lua = r#"
+        create("z", { x = 0, y = 0, w = 40, h = 20, layer = 2 })
+        create("b", { x = 0, y = 0, w = 80, h = 40, text = "HI", layer = 1 })
+        create("c", { x = 0, y = 0, w = 80, h = 40, layer = 1 })
+        entities.a.x = 0
+        function update() end"#;
+    let mut game = Game::new(SPRITES, lua, 1).unwrap();
+    let order = |game: &Game| {
+        let world = game.world();
+        let names: Vec<_> = world.drawn().into_iter().map(|(n, _)| n.clone()).collect();
+        names.concat()
+    };
+    // Text comes last within its layer, but the next layer covers it.
+    assert_eq!(order(&game), "acbz");
+    let zero = "create('b', { x = 0, y = 0, w = 1, h = 1, layer = -0.0 }) entities.a.layer = 0
+        function update() end";
+    assert_eq!(order(&Game::new(SPRITES, zero, 1).unwrap()), "ab");
+    game.tick(Input::default()).unwrap();
+    assert!(game.world().ascii(20).starts_with("zzzzzzzzzz"));
+}
+
+#[test]
+fn sprites_are_checked_when_they_are_set() {
+    let run = |code: &str| {
+        let lua = format!("local a = entities.a\n{code}\nfunction update() end");
+        Game::new(SPRITES, &lua, 1).err().map(|e| e.0)
+    };
+    assert_eq!(
+        run(
+            r#"a.sprite = "tree" a.frame = 3 a.sprite = "grass" assert(a.frame == 0) a.sprite = """#
+        ),
+        None
+    );
+    for (code, want) in [
+        (
+            r#"a.sprite = "tre""#,
+            "Unknown sprite `tre`. Did you mean `tree`?",
+        ),
+        (
+            r#"a.sprite = "tree" a.frame = 4"#,
+            "Sprite `tree` has no frame 4. Its frames are 0 to 3.",
+        ),
+        (r#"a.frame = 0.5"#, "must be a whole number from 0"),
+        (
+            r#"a.sprite = "" a.frame = 0"#,
+            "has no sprite. Set `sprite` first.",
+        ),
+    ] {
+        let error = run(code).unwrap();
+        assert!(error.contains(want), "{error}");
+    }
+    let json = SPRITES.replace("\"image\": \"art.png\",", "");
+    let error = Game::new(&json, "function update() end", 1).err().unwrap();
+    assert!(
+        error.0.contains("`image` and `sprites` go together"),
+        "{error}"
+    );
+}
+
+#[test]
+fn sprites_know_how_far_they_reach() {
+    let game = Game::new(SPRITES, "function update() end", 1).unwrap();
+    assert_eq!(game.world().sprites["tree"].end(), [16, 16]);
+    assert_eq!(game.world().sprites["grass"].end(), [24, 8]);
 }

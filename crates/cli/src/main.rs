@@ -1,4 +1,4 @@
-use smolcade_core::{Error, Game, Input, list_names};
+use smolcade_core::{Error, Game, Input, World, list_names};
 use std::{io::Write, path::Path, process::ExitCode};
 
 /// Like println, but tolerates a closed pipe, as in `smolcade sim ... | head`.
@@ -60,9 +60,39 @@ fn check(dir: &str) -> Result<(), Error> {
         game.tick(Input::default())?;
     }
     game.hash()?;
+    check_image(dir, &game.world())?;
     out!("ok: {} loads and runs", game.world().name);
     out!("The screen after 60 ticks without input:");
     out!("{}", game.world().ascii(COLUMNS).trim_end());
+    Ok(())
+}
+
+/// The engine never opens the image, so a wrong name or sprite would only show in
+/// the browser.
+fn check_image(dir: &str, world: &World) -> Result<(), Error> {
+    if world.image.is_empty() {
+        return Ok(());
+    }
+    let path = Path::new(dir).join(&world.image);
+    let bytes = std::fs::read(&path).map_err(|e| Error(format!("{}: {e}", path.display())))?;
+    // A PNG file starts with a signature, and then its width and height at byte 16.
+    let number = |at: usize| {
+        let bytes = bytes.get(at..at + 4)?;
+        Some(u64::from(u32::from_be_bytes(bytes.try_into().ok()?)))
+    };
+    let size = number(16).zip(number(20));
+    let Some((w, h)) = size.filter(|_| bytes.starts_with(b"\x89PNG\r\n\x1a\n")) else {
+        return Err(Error(format!("{} is not a PNG image", path.display())));
+    };
+    for (name, sprite) in &world.sprites {
+        let [right, bottom] = sprite.end();
+        if right > w || bottom > h {
+            return Err(Error(format!(
+                "game.json: sprite `{name}` reaches to {right},{bottom}, but {} is {w} by {h} pixels",
+                world.image
+            )));
+        }
+    }
     Ok(())
 }
 

@@ -1,7 +1,7 @@
 use crate::{
     Error,
     suggest::hint,
-    world::{BUTTONS, Entity, Input, World, check_color, parse_buttons},
+    world::{BUTTONS, Entity, Input, Sprite, World, check_color, check_sprite, parse_buttons},
 };
 use mlua::{
     AnyUserData, Function, HookTriggers, Lua, LuaOptions, LuaString, MetaMethod, StdLib, Table,
@@ -10,13 +10,17 @@ use mlua::{
 use serde_json::Value as Json;
 use std::{
     cell::{Cell, RefCell},
+    collections::BTreeMap,
     rc::Rc,
 };
 
 type Shared = Rc<RefCell<World>>;
 type Unary = fn(f64) -> f64;
 
-const FIELDS: [&str; 9] = ["x", "y", "w", "h", "vx", "vy", "color", "visible", "text"];
+/// `sprite` comes before `frame`, because setting it starts at frame 0.
+const FIELDS: [&str; 12] = [
+    "x", "y", "w", "h", "vx", "vy", "color", "visible", "text", "sprite", "frame", "layer",
+];
 const HOOK_INTERVAL: u32 = 10_000;
 /// Lua instructions allowed per tick, in units of HOOK_INTERVAL.
 const TICK_BUDGET: u32 = 500;
@@ -73,6 +77,9 @@ impl UserData for EntityRef {
                 "visible" => Value::Boolean(e.visible),
                 "color" => Value::String(lua.create_string(&e.color)?),
                 "text" => Value::String(lua.create_string(&e.text)?),
+                "sprite" => Value::String(lua.create_string(&e.sprite)?),
+                "frame" => Value::Integer(e.frame.into()),
+                "layer" => Value::Number(e.layer),
                 _ => return err(unknown_field(&this.name, &key)),
             })
         });
@@ -80,18 +87,24 @@ impl UserData for EntityRef {
             MetaMethod::NewIndex,
             |_, this, (key, value): (String, Value)| {
                 this.check()?;
-                let mut world = this.world.borrow_mut();
+                let world = &mut *this.world.borrow_mut();
                 let e = world
                     .entities
                     .get_mut(&this.name)
                     .expect("a handle that is not removed has an entity");
-                set_field(e, &this.name, &key, &value)
+                set_field(e, &world.sprites, &this.name, &key, &value)
             },
         );
     }
 }
 
-fn set_field(e: &mut Entity, name: &str, key: &str, value: &Value) -> mlua::Result<()> {
+fn set_field(
+    e: &mut Entity,
+    sprites: &BTreeMap<String, Sprite>,
+    name: &str,
+    key: &str,
+    value: &Value,
+) -> mlua::Result<()> {
     let bad = |want: &str| {
         let got = match value {
             Value::Number(n) => n.to_string(),
@@ -106,6 +119,36 @@ fn set_field(e: &mut Entity, name: &str, key: &str, value: &Value) -> mlua::Resu
         "h" => &mut e.h,
         "vx" => &mut e.vx,
         "vy" => &mut e.vy,
+        "layer" => &mut e.layer,
+        "sprite" => match value {
+            Value::String(s) => {
+                let sprite = s.to_str()?.to_string();
+                if !sprite.is_empty() {
+                    check_sprite(sprites, &sprite, 0).map_err(mlua::Error::runtime)?;
+                }
+                (e.sprite, e.frame) = (sprite, 0);
+                return Ok(());
+            }
+            _ => return bad("the name of a sprite, or \"\" for a rectangle"),
+        },
+        "frame" => {
+            let frame = match value {
+                Value::Integer(i) => u32::try_from(*i).ok(),
+                Value::Number(n) if n.fract() == 0.0 && (0.0..1e9).contains(n) => Some(*n as u32),
+                _ => None,
+            };
+            let Some(frame) = frame else {
+                return bad("a whole number from 0");
+            };
+            if e.sprite.is_empty() {
+                return err(format!(
+                    "entities.{name} has no sprite. Set `sprite` first."
+                ));
+            }
+            check_sprite(sprites, &e.sprite, frame).map_err(mlua::Error::runtime)?;
+            e.frame = frame;
+            return Ok(());
+        }
         "visible" => match value {
             Value::Boolean(b) => {
                 e.visible = *b;
@@ -219,7 +262,11 @@ fn entity(value: &Value) -> Option<UserDataRef<EntityRef>> {
 }
 
 /// The entity described by `create(name, fields)`.
-fn new_entity(name: &str, fields: &Table) -> mlua::Result<Entity> {
+fn new_entity(
+    sprites: &BTreeMap<String, Sprite>,
+    name: &str,
+    fields: &Table,
+) -> mlua::Result<Entity> {
     let mut unknown = vec![];
     for pair in fields.pairs::<Value, Value>() {
         match pair?.0 {
@@ -242,7 +289,7 @@ fn new_entity(name: &str, fields: &Table) -> mlua::Result<Entity> {
                 ));
             }
             Value::Nil => {}
-            value => set_field(&mut e, name, key, &value)?,
+            value => set_field(&mut e, sprites, name, key, &value)?,
         }
     }
     if e.w < 0.0 || e.h < 0.0 {
@@ -298,7 +345,7 @@ fn add_entity_api(lua: &Lua, world: &Shared) -> mlua::Result<()> {
                     ));
                 }
             }
-            let e = new_entity(&name, fields)?;
+            let e = new_entity(&list.world.borrow().sprites, &name, fields)?;
             let handle = list.handle(lua, &name)?;
             list.world.borrow_mut().entities.insert(name, e);
             Ok(handle)

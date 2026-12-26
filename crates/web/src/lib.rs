@@ -84,13 +84,13 @@ pub extern "C" fn tick(buttons: u8, pointing: bool, x: f64, y: f64) -> bool {
     })
 }
 
-/// Leaves what to draw in the text buffer, as JSON. Entities are an array in
-/// name order, because JavaScript would reorder an object with numeric names.
+/// Leaves what to draw in the text buffer, as JSON. Entities are an array of those
+/// that can be seen, in the order in which to draw them.
 #[unsafe(no_mangle)]
 pub extern "C" fn scene() -> bool {
     run(|player| {
         let world = loaded(player)?.world();
-        let entities: Vec<_> = world.entities.values().collect();
+        let entities: Vec<_> = world.drawn().into_iter().map(|(_, e)| e).collect();
         let scene = json!({
             "name": world.name,
             "size": world.size,
