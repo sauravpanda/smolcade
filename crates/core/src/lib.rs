@@ -5,7 +5,7 @@ mod script;
 mod suggest;
 mod world;
 
-pub use script::{Game, TestResult};
+pub use script::{Game, ReadFile, TestResult};
 pub use suggest::list_names;
 pub use world::{BUTTONS, Entity, Font, Input, Sprite, World, parse_buttons};
 

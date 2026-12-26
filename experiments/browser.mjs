@@ -10,14 +10,15 @@ import { GAMES, playGame } from "./games.js";
 import { compare, nativeHashes, root } from "./native.mjs";
 
 const wasm = readFileSync(root + "target/wasm32-unknown-unknown/web/smolcade_web.wasm");
+const read = (path) => readFileSync(root + path, "utf8");
 const files = {};
 for (const { folder } of GAMES) {
-  files[folder] ??= ["game.json", "main.lua"].map((f) => readFileSync(`${root}${folder}/${f}`, "utf8"));
+  files[folder] ??= ["game.json", "main.lua"].map((f) => read(`${folder}/${f}`));
 }
 
 const native = nativeHashes(GAMES);
 const browser = [];
-for (const game of GAMES) browser.push(await playGame(loadGame, wasm, files, game));
+for (const game of GAMES) browser.push(await playGame(loadGame, wasm, files, read, game));
 
 const { ok, lines } = compare(GAMES, await native, browser);
 console.log(lines.join("\n"));

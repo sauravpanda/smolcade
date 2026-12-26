@@ -39,3 +39,42 @@ fn check_finds_a_missing_or_too_small_image() {
     fs::write(&image, png(34, 16)).unwrap();
     assert_eq!(check(&folder), Ok(()));
 }
+
+#[test]
+fn games_can_have_several_files() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("files");
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(&folder).unwrap();
+    let write = |file: &str, text: &[u8]| fs::write(folder.join(file), text).unwrap();
+    write(
+        "game.json",
+        br#"{"name": "t", "size": [80, 40], "entities": {}}"#,
+    );
+    write(
+        "main.lua",
+        b"local units = require('units')\nfunction update() end",
+    );
+    write("map.lua", b"");
+    let error = check(&folder).unwrap_err();
+    let want = "main.lua:1: require(\"units\"): there is no file units.lua in the game's folder. \
+                It has: map.lua";
+    assert!(error.contains(want), "{error}");
+    // The same on every system, also where the file system ignores case.
+    write("Units.lua", b"");
+    assert!(
+        check(&folder)
+            .unwrap_err()
+            .contains("It has: Units.lua, map.lua")
+    );
+    fs::remove_file(folder.join("Units.lua")).unwrap();
+    write("units.lua", b"return {}");
+    // Files that the game does not ask for do not matter.
+    write("notes.lua", b"\xff not Lua");
+    assert_eq!(check(&folder), Ok(()));
+    write("units.lua", b"\xff");
+    let error = check(&folder).unwrap_err();
+    assert!(
+        error.contains("units.lua: stream did not contain valid UTF-8"),
+        "{error}"
+    );
+}

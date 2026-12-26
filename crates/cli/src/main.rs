@@ -1,5 +1,5 @@
-use smolcade_core::{Error, Game, Input, World, list_names};
-use std::{io::Write, path::Path, process::ExitCode};
+use smolcade_core::{Error, Game, Input, ReadFile, World, list_names};
+use std::{collections::BTreeMap, io::Write, path::Path, process::ExitCode, rc::Rc};
 
 /// Like println, but tolerates a closed pipe, as in `smolcade sim ... | head`.
 macro_rules! out {
@@ -50,8 +50,38 @@ fn read(dir: &str, file: &str) -> Result<String, Error> {
     std::fs::read_to_string(&path).map_err(|e| Error(format!("{}: {e}", path.display())))
 }
 
+/// The Lua files that main.lua can `require`. Read once, so that every test sees the
+/// same ones, and listed, so that `Units` does not find units.lua on some systems only.
+fn lua_files(dir: &str) -> Result<ReadFile, Error> {
+    let failed = |e| Error(format!("{dir}: {e}"));
+    let mut files = BTreeMap::new();
+    for entry in std::fs::read_dir(dir).map_err(failed)? {
+        let name = entry.map_err(failed)?.file_name();
+        if let Some(name) = name.to_str()
+            && name.ends_with(".lua")
+            && !["main.lua", "tests.lua"].contains(&name)
+        {
+            files.insert(name.to_string(), read(dir, name));
+        }
+    }
+    Ok(Rc::new(move |file: &str| {
+        files.get(file).cloned().unwrap_or_else(|| {
+            let others = list_names(files.keys().map(String::as_str));
+            let others = if others.is_empty() {
+                String::new()
+            } else {
+                format!(". It has: {others}")
+            };
+            Err(Error(format!(
+                "there is no file {file} in the game's folder{others}"
+            )))
+        })
+    }))
+}
+
 fn load(dir: &str, seed: u64) -> Result<Game, Error> {
-    Game::new(&read(dir, "game.json")?, &read(dir, "main.lua")?, seed)
+    let (json, main) = (read(dir, "game.json")?, read(dir, "main.lua")?);
+    Game::with_files(&json, &main, lua_files(dir)?, seed)
 }
 
 fn check(dir: &str) -> Result<(), Error> {
@@ -101,6 +131,7 @@ fn test(dir: &str) -> Result<(), Error> {
         &read(dir, "game.json")?,
         &read(dir, "main.lua")?,
         &read(dir, "tests.lua")?,
+        &lua_files(dir)?,
     )?;
     for r in &results {
         match &r.outcome {
