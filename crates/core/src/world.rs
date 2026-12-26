@@ -115,7 +115,7 @@ fn yes() -> bool {
     true
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Entity {
     pub x: f64,
     pub y: f64,
@@ -163,7 +163,7 @@ impl Entity {
 
 /// Input for one tick. `buttons` has one bit per entry of [`BUTTONS`].
 /// `pointer` is in game pixels and may lie outside the screen.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Input {
     pub buttons: u8,
     pub pointer: Option<(f64, f64)>,
@@ -485,6 +485,19 @@ impl Input {
             }
         }
         Ok(input)
+    }
+}
+
+/// Writes what `Input::parse` reads.
+impl std::fmt::Display for Input {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let held = (0..BUTTONS.len()).filter(|i| self.buttons & 1 << i != 0);
+        let mut parts: Vec<String> = held.map(|i| BUTTONS[i].to_string()).collect();
+        parts.extend(self.pointer.map(|(x, y)| format!("@{x},{y}")));
+        if parts.is_empty() {
+            parts.push("none".into());
+        }
+        f.write_str(&parts.join("+"))
     }
 }
 

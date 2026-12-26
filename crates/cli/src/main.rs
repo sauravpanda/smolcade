@@ -1,4 +1,4 @@
-use smolcade_core::{Error, Game, Input, ReadFile, World, list_names};
+use smolcade_core::{Error, Game, Input, Player, ReadFile, World, list_names};
 use std::{collections::BTreeMap, io::Write, path::Path, process::ExitCode, rc::Rc};
 
 /// Like println, but tolerates a closed pipe, as in `smolcade sim ... | head`.
@@ -18,6 +18,11 @@ smolcade sim <game> [options]    Run headless and print what happened
   --ticks N        Ticks to run, 60 per second (default 600)
   --input SCRIPT   What is held, and for how many ticks, e.g.
                    up:60,none:30,down+a:10 or a touch at x,y: @160,90:60
+  --player FILE    A Lua script that plays instead: its play() sees the game and
+                   returns what to hold and for how many ticks. With --json the
+                   report has that `input`, to run again with --input
+  --skill NAME     Text for the player's global `skill`, to make one script play
+                   in several ways
   --seed N         Random seed (default 1)
   --every N        Also report every N ticks
   --ascii          Draw the final screen as text
@@ -82,6 +87,18 @@ fn lua_files(dir: &str) -> Result<ReadFile, Error> {
 fn load(dir: &str, seed: u64) -> Result<Game, Error> {
     let (json, main) = (read(dir, "game.json")?, read(dir, "main.lua")?);
     Game::with_files(&json, &main, lua_files(dir)?, seed)
+}
+
+/// A script that plays the game. It can be in any folder, and `require` finds the
+/// files of the game.
+fn load_player(dir: &str, path: &str, skill: &str, seed: u64) -> Result<Player, Error> {
+    let name = Path::new(path).file_name().and_then(|name| name.to_str());
+    let Some(name) = name.filter(|name| name.ends_with(".lua")) else {
+        return Err(Error(format!("--player needs a Lua file, got {path}")));
+    };
+    let source = std::fs::read_to_string(path).map_err(|e| Error(format!("{path}: {e}")))?;
+    let json = read(dir, "game.json")?;
+    Player::new(&json, name, &source, skill, lua_files(dir)?, seed)
 }
 
 fn check(dir: &str) -> Result<(), Error> {
@@ -160,7 +177,7 @@ fn indent(text: &str) -> String {
 fn sim(dir: &str, options: &[&str]) -> Result<(), Error> {
     let (mut ticks, mut seed, mut every) = (600u64, 1u64, 0u64);
     let (mut ascii, mut json) = (false, false);
-    let mut script = vec![];
+    let (mut script, mut player, mut skill) = (None, None, None);
     let mut options = options.iter();
     while let Some(option) = options.next() {
         let mut value = || {
@@ -172,19 +189,42 @@ fn sim(dir: &str, options: &[&str]) -> Result<(), Error> {
             "--ticks" => ticks = number(value()?)?,
             "--seed" => seed = number(value()?)?,
             "--every" => every = number(value()?)?,
-            "--input" => script = parse_script(value()?)?,
+            "--input" => script = Some(parse_script(value()?)?),
+            "--player" => player = Some(value()?),
+            "--skill" => skill = Some(value()?),
             "--ascii" => ascii = true,
             "--json" => json = true,
             _ => return Err(Error(format!("Unknown option {option}\n{USAGE}"))),
         }
     }
+    if script.is_some() && player.is_some() {
+        return Err(Error("Use either --input or --player, not both.".into()));
+    }
+    if skill.is_some() && player.is_none() {
+        return Err(Error("--skill needs --player.".into()));
+    }
     let mut game = load(dir, seed)?;
+    let mut player = player
+        .map(|file| load_player(dir, file, skill.copied().unwrap_or_default(), seed))
+        .transpose()?;
     let mut held = script
         .into_iter()
+        .flatten()
         .flat_map(|(input, n)| std::iter::repeat_n(input, n));
+    let mut played: Vec<(Input, u64)> = vec![];
     for tick in 1..=ticks {
-        game.tick(held.next().unwrap_or_default())
-            .map_err(|e| Error(format!("tick {tick}: {e}")))?;
+        let failed = |e| Error(format!("tick {tick}: {e}"));
+        let input = match &mut player {
+            Some(player) => player.next(&game).map_err(failed)?,
+            None => held.next().unwrap_or_default(),
+        };
+        if player.is_some() {
+            match played.last_mut() {
+                Some((last, count)) if *last == input => *count += 1,
+                _ => played.push((input, 1)),
+            }
+        }
+        game.tick(input).map_err(failed)?;
         if every > 0 && tick % every == 0 && tick != ticks && !json {
             report(&game)?;
         }
@@ -194,13 +234,15 @@ fn sim(dir: &str, options: &[&str]) -> Result<(), Error> {
     }
     if json {
         let world = game.world();
-        out!(
-            "{}",
-            serde_json::json!({
-                "tick": world.tick, "hash": format!("{:016x}", game.hash()?),
-                "entities": world.entities, "state": game.state()?, "events": world.events,
-            })
-        );
+        let mut report = serde_json::json!({
+            "tick": world.tick, "hash": format!("{:016x}", game.hash()?),
+            "entities": world.entities, "state": game.state()?, "events": world.events,
+        });
+        if player.is_some() {
+            let steps: Vec<String> = played.iter().map(|(i, n)| format!("{i}:{n}")).collect();
+            report["input"] = steps.join(",").into();
+        }
+        out!("{report}");
     } else {
         report(&game)?;
         for (tick, name) in &game.world().events {

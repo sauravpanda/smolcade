@@ -15,7 +15,7 @@ use std::{
     rc::Rc,
 };
 
-type Shared = Rc<RefCell<World>>;
+pub(crate) type Shared = Rc<RefCell<World>>;
 type Unary = fn(f64) -> f64;
 
 /// Returns the text of a file such as `units.lua` in the game's folder, or an error
@@ -28,12 +28,14 @@ const FIELDS: [&str; 12] = [
 ];
 const HOOK_INTERVAL: u32 = 10_000;
 /// Lua instructions allowed per tick, in units of HOOK_INTERVAL.
-const TICK_BUDGET: u32 = 500;
+pub(crate) const TICK_BUDGET: u32 = 500;
 const MEMORY_LIMIT: usize = 64 * 1024 * 1024;
 /// `create` refuses to go past this many entities, so a leak shows up early.
 const ENTITY_LIMIT: usize = 1000;
 /// Longest name for `require`. Lua cuts the names of files in errors after 59 characters.
 const FILE_NAME_LIMIT: usize = 50;
+/// How deep tables in `state` can go.
+pub(crate) const STATE_DEPTH: usize = 16;
 /// Longest `state` shown with a failed test, in characters.
 const STATE_SHOWN: usize = 1000;
 
@@ -50,7 +52,7 @@ extern "C" fn smolcade_pow(x: f64, y: f64) -> f64 {
 /// Handle given to scripts, so every field access can be checked. Each entity
 /// has one handle at most (see `Entities`), so scripts can compare handles and
 /// use them as table keys.
-struct EntityRef {
+pub(crate) struct EntityRef {
     name: String,
     world: Shared,
     removed: Cell<bool>,
@@ -204,7 +206,7 @@ fn unknown_field(entity: &str, key: &str) -> String {
 }
 
 /// The `entities` global. `handles` maps names to the handles made so far.
-struct Entities {
+pub(crate) struct Entities {
     world: Shared,
     handles: Table,
 }
@@ -222,6 +224,29 @@ impl Entities {
         })?;
         self.handles.raw_set(name, &handle)?;
         Ok(handle)
+    }
+
+    /// Marks the handles of entities that are gone as removed.
+    pub(crate) fn forget(&self, names: &[String]) -> mlua::Result<()> {
+        for name in names {
+            if let Some(handle) = self.handles.raw_get::<Option<AnyUserData>>(name.as_str())? {
+                handle.borrow::<EntityRef>()?.removed.set(true);
+                self.handles.raw_set(name.as_str(), Value::Nil)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// This side's handle for one of another game with the same entities.
+    pub(crate) fn copy_handle(&self, lua: &Lua, other: &EntityRef) -> mlua::Result<AnyUserData> {
+        if !other.removed.get() {
+            return self.handle(lua, &other.name);
+        }
+        lua.create_userdata(EntityRef {
+            name: other.name.clone(),
+            world: self.world.clone(),
+            removed: Cell::new(true),
+        })
     }
 }
 
@@ -455,7 +480,7 @@ fn add_entity_api(lua: &Lua, world: &Shared) -> mlua::Result<()> {
 }
 
 /// The game's other files, for `require`.
-struct Files {
+pub(crate) struct Files {
     read: ReadFile,
     /// Files are only read while the game loads. The browser cannot wait for one later.
     open: Cell<bool>,
@@ -465,6 +490,14 @@ struct Files {
 }
 
 impl Files {
+    pub(crate) fn new(read: ReadFile) -> Files {
+        Files {
+            read,
+            open: Cell::new(false),
+            failed: RefCell::default(),
+        }
+    }
+
     /// For `require` in prelude.lua: compiles `name`.lua, without running it.
     fn compile(&self, lua: &Lua, name: &Value) -> mlua::Result<Function> {
         let Value::String(name) = name else {
@@ -504,7 +537,7 @@ impl Files {
     }
 
     /// Runs one of the two files that the engine starts itself, and those it requires.
-    fn run(&self, lua: &Lua, source: &str, file: &str) -> Result<(), Error> {
+    pub(crate) fn run(&self, lua: &Lua, source: &str, file: &str) -> Result<(), Error> {
         self.open.set(true);
         let result = chunk(lua, source, file).exec();
         self.open.set(false);
@@ -521,8 +554,8 @@ fn chunk<'a>(lua: &Lua, source: &'a str, file: &str) -> Chunk<'a> {
 
 /// A running game.
 pub struct Game {
-    lua: Lua,
-    world: Shared,
+    pub(crate) lua: Lua,
+    pub(crate) world: Shared,
     budget: Rc<Cell<u32>>,
     files: Rc<Files>,
 }
@@ -551,11 +584,7 @@ impl Game {
     ) -> Result<Game, Error> {
         let world = Rc::new(RefCell::new(World::parse(game_json, seed)?));
         let budget = Rc::new(Cell::new(TICK_BUDGET));
-        let files = Rc::new(Files {
-            read,
-            open: Cell::new(false),
-            failed: RefCell::default(),
-        });
+        let files = Rc::new(Files::new(read));
         let lua = setup(&world, &budget, &files).map_err(|e| lua_error(&e))?;
         files.run(&lua, main_lua, "main.lua")?;
         match lua.globals().raw_get::<Value>("update") {
@@ -703,7 +732,11 @@ fn advance(lua: &Lua, world: &Shared, budget: &Cell<u32>, input: Input) -> mlua:
     Ok(())
 }
 
-fn setup(world: &Shared, budget: &Rc<Cell<u32>>, files: &Rc<Files>) -> mlua::Result<Lua> {
+pub(crate) fn setup(
+    world: &Shared,
+    budget: &Rc<Cell<u32>>,
+    files: &Rc<Files>,
+) -> mlua::Result<Lua> {
     let lua = Lua::new_with(
         StdLib::MATH | StdLib::TABLE | StdLib::STRING | StdLib::UTF8,
         LuaOptions::default(),
@@ -887,7 +920,7 @@ fn setup(world: &Shared, budget: &Rc<Cell<u32>>, files: &Rc<Files>) -> mlua::Res
 }
 
 fn to_json(value: &Value, path: &str, depth: usize) -> Result<Json, String> {
-    if depth > 16 {
+    if depth > STATE_DEPTH {
         return Err(format!(
             "{path} is nested too deeply. Does it contain itself?"
         ));
@@ -950,7 +983,7 @@ fn is_lua_file(name: &str) -> bool {
 }
 
 /// Keeps the message and position, drops Lua's traceback.
-fn lua_error(e: &mlua::Error) -> Error {
+pub(crate) fn lua_error(e: &mlua::Error) -> Error {
     let text = match e {
         mlua::Error::CallbackError { traceback, cause } => {
             let mut cause = cause.as_ref();
