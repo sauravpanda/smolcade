@@ -21,7 +21,7 @@
     const hashes = [];
     const start = performance.now();
     for (const game of GAMES) {
-      hashes.push(await playGame(loadGame, wasm, files, game));
+      hashes.push(await playGame(loadGame, wasm, files, (path) => get(`/${path}`, "text"), game));
       if (hashes.length % 10 === 0) {
         out.textContent = `${hashes.length} of ${GAMES.length} games`;
         await new Promise((resolve) => setTimeout(resolve));

@@ -53,8 +53,9 @@ function parse(held) {
 }
 
 // Plays one game in the browser build and returns its state hash.
-export async function playGame(loadGame, wasm, files, { folder, ticks, seed, steps }) {
-  const game = await loadGame(wasm, ...files[folder], BigInt(seed));
+// `readFile` gets a path such as games/pong/units.lua, for games with several files.
+export async function playGame(loadGame, wasm, files, readFile, { folder, ticks, seed, steps }) {
+  const game = await loadGame(wasm, ...files[folder], BigInt(seed), (file) => readFile(`${folder}/${file}`));
   const inputs = steps.flatMap(([held, count]) => Array(count).fill(parse(held)));
   for (let t = 0; t < ticks; t++) game.tick(...(inputs[t] ?? [0, null]));
   return game.hash();

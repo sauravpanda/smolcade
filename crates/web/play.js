@@ -30,7 +30,13 @@ try {
     get(`${GAMES_FOLDER}${name}/game.json`).then((response) => response.text()),
     get(`${GAMES_FOLDER}${name}/main.lua`).then((response) => response.text()),
   ]);
-  const game = await loadGame(wasm, json, lua);
+  const readFile = async (file) => {
+    const response = await fetch(new URL(`${GAMES_FOLDER}${name}/${file}`, import.meta.url));
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`Could not load ${file}: HTTP ${response.status}`);
+    return response.text();
+  };
+  const game = await loadGame(wasm, json, lua, 1n, readFile);
   const art = await loadArt(
     JSON.parse(json),
     (file) => new URL(`${GAMES_FOLDER}${name}/${file}`, import.meta.url),

@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { GAMES } from "./games.js";
 import { collectNotices } from "./notices.mjs";
 import { WASM } from "./paths.js";
+import { loadGame } from "./smolcade.js";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const root = resolve(here, "../..");
@@ -58,10 +59,19 @@ await writeFile(
   'export const WASM = "smolcade_web.wasm";\nexport const GAMES_FOLDER = "games/";\nexport const NOTICES = "notices.html";\n',
 );
 await writeFile(join(out, "notices.html"), notices);
+const wasm = await readFile(join(here, WASM));
 for (const name of folders) {
   await mkdir(join(out, "games", name), { recursive: true });
-  const { image } = JSON.parse(await readFile(join(root, "games", name, "game.json"), "utf8"));
-  for (const file of ["game.json", "main.lua", ...(image ? [image] : [])]) {
+  const read = (file) => readFile(join(root, "games", name, file), "utf8");
+  const [json, lua] = await Promise.all([read("game.json"), read("main.lua")]);
+  const { image } = JSON.parse(json);
+  const files = ["game.json", "main.lua", ...(image ? [image] : [])];
+  // Loading the game shows which other Lua files it needs.
+  await loadGame(wasm, json, lua, 1n, (file) => {
+    files.push(file);
+    return read(file);
+  });
+  for (const file of files) {
     await copyFile(join(root, "games", name, file), join(out, "games", name, file));
   }
 }

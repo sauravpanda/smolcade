@@ -6,6 +6,7 @@ use crate::{
 use mlua::{
     AnyUserData, Function, HookTriggers, Lua, LuaOptions, LuaString, MetaMethod, StdLib, Table,
     UserData, UserDataMethods, UserDataRef, Value, VmState,
+    chunk::{Chunk, ChunkMode},
 };
 use serde_json::Value as Json;
 use std::{
@@ -17,6 +18,10 @@ use std::{
 type Shared = Rc<RefCell<World>>;
 type Unary = fn(f64) -> f64;
 
+/// Returns the text of a file such as `units.lua` in the game's folder, or an error
+/// that says why it cannot. The core has no file system, so its caller supplies this.
+pub type ReadFile = Rc<dyn Fn(&str) -> Result<String, Error>>;
+
 /// `sprite` comes before `frame`, because setting it starts at frame 0.
 const FIELDS: [&str; 12] = [
     "x", "y", "w", "h", "vx", "vy", "color", "visible", "text", "sprite", "frame", "layer",
@@ -27,6 +32,8 @@ const TICK_BUDGET: u32 = 500;
 const MEMORY_LIMIT: usize = 64 * 1024 * 1024;
 /// `create` refuses to go past this many entities, so a leak shows up early.
 const ENTITY_LIMIT: usize = 1000;
+/// Longest name for `require`. Lua cuts the names of files in errors after 59 characters.
+const FILE_NAME_LIMIT: usize = 50;
 /// Longest `state` shown with a failed test, in characters.
 const STATE_SHOWN: usize = 1000;
 
@@ -447,12 +454,80 @@ fn add_entity_api(lua: &Lua, world: &Shared) -> mlua::Result<()> {
     Ok(())
 }
 
+/// The game's other files, for `require`.
+struct Files {
+    read: ReadFile,
+    /// Files are only read while the game loads. The browser cannot wait for one later.
+    open: Cell<bool>,
+    /// The first file that could not be read. The game must not go on without it, even
+    /// if it caught the error, or it would play differently where the file exists.
+    failed: RefCell<Option<Error>>,
+}
+
+impl Files {
+    /// For `require` in prelude.lua: compiles `name`.lua, without running it.
+    fn compile(&self, lua: &Lua, name: &Value) -> mlua::Result<Function> {
+        let Value::String(name) = name else {
+            return err(format!(
+                "require(name) needs the name of a file, like require(\"units\"), got a {}",
+                name.type_name()
+            ));
+        };
+        let name = name.to_string_lossy();
+        let allowed = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+        if name.is_empty() || name.len() > FILE_NAME_LIMIT || !name.chars().all(allowed) {
+            return err(format!(
+                "require(\"{name}\") needs the name of a file next to main.lua, without `.lua`: \
+                 require(\"units\") loads units.lua. A name can have letters, digits, `_` and `-`, \
+                 up to {FILE_NAME_LIMIT} in all."
+            ));
+        }
+        if name == "main" || name == "tests" {
+            return err(format!(
+                "require(\"{name}\") is not possible: the engine runs {name}.lua itself. \
+                 Move what you need into another file."
+            ));
+        }
+        if !self.open.get() {
+            return err(format!(
+                "require(\"{name}\") comes too late: the game is already running. \
+                 Call it at the top of the file."
+            ));
+        }
+        let file = format!("{name}.lua");
+        let source = (self.read)(&file).or_else(|e| {
+            let error = format!("require(\"{name}\"): {e}");
+            self.failed.borrow_mut().get_or_insert(Error(error.clone()));
+            err(error)
+        })?;
+        chunk(lua, &source, &file).into_function()
+    }
+
+    /// Runs one of the two files that the engine starts itself, and those it requires.
+    fn run(&self, lua: &Lua, source: &str, file: &str) -> Result<(), Error> {
+        self.open.set(true);
+        let result = chunk(lua, source, file).exec();
+        self.open.set(false);
+        result.map_err(|e| lua_error(&e))?;
+        self.failed.take().map_or(Ok(()), Err)
+    }
+}
+
+fn chunk<'a>(lua: &Lua, source: &'a str, file: &str) -> Chunk<'a> {
+    lua.load(source)
+        .set_name(format!("={file}"))
+        .set_mode(ChunkMode::Text)
+}
+
 /// A running game.
 pub struct Game {
     lua: Lua,
     world: Shared,
     budget: Rc<Cell<u32>>,
+    files: Rc<Files>,
 }
+
+type Tests = Rc<RefCell<Vec<(String, Function)>>>;
 
 /// Outcome of one gameplay test: `Err` holds the failure message.
 pub struct TestResult {
@@ -461,16 +536,35 @@ pub struct TestResult {
 }
 
 impl Game {
+    /// A game without other Lua files.
     pub fn new(game_json: &str, main_lua: &str, seed: u64) -> Result<Game, Error> {
+        let read = |file: &str| Err(Error(format!("there is no file {file}")));
+        Game::with_files(game_json, main_lua, Rc::new(read), seed)
+    }
+
+    /// A game whose main.lua can `require` the files that `read` returns.
+    pub fn with_files(
+        game_json: &str,
+        main_lua: &str,
+        read: ReadFile,
+        seed: u64,
+    ) -> Result<Game, Error> {
         let world = Rc::new(RefCell::new(World::parse(game_json, seed)?));
         let budget = Rc::new(Cell::new(TICK_BUDGET));
-        let lua = setup(&world, &budget).map_err(|e| lua_error(&e))?;
-        lua.load(main_lua)
-            .set_name("=main.lua")
-            .exec()
-            .map_err(|e| lua_error(&e))?;
+        let files = Rc::new(Files {
+            read,
+            open: Cell::new(false),
+            failed: RefCell::default(),
+        });
+        let lua = setup(&world, &budget, &files).map_err(|e| lua_error(&e))?;
+        files.run(&lua, main_lua, "main.lua")?;
         match lua.globals().raw_get::<Value>("update") {
-            Ok(Value::Function(_)) => Ok(Game { lua, world, budget }),
+            Ok(Value::Function(_)) => Ok(Game {
+                lua,
+                world,
+                budget,
+                files,
+            }),
             _ => Err(Error(
                 "main.lua: missing `function update() ... end`. The engine calls it once per tick (60 per second).".into(),
             )),
@@ -504,11 +598,12 @@ impl Game {
         game_json: &str,
         main_lua: &str,
         tests_lua: &str,
+        read: &ReadFile,
     ) -> Result<Vec<TestResult>, Error> {
         let mut results = vec![];
         loop {
-            let game = Game::new(game_json, main_lua, 1)?;
-            let tests = game.load_tests(tests_lua).map_err(|e| lua_error(&e))?;
+            let game = Game::with_files(game_json, main_lua, read.clone(), 1)?;
+            let tests = game.load_tests(tests_lua)?;
             let Some((name, body)) = tests.into_iter().nth(results.len()) else {
                 return Ok(results);
             };
@@ -527,9 +622,10 @@ impl Game {
         let mut text = error.0;
         let mut position = text.splitn(3, ':');
         let source = match position.next() {
-            Some("main.lua") => main_lua,
-            Some("tests.lua") => tests_lua,
-            _ => "",
+            Some("main.lua") => main_lua.to_string(),
+            Some("tests.lua") => tests_lua.to_string(),
+            Some(file) if is_lua_file(file) => (self.files.read)(file).unwrap_or_default(),
+            _ => String::new(),
         };
         let number = position.next().and_then(|n| n.parse::<usize>().ok());
         let line = number.and_then(|n| source.lines().nth(n.checked_sub(1)?));
@@ -548,8 +644,16 @@ impl Game {
         Error(text)
     }
 
-    fn load_tests(&self, source: &str) -> mlua::Result<Vec<(String, Function)>> {
-        let tests = Rc::new(RefCell::new(vec![]));
+    fn load_tests(&self, source: &str) -> Result<Vec<(String, Function)>, Error> {
+        let tests = self.add_test_api().map_err(|e| lua_error(&e))?;
+        self.budget.set(TICK_BUDGET);
+        self.files.run(&self.lua, source, "tests.lua")?;
+        Ok(tests.take())
+    }
+
+    /// Returns the list that each `test(name, fn)` adds itself to.
+    fn add_test_api(&self) -> mlua::Result<Tests> {
+        let tests = Tests::default();
         let globals = self.lua.globals();
         let list = tests.clone();
         globals.raw_set(
@@ -585,9 +689,7 @@ impl Game {
                     .count())
             })?,
         )?;
-        self.budget.set(TICK_BUDGET);
-        self.lua.load(source).set_name("=tests.lua").exec()?;
-        Ok(tests.take())
+        Ok(tests)
     }
 }
 
@@ -601,7 +703,7 @@ fn advance(lua: &Lua, world: &Shared, budget: &Cell<u32>, input: Input) -> mlua:
     Ok(())
 }
 
-fn setup(world: &Shared, budget: &Rc<Cell<u32>>) -> mlua::Result<Lua> {
+fn setup(world: &Shared, budget: &Rc<Cell<u32>>, files: &Rc<Files>) -> mlua::Result<Lua> {
     let lua = Lua::new_with(
         StdLib::MATH | StdLib::TABLE | StdLib::STRING | StdLib::UTF8,
         LuaOptions::default(),
@@ -663,9 +765,14 @@ fn setup(world: &Shared, budget: &Rc<Cell<u32>>) -> mlua::Result<Lua> {
             other => Ok(other),
         })?,
     )?;
+    let f = files.clone();
+    globals.raw_set(
+        "__compile_file",
+        lua.create_function(move |lua, name: Value| f.compile(lua, &name))?,
+    )?;
     add_entity_api(&lua, world)?;
     lua.load(include_str!("prelude.lua"))
-        .set_name("=prelude.lua")
+        .set_name("=(engine)")
         .exec()?;
 
     let w = world.clone();
@@ -742,9 +849,9 @@ fn setup(world: &Shared, budget: &Rc<Cell<u32>>) -> mlua::Result<Lua> {
     strict.raw_set(
         "__index",
         lua.create_function(|_, (_, name): (Value, String)| -> mlua::Result<()> {
-            const API: [&str; 16] = [
+            const API: [&str; 17] = [
                 "entities", "create", "remove", "exists", "move", "state", "input", "screen",
-                "hit", "emit", "print", "math", "string", "table", "pairs", "ipairs",
+                "hit", "emit", "print", "math", "string", "table", "pairs", "ipairs", "require",
             ];
             err(format!(
                 "Unknown global `{name}`.{} Declare your own with `local`, or keep it in `state`.",
@@ -837,6 +944,11 @@ fn to_json(value: &Value, path: &str, depth: usize) -> Result<Json, String> {
     })
 }
 
+/// Whether a place in an error is in a file of the game, not in the engine.
+fn is_lua_file(name: &str) -> bool {
+    name.ends_with(".lua")
+}
+
 /// Keeps the message and position, drops Lua's traceback.
 fn lua_error(e: &mlua::Error) -> Error {
     let text = match e {
@@ -845,11 +957,15 @@ fn lua_error(e: &mlua::Error) -> Error {
             while let mlua::Error::CallbackError { cause: inner, .. } = cause {
                 cause = inner.as_ref();
             }
+            // The position of a mistake in how a file is written is in the text.
+            if let mlua::Error::SyntaxError { .. } = cause {
+                return Error(message(cause));
+            }
             let position = traceback
                 .lines()
                 .map(str::trim)
-                .find(|l| l.starts_with("main.lua:") || l.starts_with("tests.lua:"))
-                .and_then(|l| l.split(": ").next())
+                .filter_map(|l| l.split(": ").next())
+                .find(|l| l.split_once(':').is_some_and(|(file, _)| is_lua_file(file)))
                 .unwrap_or("main.lua");
             format!("{position}: {}", message(cause))
         }

@@ -32,7 +32,9 @@ function wasi(memory) {
 }
 
 // `wasm` holds the bytes of smolcade_web.wasm. One instance runs one game.
-export async function loadGame(wasm, gameJson, mainLua, seed = 1n) {
+// `readFile` gets the name of another Lua file of the game, such as "units.lua", and
+// returns its text, or null if there is none. It may return a promise.
+export async function loadGame(wasm, gameJson, mainLua, seed = 1n, readFile = () => null) {
   let core;
   const imports = { wasi_snapshot_preview1: wasi(() => core.memory) };
   core = (await WebAssembly.instantiate(wasm, imports)).instance.exports;
@@ -46,13 +48,25 @@ export async function loadGame(wasm, gameJson, mainLua, seed = 1n) {
   };
 
   const encoder = new TextEncoder();
-  const json = encoder.encode(gameJson);
-  const lua = encoder.encode(mainLua);
-  const start = core.reserve(json.length + lua.length);
-  const input = new Uint8Array(core.memory.buffer, start, json.length + lua.length);
-  input.set(json);
-  input.set(lua, json.length);
-  check(core.load(json.length, seed));
+  // Hands two texts to the engine, and returns the length of the first.
+  const write = (...texts) => {
+    const [first, second] = texts.map((part) => encoder.encode(part));
+    const start = core.reserve(first.length + second.length);
+    const input = new Uint8Array(core.memory.buffer, start, first.length + second.length);
+    input.set(first);
+    input.set(second, first.length);
+    return first.length;
+  };
+  // Only a game itself knows which files it needs. So start it, and each time it asks for
+  // one that is not there yet, get that one and start it afresh.
+  while (!core.load(write(gameJson, mainLua), seed)) {
+    const error = new Error(text());
+    core.missing_file();
+    const name = text();
+    const source = name ? await readFile(name) : null;
+    if (source === null) throw error;
+    check(core.add_file(write(name, source)));
+  }
 
   return {
     // `buttons` has one bit per button. `pointer` is [x, y] in game pixels, or null.

@@ -87,17 +87,20 @@ state.grounded = stop ~= nil and state.vy > 0
 if stop then state.vy = 0 end
 ```
 
+A long game can have more Lua files next to `main.lua`. End `units.lua` with `return Units`, a table with its functions.
+Write `local Units = require("units")` at the top of each file that uses it. Two files cannot require each other.
+
 | API | Meaning |
 |---|---|
-| `entities.ball.x` | Read or set `x y w h vx vy color visible text layer sprite frame`. A new `sprite` starts at frame 0; `""` is a rectangle again |
+| `entities.ball.x` | Read or set `x y w h vx vy color visible text layer sprite frame`. A new `sprite` starts at frame 0; `""` is a rectangle again. No fields of your own: use `state.hp[name]` |
 | `create(name, { x=, y=, w=, h= })` | Add an entity and return it. Also takes the other fields. Names must be unique; at most 1000 entities |
-| `remove(e)` | Remove an entity now. Using it afterwards is an error, but removing it again is not |
+| `remove(e)` | Remove an entity now. Using it afterwards is an error, but removing it again is not. Its name is free again |
 | `exists(e)` | Is it still there? Takes an entity or a name |
 | `pairs(entities)` | All names and entities, in name order. You may create and remove inside the loop; new ones are not visited |
-| `state.score = 0` | Your own values. Keep all that changes here, for tests and `sim` to see |
+| `state.score = 0` | Your own values. Keep all that changes here, for tests and `sim` to see. Holds numbers, strings, booleans, entities and tables. Table keys must be strings or whole numbers, not entities |
 | `input.down("up")` | Held now. Buttons: `up down left right a b` |
 | `input.pressed("a")` | Only on the tick it goes down |
-| `input.pointer()` | `x, y` while touching or mouse button held, else `nil`. Can be off screen |
+| `input.pointer()` | `x, y` while touching or mouse button held, else `nil`. Can be off screen. Like `x` and `y` of entities, these print as `43.0`; `math.floor` gives `43` |
 | `hit(a, b)` | Do two entities overlap? Edges that only touch do not count. Ignores `visible` |
 | `move(e, dx, dy, "wall")` | Move by `dx`, then by `dy`, up to the first entity whose name starts with `wall`, at any speed. Returns what stopped it each way, or `nil` |
 | `emit("bounce")` | Record an event for tests and `sim` |
@@ -105,7 +108,7 @@ if stop then state.vy = 0 end
 | `math.random(lo, hi)` | Seeded: same seed, same game |
 | `print(...)` | Debug output, shown by `sim` |
 
-Standard `math`, `string`, `table`, `utf8`, `pairs` and `ipairs` work. There is no `next`, `os`, `io`, `require`, `string.pack`, `string.dump`, `__gc` or `__mode`, and `%p` prints `(hidden)`.
+Standard `math`, `string`, `table`, `utf8`, `pairs` and `ipairs` work. There is no `next`, `os`, `io`, `string.pack`, `string.dump`, `__gc` or `__mode`, and `%p` prints `(hidden)`.
 Unknown names are errors, so declare variables with `local`.
 
 ## tests.lua: how you know it works
