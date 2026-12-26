@@ -5,6 +5,9 @@ import { listen } from "./input.js";
 const TICK_MS = 1000 / 60;
 // A longer gap between frames means the page was paused, so time is not made up.
 const PAUSE_MS = 250;
+// Pixel art looks best at a whole number of screen pixels for each of its own, but not
+// if that leaves more than this share of the space empty.
+const MOST_EMPTY = 0.2;
 const FONTS = {
   mono: ["", "ui-monospace, Menlo, Consolas, monospace"],
   sans: ["600 ", "system-ui, sans-serif"],
@@ -13,8 +16,8 @@ const FONTS = {
 
 // Loads what game.json says about drawing. `imageUrl` turns a file name into an address.
 // Without its image a game still runs the same, and shows rectangles.
-export async function loadArt({ image, sprites = {}, font = "mono" }, imageUrl) {
-  const art = { font, sprites, sheet: null, tiles: new Map() };
+export async function loadArt({ image, sprites = {}, font = "mono", pixelated = false }, imageUrl) {
+  const art = { font, sprites, pixelated, sheet: null, tiles: new Map() };
   if (!image) return art;
   try {
     const response = await fetch(imageUrl(image));
@@ -27,10 +30,12 @@ export async function loadArt({ image, sprites = {}, font = "mono" }, imageUrl) 
 }
 
 // Matches the canvas to the stage and the screen's pixels. True if it changed.
-function resize(canvas, stage, [w, h]) {
-  const scale = Math.min(stage.clientWidth / w, stage.clientHeight / h);
-  const width = Math.round(w * scale * devicePixelRatio);
-  const height = Math.round(h * scale * devicePixelRatio);
+function resize(canvas, stage, [w, h], pixelated) {
+  let scale = Math.min(stage.clientWidth / w, stage.clientHeight / h) * devicePixelRatio;
+  const whole = Math.floor(scale);
+  if (pixelated && whole >= scale * (1 - MOST_EMPTY)) scale = whole;
+  const width = Math.round(w * scale);
+  const height = Math.round(h * scale);
   if (canvas.width === width && canvas.height === height) return false;
   canvas.width = width;
   canvas.height = height;
@@ -69,9 +74,16 @@ function drawTiles(context, art, sprite, { x, y, w, h, sprite: name, frame = 0 }
   context.fillRect(x, y, w, h);
 }
 
+// The nearest whole screen pixels. Between them, the edges of sharp pictures would blur.
+function toPixels(scale, { x, y, w, h }) {
+  return [x, y, w, h].map((value) => Math.round(value * scale) / scale);
+}
+
 function draw(canvas, art, { size, background, entities }) {
   const context = canvas.getContext("2d");
   context.setTransform(canvas.width / size[0], 0, 0, canvas.height / size[1], 0, 0);
+  // Every time, because a new canvas size sets it back.
+  context.imageSmoothingEnabled = !art.pixelated;
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillStyle = background;
@@ -84,7 +96,8 @@ function draw(canvas, art, { size, background, entities }) {
     else if (!sprite) context.fillRect(e.x, e.y, e.w, e.h);
     else if (sprite.tile) drawTiles(context, art, sprite, e);
     else if (e.w > 0 && e.h > 0) {
-      context.drawImage(art.sheet, ...source(sprite, e.frame ?? 0), e.x, e.y, e.w, e.h);
+      const place = art.pixelated ? toPixels(canvas.width / size[0], e) : [e.x, e.y, e.w, e.h];
+      context.drawImage(art.sheet, ...source(sprite, e.frame ?? 0), ...place);
     }
   }
 }
@@ -118,7 +131,7 @@ export function play(game, art, stage, canvas, onError) {
         owed += now - last;
       }
       last = now;
-      let changed = resize(canvas, stage, size);
+      let changed = resize(canvas, stage, size, art.pixelated);
       for (; owed >= TICK_MS; owed -= TICK_MS) {
         const { buttons, pointer } = input.next();
         game.tick(buttons, pointer);

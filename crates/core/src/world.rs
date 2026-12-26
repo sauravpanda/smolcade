@@ -18,6 +18,8 @@ struct GameDef {
     #[serde(default)]
     font: Font,
     #[serde(default)]
+    pixelated: bool,
+    #[serde(default)]
     image: String,
     #[serde(default)]
     sprites: BTreeMap<String, Sprite>,
@@ -173,6 +175,8 @@ pub struct World {
     pub size: [f64; 2],
     pub background: String,
     pub font: Font,
+    /// Whether the image is drawn with sharp pixels instead of smoothly.
+    pub pixelated: bool,
     /// File name of the image that holds the sprites, or empty.
     pub image: String,
     pub sprites: BTreeMap<String, Sprite>,
@@ -252,6 +256,7 @@ impl World {
             size: def.size,
             background: def.background,
             font: def.font,
+            pixelated: def.pixelated,
             image: def.image,
             sprites: def.sprites,
             entities,

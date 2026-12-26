@@ -34,6 +34,7 @@ For pictures, put one PNG file in the folder and name its parts in `game.json`. 
 
 An entity with `sprite = "hero"` shows it stretched to `w` by `h`. `frame` counts from 0, to the right and then down
 after `columns`. A sprite with `tile` repeats at that size in game pixels. `"font": "serif"` or `"sans"` changes all text.
+For pixel art, `"pixelated": true` next to `image` keeps its pixels sharp.
 
 ## main.lua: what happens
 
