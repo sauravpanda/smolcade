@@ -77,15 +77,41 @@ If neither holds, change the design before adding features.
 - Sprites and sound: neither game needs them to work, so they wait. Sprites would help
   most in the shooter, where you cannot see which way the player aims.
 
-## 5. First public release
+## 5. Smolony, a real-time strategy game: first version done
 
-- Done: a demo page with all four games and on-screen buttons for phones. It is not
+`games/smolony` is one map against one computer opponent, played by touch or mouse. The
+engine was not changed for it. Speed is not the problem: 60 units crossing the map take
+0.4 ms of a 16.7 ms tick in the browser. These gaps hurt, worst first:
+
+1. **A game is one file, and Lua allows 200 local names in it.** Smolony hit that limit.
+   A deeper version needs several files.
+2. **No simulated player in the tools.** `sim --input` is fixed beforehand and `test`
+   always uses seed 1, so balance needed a script of its own.
+3. **Text is above every rectangle,** so no panel can cover the map.
+4. **No pathfinding, and nothing keeps units apart.** This took about 250 lines of Lua and
+   hid the worst bug.
+5. **Only rectangles, and no groups.** Units differ by a letter, and each is 2 to 4
+   entities moved by hand.
+6. The browser always starts with seed 1.
+7. No hover or right-click.
+8. The tools do not show time or work per tick.
+9. A failed test shows only the first 1,000 characters of `state`.
+10. No sound.
+11. No camera. One screen was enough so far.
+
+The first two come first for the next version, because everything else builds on them.
+They wait until the version 2 benchmark pilot is done, since the engine is pinned for it.
+How the game was measured: [experiments/smolony](experiments/smolony/README.md).
+
+## 6. First public release
+
+- Done: a demo page with all five games and on-screen buttons for phones. It is not
   online yet.
 - Before it goes online: licence notices for Lua and the Rust crates, and a try on a
   real phone.
 - Playable demo online, `cargo install smolcade`, public repository.
 
-## 6. Android and iOS apps: later
+## 7. Android and iOS apps: later
 
 Out of scope for now: 3D, a visual editor and consoles.
 
