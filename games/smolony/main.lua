@@ -46,12 +46,11 @@ local UNITS = {
 local UNIT_ORDER = { "settler", "musketeer", "pikeman", "cavalry" }
 local SOLDIERS = { "musketeer", "pikeman", "cavalry" }
 
--- `houses` is how many people a building makes room for. `size` is in cells. `rise` is how
--- far its picture reaches above its place on the map, in pixels.
+-- `houses` is how many people a building makes room for. `size` is in cells.
 local BUILDINGS = {
-  town = { name = "town center", size = 4, health = 6500, houses = 10, rise = 22, trains = { "settler" } },
-  house = { name = "house", size = 2, health = 600, houses = 5, rise = 10, cost = { wood = 60 }, time = 15 * SECOND, trains = {} },
-  barracks = { name = "barracks", size = 3, health = 1400, houses = 0, rise = 15, cost = { wood = 120 }, time = 25 * SECOND, trains = SOLDIERS },
+  town = { name = "town center", size = 4, health = 6500, houses = 10, trains = { "settler" } },
+  house = { name = "house", size = 2, health = 600, houses = 5, cost = { wood = 60 }, time = 15 * SECOND, trains = {} },
+  barracks = { name = "barracks", size = 3, health = 1400, houses = 0, cost = { wood = 120 }, time = 25 * SECOND, trains = SOLDIERS },
 }
 local LONGEST_QUEUE = 5
 -- From SIEGE_TIME on, buildings take more damage every minute, so no match lasts for ever.
@@ -266,25 +265,33 @@ end
 
 ----------------------------------------------------------------------- LOOKS
 -- Entities are only pictures here, and nothing in the rules depends on them. The pictures
--- are in art.png, made by experiments/smolony/art. What stands on the map has its y as its
+-- are in art.png, which ART.md describes. What stands on the map has its y as its
 -- layer, so that whatever is further down covers what is behind it.
 
 local GROUND, PATCHES, RINGS, OVER_MAP = -300, -200, -100, 400
 
 local looks = {}         -- entities of each thing, by id
 local poses = {}         -- how each unit moves its legs and arms, by id
-local POSES = 7          -- pictures for each of 8 directions: standing, 4 steps, 2 strikes
+local POSES = 7          -- pictures for each of 4 directions: standing, 4 steps, 2 strikes
+local BODY, FEET = 32, 23 -- the size of a unit's picture, and how far down in it the feet are
+-- How far a building's picture reaches over the left and the top of its place, and its size.
+local PICTURES = {
+  town = { left = 4, up = 9, w = 48, h = 46 },
+  house = { left = 2, up = 6, w = 24, h = 26 },
+  barracks = { left = 1, up = 5, w = 32, h = 34 },
+}
+local PUFF = 16
 
 local function turn_to(unit, dx, dy)
-  poses[unit.id].direction = floor(math.atan(dy, dx) / (math.pi / 4) + 0.5) % 8
+  poses[unit.id].direction = floor(math.atan(dy, dx) / (math.pi / 2) + 0.5) % 4
 end
 
 local function show_unit(unit, dx, dy)
   local look, pose, x, y = looks[unit.id], poses[unit.id], unit.x, unit.y
   local body = look.body
-  body.x, body.y, body.layer = x - 15, y - 17, y
-  if look.bar then look.bar.x, look.bar.y = x - 5, y - 15 end
-  if look.ring then look.ring.x, look.ring.y = x - 7, y - 2 end
+  body.x, body.y, body.layer = x - BODY / 2, y - FEET, y
+  if look.bar then look.bar.x, look.bar.y = x - 5, y - (unit.kind == "cavalry" and 24 or 17) end
+  if look.ring then look.ring.x, look.ring.y = x - 8, y - 5 end
   local distance = sqrt(dx * dx + dy * dy)
   if distance > 0.15 then
     pose.walked, pose.moved = pose.walked + distance, state.tick
@@ -320,7 +327,7 @@ local function show_bar(thing, slot, share, color, below)
   local width = thing.columns and thing.columns * CELL - 4 or 10
   if not look[slot] then
     look[slot] = create("f" .. slot .. thing.id, {
-      x = thing.x - width / 2, y = thing.y + (thing.columns and thing.rows * CELL / 2 - below or -15),
+      x = thing.x - width / 2, y = thing.y + (thing.columns and thing.rows * CELL / 2 - below or -17),
       w = width, h = thing.columns and 2.5 or 1.5, layer = OVER_MAP,
     })
   end
@@ -340,10 +347,9 @@ local function show_health(thing, full)
   local look, size = looks[thing.id], thing.columns * CELL
   for i, limit in ipairs({ 0.6, 0.4, 0.2 }) do
     if share < limit and not look["fire" .. i] then
-      local w = 10 + size / 5
       look["fire" .. i] = create("h" .. thing.id .. "_" .. i, {
-        x = thing.x + ({ 0, -0.3, 0.28 })[i] * size - w / 2, y = thing.y + ({ 0, 0.2, 0.12 })[i] * size - w * 1.5,
-        w = w, h = w * 1.5, sprite = "fire", frame = i * 2 - 1, layer = thing.y + size / 2,
+        x = thing.x + ({ 0, -0.3, 0.28 })[i] * size - 6, y = thing.y + ({ 0, 0.2, 0.12 })[i] * size - 16,
+        w = 12, h = 16, sprite = "fire", frame = i * 2 - 1, layer = thing.y + size / 2,
       })
     end
   end
@@ -362,8 +368,8 @@ local function show_for(ticks, frames, fields)
   state.shots[#state.shots + 1] = { id = id, start = state.tick, stop = state.tick + ticks, frames = frames }
 end
 
-local function show_smoke(x, y, size, ticks)
-  show_for(ticks, 5, { x = x - size / 2, y = y - size / 2, w = size, h = size, vy = -0.12, vx = 0.06, sprite = "smoke", layer = OVER_MAP })
+local function show_smoke(x, y, ticks)
+  show_for(ticks, 5, { x = x - PUFF / 2, y = y - PUFF / 2, w = PUFF, h = PUFF, vy = -0.12, vx = 0.06, sprite = "smoke", layer = OVER_MAP })
 end
 
 -- `high` is how far above the ground the gun is.
@@ -371,9 +377,9 @@ local function show_shot(from, to, high)
   local dx, dy = to.x - from.x, to.y - from.y
   local distance, ticks = max(1, sqrt(dx * dx + dy * dy)), 6
   local x, y = from.x + dx / distance * 9, from.y - high + dy / distance * 7
-  show_smoke(x, y, 14, 40)
+  show_smoke(x, y, 40)
   show_for(ticks, 1, {
-    x = x - 1.5, y = y - 1.5, w = 3, h = 3, sprite = "ball", layer = OVER_MAP,
+    x = x - 3, y = y - 3, w = 6, h = 6, sprite = "ball", layer = OVER_MAP,
     vx = (to.x - x) / ticks, vy = (to.y - 4 - y) / ticks,
   })
 end
@@ -472,11 +478,11 @@ local function add_unit(team, kind, x, y)
   thing_by_id[id] = unit
   looks[id] = {
     body = create("e" .. id, {
-      x = x - 15, y = y - 17, w = 30, h = 30, sprite = kind .. "_" .. TEAM_NAMES[team], layer = y,
+      x = x - BODY / 2, y = y - FEET, w = BODY, h = BODY, sprite = kind .. "_" .. TEAM_NAMES[team], layer = y,
     }),
   }
   -- Turned to the other colony at first.
-  poses[id] = { direction = x < screen.w / 2 and 0 or 4, walked = 0, moved = -100, turn_at = 0 }
+  poses[id] = { direction = x < screen.w / 2 and 0 or 2, walked = 0, moved = -100, turn_at = 0 }
   animate(unit)
   return unit
 end
@@ -509,10 +515,10 @@ local function add_node(kind, box, amount)
   state.nodes[#state.nodes + 1] = node
   local body
   if kind == "wood" then
-    body = draw_box(node, "trees", 6, 18, 40, 42)
+    body = draw_box(node, "trees", 6, 12, 32, 32)
     body.frame = (node.column * 3 + node.row) % 4
   else
-    body = draw_box(node, kind == "food" and "berries" or "gold", 4, 6, 32, 28)
+    body = draw_box(node, kind == "food" and "berries" or "gold", 4, 6, 28, 26)
   end
   looks[node.id] = { body = body }
   return node
@@ -525,15 +531,15 @@ local function add_building(team, kind, column, row, done)
     health = done and rule.health or rule.health // 10,
   }, box_at(column, row, rule.size))
   state.buildings[#state.buildings + 1] = building
-  local size = rule.size * CELL
+  local picture = PICTURES[kind]
   looks[building.id] = {
-    body = draw_box(building, kind .. "_" .. TEAM_NAMES[team], 8, rule.rise, size + 16, size + rule.rise + 8),
+    body = draw_box(building, kind .. "_" .. TEAM_NAMES[team], picture.left, picture.up, picture.w, picture.h),
     yard = create("b" .. building.id, {
-      x = building.x - size, y = building.y - size * 0.8, w = size * 2, h = size * 2,
-      sprite = "dirt", frame = building.id % 3, layer = PATCHES + 1,
+      x = building.x - 40, y = building.y - 36, w = 80, h = 80,
+      sprite = "dirt", frame = rule.size - 2, layer = PATCHES + 1,
     }),
   }
-  if done then looks[building.id].body.frame = 2 end
+  if done and kind ~= "town" then looks[building.id].body.frame = 2 end
   return building
 end
 
@@ -600,12 +606,12 @@ local function bury_the_dead()
         alive[#alive + 1] = thing
       else
         if thing.columns then
-          for i = 1, thing.columns * 2 do
+          for i = 1, thing.columns * 4 do
             local k = i * 2.4
-            show_smoke(thing.x + cos(k) * thing.columns * 3.5, thing.y + sin(k) * thing.columns * 3.5, 30, 70 + i * 8)
+            show_smoke(thing.x + cos(k) * thing.columns * i, thing.y + sin(k) * thing.columns * i, 70 + i * 4)
           end
         else
-          show_smoke(thing.x, thing.y - 3, 12, 30)
+          show_smoke(thing.x, thing.y - 7, 30)
         end
         thing_by_id[thing.id] = nil
         forget_look(thing.id)
@@ -1412,7 +1418,7 @@ for i = 1, 4 do
 end
 local plot = create("h_plot", { x = 0, y = 0, w = 0, h = 0, sprite = "plot", visible = false, layer = OVER_MAP })
 local ghost = create("h_ghost", { x = 0, y = 0, w = 0, h = 0, sprite = "house_blue", visible = false, layer = OVER_MAP + 1 })
-local mark = create("h_mark", { x = 0, y = 0, w = 14, h = 10, sprite = "ring", visible = false, layer = RINGS })
+local mark = create("h_mark", { x = 0, y = 0, w = 16, h = 8, sprite = "ring", visible = false, layer = RINGS })
 local top_labels = {
   food = label("u_food", 20, 3, 44, 10, INK),
   wood = label("u_wood", 86, 3, 44, 10, INK),
@@ -1422,7 +1428,7 @@ local top_labels = {
   points = label("u_points", 416, 3, 90, 9, "#a9cbff"),
 }
 for i, name in ipairs({ "food", "wood", "gold", "people" }) do
-  picture("u_good" .. i, "good_" .. name, i * 66 - 60, 1, 14, 14, PANEL + 2)
+  picture("u_good" .. i, "good_" .. name, i * 66 - 62, 0, 16, 16, PANEL + 2)
 end
 local message = label("u_message", 4, BAR + 3, screen.w - 8, 10, INK)
 local paper = picture("y_paper", "scroll", 110, 66, 420, 200, PANEL + 10)
@@ -1435,7 +1441,7 @@ for i = 1, 10 do
   local x = (i - 1) * BUTTON_W + 2
   buttons[i] = {
     back = picture("h_button" .. i, "button", x, BUTTON_Y, BUTTON_W - 4, BUTTON_H, PANEL + 2),
-    icon = picture("i_icon" .. i, "icon_house", x + 2, BUTTON_Y + 1, 21.7, 25, PANEL + 3),
+    icon = picture("i_icon" .. i, "icon_house", x + 3, BUTTON_Y + 2, 20, 24, PANEL + 3),
     title = label("u_title" .. i, x + 3, BUTTON_Y + 26, BUTTON_W - 10, 8, INK),
     note = label("u_note" .. i, x + 24, BUTTON_Y + 5, 33, 8, FAINT),
     more = label("u_more" .. i, x + 24, BUTTON_Y + 14, 33, 8, FAINT),
@@ -1471,7 +1477,7 @@ local function draw_selection()
       for _, id in ipairs(state.selected) do wanted = wanted or id == unit.id end
     end
     if wanted and not look.ring then
-      look.ring = picture("d" .. unit.id, "ring", unit.x - 7, unit.y - 2, 14, 10, RINGS)
+      look.ring = picture("d" .. unit.id, "ring", unit.x - 8, unit.y - 5, 16, 8, RINGS)
     elseif look.ring and not wanted then
       remove(look.ring)
       look.ring = nil
@@ -1480,8 +1486,8 @@ local function draw_selection()
   for _, building in ipairs(state.buildings) do
     local look, wanted = looks[building.id], building.id == state.building
     if wanted and not look.ring then
-      local size = building.columns * CELL
-      look.ring = picture("d" .. building.id, "ring", building.x - size * 0.8, building.y - size * 0.7, size * 1.6, size * 1.5, RINGS)
+      local size = building.columns * CELL + 20
+      look.ring = picture("d" .. building.id, "plot", building.x - size / 2, building.y - size / 2, size, size, RINGS)
     elseif look.ring and not wanted then
       remove(look.ring)
       look.ring = nil
@@ -1505,7 +1511,7 @@ local function select_kind(accept)
 end
 
 local function show_mark(x, y, danger)
-  mark.x, mark.y, mark.frame, mark.visible = x - 7, y - 5, danger and 1 or 0, true
+  mark.x, mark.y, mark.frame, mark.visible = x - 8, y - 4, danger and 1 or 0, true
   state.mark_until = state.tick + 20
 end
 
@@ -1782,16 +1788,17 @@ local function draw()
       set(button.back, "x", x)
       set(button.back, "w", width)
       if item.icon then
-        -- The pictures of goods are square.
         local good = item.icon:find("^good") ~= nil
         set(button.icon, "sprite", item.icon)
-        set(button.icon, "x", x + 2)
-        set(button.icon, "h", good and 21.7 or 25)
+        set(button.icon, "x", x + 3)
+        set(button.icon, "w", good and 16 or item.icon == "icon_ship" and 32 or 20)
+        set(button.icon, "h", good and 16 or 24)
       end
       set(button.title, "x", x + 3)
       set(button.title, "w", width - 6)
-      set(button.note, "x", item.icon and x + 24 or x + 3)
-      set(button.note, "w", item.icon and width - 27 or width - 6)
+      local left = item.icon == "icon_ship" and 34 or item.icon and 24 or 3
+      set(button.note, "x", x + left)
+      set(button.note, "w", width - left - 3)
       set(button.title, "color", item.ready and INK or FAINT)
       set(button.note, "color", item.ready and "#e6cf9a" or FAINT)
       set(button.more, "color", item.ready and "#e6cf9a" or FAINT)
@@ -1814,13 +1821,13 @@ local function draw_drag(x, y)
   if state.placing then
     local size = BUILDINGS[state.placing].size
     local column, row = box_under(state.placing, x, y)
-    local rise = BUILDINGS[state.placing].rise
+    local picture = PICTURES[state.placing]
     local left, up = (column - 1) * CELL, TOP + (row - 1) * CELL
     plot.x, plot.y, plot.w, plot.h, plot.visible = left, up, size * CELL, size * CELL, true
     plot.frame = can_place(state.placing, column, row) and 0 or 1
     ghost.sprite, ghost.frame = state.placing .. "_" .. TEAM_NAMES[PLAYER], 2
-    ghost.x, ghost.y, ghost.visible = left - 8, up - rise, plot.frame == 0
-    ghost.w, ghost.h = size * CELL + 16, size * CELL + rise + 8
+    ghost.x, ghost.y, ghost.visible = left - picture.left, up - picture.up, plot.frame == 0
+    ghost.w, ghost.h = picture.w, picture.h
   elseif press.dragged then
     local left, up, w, h = min(x, press.x), min(y, press.y), abs(x - press.x), abs(y - press.y)
     for i, edge in ipairs(box_edges) do
@@ -1941,7 +1948,7 @@ local function make_map()
     local rock = add_box({ kind = "rock", rock = true }, box)
     state.rocks[#state.rocks + 1] = rock
     local name = "rocks" .. rock.columns .. "x" .. rock.rows
-    looks[rock.id] = { body = draw_box(rock, name, 4, 8, rock.columns * CELL + 14, rock.rows * CELL + 12) }
+    looks[rock.id] = { body = draw_box(rock, name, 3, 5, rock.columns * CELL + 6, rock.rows * CELL + 6) }
   end)
 end
 
@@ -1959,9 +1966,9 @@ local function make_scenery()
     if exists("k" .. i) then remove(entities["k" .. i]) end
     local x, y = pick(screen.w), TOP + pick(ROWS * CELL)
     if i <= PATCHES_SHOWN then
-      create("k" .. i, { x = x - 80, y = y - 50, w = 160, h = 100, sprite = "meadow", frame = pick(3), layer = PATCHES })
+      create("k" .. i, { x = x - 56, y = y - 40, w = 112, h = 80, sprite = "meadow", frame = pick(3), layer = PATCHES })
     elseif ground[cell_at(x, y)] == OPEN then
-      create("k" .. i, { x = x - 5, y = y - 6, w = 10, h = 10, sprite = "tuft", frame = pick(6), layer = PATCHES + 2 })
+      create("k" .. i, { x = x - 6, y = y - 6, w = 12, h = 12, sprite = "tuft", frame = pick(6), layer = PATCHES + 2 })
     end
   end
 end

@@ -32,11 +32,10 @@ fun or easy to understand.
 `matches.mjs` runs 3 matches at once, and leaves a game folder for each player in
 `target/smolony/`.
 
-The pictures in `games/smolony/art.png` are made by a program, and none come from elsewhere.
-`art/models.mjs` builds people and buildings from simple solid shapes, `art/render.mjs` lights
-them, and this puts them in one image and lists them in `game.json`, in about 30 seconds:
+The pictures in `games/smolony/art.png` come from two free packs, named in `games/smolony/ART.md`.
+With both in one folder, this puts them in one image and lists them in `game.json`:
 
-    node experiments/smolony/art/make.mjs
+    python3 experiments/smolony/art/pack.py <folder>
 
 To time these, or `crowd.lua` (60 units crossing the map):
 
