@@ -30,7 +30,14 @@ A simulated player shows length, balance and errors. It cannot show whether the 
 fun or easy to understand.
 
 `matches.mjs` runs 3 matches at once, and leaves a game folder for each player in
-`target/smolony/`. To time these, or `crowd.lua` (60 units crossing the map):
+`target/smolony/`.
+
+The pictures in `games/smolony/art.png` come from two free packs, named in `games/smolony/ART.md`.
+With both in one folder, this puts them in one image and lists them in `game.json`:
+
+    python3 experiments/smolony/art/pack.py <folder>
+
+To time these, or `crowd.lua` (60 units crossing the map):
 
     cargo run --release --manifest-path experiments/smolony/ticktime/Cargo.toml -- target/smolony/average 20000 1
 
