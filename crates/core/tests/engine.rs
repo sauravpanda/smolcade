@@ -529,7 +529,7 @@ fn removed_entities_are_gone_for_good() {
     assert!(game.world().entities.contains_key("shot"));
     assert_eq!(
         game.state().unwrap()["held"].to_string(),
-        r#"["shot (removed)","ball"]"#
+        r#"["<removed entity shot>","<entity ball>"]"#
     );
 }
 
@@ -843,7 +843,7 @@ fn creating_and_removing_is_repeatable() {
 #[test]
 fn creating_and_removing_matches_the_pinned_hash() {
     let got = objects(1, 60).hash().unwrap();
-    assert_eq!(got, 0xeeff_2204_8e09_188e, "got {got:#018x}");
+    assert_eq!(got, 0xa8dc_9126_00a3_721f, "got {got:#018x}");
 }
 
 /// A caught error must read like an uncaught one, whichever way it is caught.
@@ -1204,7 +1204,8 @@ fn state_and_names_work_as_the_guide_says() {
            state.hp.shot, state.target, state.list = 3, e, { [1] = 'a', [5] = 'b' }
            state.shown = e.x .. ' ' .. math.floor(e.x)
          end");
-    let want = r#"{"hp":{"shot":3},"list":{"1":"a","5":"b"},"shown":"2.0 2","target":"shot"}"#;
+    let want =
+        r#"{"hp":{"shot":3},"list":{"1":"a","5":"b"},"shown":"2.0 2","target":"<entity shot>"}"#;
     assert_eq!(game.state().unwrap().to_string(), want);
     for key in ["entities.ball", "{}", "true", "1.5"] {
         let game = run(&format!(
@@ -1362,4 +1363,64 @@ fn errors_in_a_player_name_its_file() {
         .unwrap_err()
         .0;
     assert!(got.contains("nested too deeply"), "{got}");
+}
+
+/// The state and hash of a game with `state.t` set to this, or the error.
+fn with_state(value: &str) -> Result<(String, u64), String> {
+    let lua = format!(
+        "local gone = create('gone', {{ x = 0, y = 0, w = 1, h = 1 }}) remove(gone)
+         state.t = {value} function update() end"
+    );
+    let game = Game::new(JSON, &lua, 1).unwrap();
+    let state = game.state().map_err(|e| e.0)?;
+    Ok((state["t"].to_string(), game.hash().unwrap()))
+}
+
+#[test]
+fn different_states_never_look_the_same() {
+    let mut hashes = std::collections::BTreeMap::new();
+    for (value, shown) in [
+        ("{}", "{}"),
+        ("{ 1, 2 }", "[1,2]"),
+        ("{ 1.0, 2 }", "[1.0,2]"),
+        // Lists with a gap, whose length `#` may see past.
+        ("{ 1, 2, nil, 4 }", r#"{"1":1,"2":2,"4":4}"#),
+        ("{ 1, 2, nil, 4, x = 3 }", r#"{"1":1,"2":2,"4":4,"x":3}"#),
+        ("{ 1, 2, nil, 4, x = 9 }", r#"{"1":1,"2":2,"4":4,"x":9}"#),
+        ("{ 1, nil, 3, x = 3 }", r#"{"1":1,"3":3,"x":3}"#),
+        (
+            "{ [1]=1, [2]=2, [4]=4, y = 3 }",
+            r#"{"1":1,"2":2,"4":4,"y":3}"#,
+        ),
+        ("{ 1, 2, x = 3 }", r#"{"1":1,"2":2,"x":3}"#),
+        ("{ [0] = 1, 2 }", r#"{"0":1,"1":2}"#),
+        ("{ ['01'] = 1, ['1.0'] = 2 }", r#"{"01":1,"1.0":2}"#),
+        ("'ball'", r#""ball""#),
+        ("entities.ball", r#""<entity ball>""#),
+        ("gone", r#""<removed entity gone>""#),
+        ("'gone (removed)'", r#""gone (removed)""#),
+        ("'<b>'", r#""<b>""#),
+    ] {
+        let (state, hash) = with_state(value).unwrap();
+        assert_eq!(state, shown, "{value}");
+        assert_eq!(hashes.insert(hash, value), None, "{value}");
+    }
+    for (value, expected) in [
+        (
+            "{ ['1'] = 1 }",
+            "state.t has the string \"1\" as a key, which looks like the number 1",
+        ),
+        ("{ 5, ['1'] = 1 }", "state.t has the string \"1\" as a key"),
+        ("{ ['-3'] = 1 }", "state.t has the string \"-3\" as a key"),
+        (
+            "'<entity ball>'",
+            "state.t is \"<entity ball>\", which looks like an entity",
+        ),
+        ("'<removed entity gone>'", "which looks like an entity"),
+        ("'\\xff'", "state.t is not text (UTF-8)"),
+        ("{ ['\\xfe'] = 1 }", "a key in state.t is not text (UTF-8)"),
+    ] {
+        let error = with_state(value).unwrap_err();
+        assert!(error.contains(expected), "{value}: {error}");
+    }
 }
