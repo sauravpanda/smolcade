@@ -14,7 +14,7 @@ The runner is always in column `distance`. Upright, the runner fills two squares
 |---|---|---|
 | `c` | crate | It is gone. If the runner is ducking (also in the air), this scores 5. Otherwise the runner is hit |
 | `b` | bar | The runner is hit. The bar stays |
-| `f` | bird | If this happens while the runner moves **down** in part 3 of a step, in either square of the runner and also while `safe` is above 0, the bird is gone, this scores 10, and the runner bounces (see part 3). If it happens at any other moment, the runner is hit; the bird is gone, but if `safe` was above 0 it stays |
+| `f` | bird | If this happens while the runner moves **down** in part 3 of a step, in either square of the runner, the bird is gone, this scores 10, and the runner bounces (see part 3), whether `safe` is above 0 or not. If it happens at any other moment, the runner is hit; the bird is gone, but if `safe` was above 0 it stays |
 | `o` | coin | It is collected and gone |
 | `m` | magnet | It is gone, and `magnet` becomes 12 |
 | `s` | shield | It is gone, and `shield` becomes true |
