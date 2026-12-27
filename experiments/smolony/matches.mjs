@@ -15,8 +15,8 @@ import { promisify } from "node:util";
 const PLAYERS = {
   idle: { gap: 1e9, wave: 99, looks: false, barracks: 2 },
   beginner: { gap: 240, wave: 8, looks: false, barracks: 2 },
-  average: { gap: 90, wave: 9, looks: true, barracks: 2 },
-  quick: { gap: 30, wave: 9, looks: true, barracks: 3 },
+  average: { gap: 90, wave: 11, looks: true, barracks: 2 },
+  quick: { gap: 30, wave: 12, looks: true, barracks: 3 },
 };
 const LONGEST = 30 * 60 * 60; // half an hour. A match that lasts longer is a stalemate.
 const AT_ONCE = 3;
@@ -45,6 +45,7 @@ async function play(name, seed) {
       name, seed, log: stderr, ticks: state.tick,
       result: state.phase !== "over" ? "STALEMATE" : state.winner === 1 ? "win" : "loss",
       kills: times("kill"), waves: times("wave"), entities: Object.keys(entities).length,
+      gaveUp: times("give up") > 0, record: state.record, charters: state.sides.map((side) => side.charter),
       ships: state.sides.map((side) => side.shipments).join("/"),
     };
   } catch (error) {
@@ -76,7 +77,10 @@ const clock = (ticks) => `${Math.floor(ticks / 3600)}:${String(Math.floor(ticks 
 for (const r of results) {
   console.log(
     `${r.name.padEnd(9)} seed ${String(r.seed).padStart(2)}  ${r.result.padEnd(5)} ${clock(r.ticks).padStart(5)}` +
-      `  kills ${r.kills}, enemy waves ${r.waves}, shipments ${r.ships}`,
+      `  kills ${r.kills}, enemy waves ${r.waves}, shipments ${r.ships}` +
+      (r.record ? `, ${r.gaveUp ? "gave up" : "town fell"}, ${r.charters.map((c) => c ?? "none").join("/")}` +
+        ` at ${r.record.charter_at.map?.((t) => (t ? clock(t) : "-")).join("/") ?? "-"}` +
+        `${r.record.at_random ? " (at random)" : ""}, farms ${r.record.farms.join("/")}` : ""),
   );
   if (minutes) console.log(r.log);
 }
@@ -91,4 +95,44 @@ for (const name of new Set(results.map((r) => r.name))) {
       `${times.filter((t) => t > 54000).length} over 15`,
   );
 }
+
+// Over all matches: which charter wins, and who comes back from few people.
+const share = (some, all) => `${some} of ${all}` + (all ? ` (${Math.round((100 * some) / all)}%)` : "");
+const played = results.filter((r) => r.record && r.name !== "idle" && ["win", "loss"].includes(r.result));
+const winner = (r) => (r.result === "win" ? 0 : 1);
+for (const [title, some] of [
+  ["all", played],
+  ["player chose at random", played.filter((r) => r.record.at_random)],
+]) {
+  const differ = some.filter((r) => r.charters[0] && r.charters[1] && r.charters[0] !== r.charters[1]);
+  const militia = differ.filter((r) => r.charters[winner(r)] === "militia").length;
+  console.log(`charters differ, ${title}: militia won ${share(militia, differ.length)}`);
+  for (const charter of ["growers", "militia"]) {
+    const own = some.filter((r) => r.charters[0] === charter);
+    console.log(`  player with ${charter} won ${share(own.filter((r) => r.result === "win").length, own.length)}`);
+  }
+}
+const reached = played.flatMap((r) => [0, 1].map((team) => r.record.charter_at[team])).filter(Boolean).sort((a, b) => a - b);
+console.log(
+  `Township: ${share(reached.length, played.length * 2)} colonies` +
+    (reached.length ? `, median ${clock(reached[reached.length >> 1])}` : "") +
+    `; with a farm: ${share(played.flatMap((r) => r.record.farms).filter(Boolean).length, played.length * 2)}`,
+);
+for (const [limit, name] of [[1 / 2, "half"], [1 / 3, "a third of"]]) {
+  let fell = 0, back = 0;
+  for (const r of played) {
+    for (const team of [0, 1]) {
+      if (!r.record.people.some((now, i) => i >= 4 && now[team][0] < now[1 - team][0] * limit)) continue;
+      fell++;
+      back += winner(r) === team;
+    }
+  }
+  console.log(`under ${name} the other's people at a minute mark from 5:00 on: ${fell} colonies, still won ${share(back, fell)}`);
+}
+const ends = played.map((r) => r.ticks);
+console.log(
+  `length: ${share(ends.filter((t) => t >= 36000 && t <= 54000).length, ends.length)} in 10 to 15 min, ` +
+    `${ends.filter((t) => t < 32400).length} before 9:00, longest ${clock(Math.max(0, ...ends))}; ` +
+    `gave up: ${share(played.filter((r) => r.gaveUp).length, played.length)}`,
+);
 if (results.some((r) => !["win", "loss"].includes(r.result))) process.exitCode = 1;

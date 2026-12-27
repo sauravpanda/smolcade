@@ -74,6 +74,7 @@ def add(name, *frames, columns=None, tile=None):
 
 puny = Image.open(SOURCE / "punyworld-overworld-tileset.png").convert("RGBA")
 trees, pines, rocks = mini("Nature/Trees"), mini("Nature/PineTrees"), mini("Nature/Rocks")
+wheat = mini("Nature/Wheatfield")
 icons, signs = mini("User Interface/Icons-Essentials"), mini("User Interface/UiIcons")
 
 # ---- Units: 32 by 32, feet at 24. For right, down, left and up: standing, 4 steps, 2 strikes.
@@ -155,6 +156,9 @@ for team, color in TEAMS.items():
     wooden = compose(32, 34, *yard, (part("Barracks", 0, 2), 0, 1), (part("Barracks", 2, 3), 16, 1))
     done = compose(32, 34, *yard, (part("Barracks", 0, 3), 0, 1), (part("Barracks", 3, 3), 16, 1))
     add(f"barracks_{team}", *stages(wooden, done))
+    # Bare earth, then green, then ripe with a mill.
+    fields = [compose(32, 34, *[(cell(wheat, step, 0), x, y) for x in (0, 16) for y in (2, 18)]) for step in (0, 1, 3)]
+    add(f"farm_{team}", fields[0], fields[1], compose(32, 34, (fields[2], 0, 0), (part("Resources", 0, 1), 8, 4)))
 
 # ---- Land
 grass = puny.crop((0, 0, 48, 48))
@@ -350,6 +354,13 @@ for kind in ("settler", "musketeer", "pikeman", "cavalry"):
     add(f"icon_{kind}", icon(sprites[f"{kind}_blue"][0][7 if kind != "cavalry" else 0]))
 add("icon_house", icon(cell(mini("Buildings/Cyan/CyanHouses"), 1, 2)))
 add("icon_barracks", icon(cell(mini("Buildings/Cyan/CyanBarracks"), 2, 1)))
+add("icon_farm", icon(cell(mini("Buildings/Cyan/CyanResources"), 0, 1)))
+add("icon_build", icon(cell(signs, 0, 0)))
+add("icon_train", icon(sprites["settler_blue"][0][7]))
+add("icon_charter", icon(cell(signs, 0, 10)))
+add("icon_growers", icon(cell(icons, 0, 2)))
+add("icon_militia", icon(cell(signs, 2, 0)))
+add("cover", cell(signs, 2, 0))
 add("icon_army", icon(cell(signs, 1, 0)))
 add("icon_idle", icon(cell(signs, 1, 3)))
 add("icon_retreat", icon(cell(signs, 1, 4)))

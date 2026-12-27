@@ -1,8 +1,8 @@
 -- Smolony: a small real-time strategy game. One screen, two colonies.
 --
 -- Sections, in order: RULES (all numbers), MAP, PATHS, LOOKS, COLONIES (stock and
--- population), THINGS, ORDERS, MOVEMENT, WORK AND FIGHTING, SHIPMENTS, RIVAL (the
--- computer opponent), SCREEN (taps and buttons), and the match itself.
+-- population), THINGS, ORDERS, MOVEMENT, WORK AND FIGHTING, CHARTER, SHIPMENTS, RIVAL
+-- (the computer opponent), SCREEN (taps and buttons), and the match itself.
 --
 -- What changes during play is in `state`. Local tables only cache what follows from
 -- it. Things refer to each other by id, because `state` cannot hold loops.
@@ -19,7 +19,7 @@ local SECOND = 60
 local GOODS = { "food", "wood", "gold" }
 local START = { food = 200, wood = 150, gold = 50 }
 local START_SETTLERS = 5
-local MOST_PEOPLE = 30          -- however many houses there are
+local LANDING_PEOPLE, MOST_PEOPLE = 22, 30 -- before and after the charter, however many houses there are
 
 -- `strong` multiplies the damage against a kind of unit, or against any building.
 local UNITS = {
@@ -47,28 +47,52 @@ local UNIT_ORDER = { "settler", "musketeer", "pikeman", "cavalry" }
 local SOLDIERS = { "musketeer", "pikeman", "cavalry" }
 
 -- `houses` is how many people a building makes room for. `size` is in cells.
+-- `gives` is what up to `workers` settlers get from it, one piece each in `pace` ticks.
+-- `most` is how many a colony may have, and `charter` that it must be a Township first.
 local BUILDINGS = {
   town = { name = "town center", size = 4, health = 6500, houses = 10, trains = { "settler" } },
   house = { name = "house", size = 2, health = 600, houses = 5, cost = { wood = 60 }, time = 15 * SECOND, trains = {} },
   barracks = { name = "barracks", size = 3, health = 1400, houses = 0, cost = { wood = 120 }, time = 25 * SECOND, trains = SOLDIERS },
+  farm = {
+    name = "farm", size = 3, health = 500, houses = 0, cost = { wood = 80 }, time = 20 * SECOND, trains = {},
+    gives = "food", workers = 3, pace = 140, most = 3, charter = true,
+  },
 }
 local LONGEST_QUEUE = 5
--- From SIEGE_TIME on, buildings take more damage every minute, so no match lasts for ever.
-local SIEGE_TIME, SIEGE_GROWTH = 10 * 60 * SECOND, 1
+-- Until SIEGE_TIME units do only this share of their damage to buildings. From then on they
+-- do all of it, and SIEGE_GROWTH times as much again with every minute.
+local EARLY_SHARE, SIEGE_TIME, SIEGE_GROWTH = 0.5, 9 * 60 * SECOND, 4
+-- Settlers within `home` of their town center take cover when an enemy soldier is within
+-- `danger`, until none is within `clear`. They cannot be hurt and do not work, and each
+-- makes the town center shoot faster by `gun`.
+local COVER = { home = 160, danger = 80, clear = 120, gun = 0.15, ends = 9 * 60 * SECOND }
+-- A colony gives up when it has had fewer than `share` of the other's people for `time`.
+local GIVE_UP = {
+  time = 45 * SECOND,
+  { from = 9 * 60 * SECOND + 15 * SECOND, share = 1 / 3 },
+  { from = 12 * 60 * SECOND, share = 1 / 2 },
+}
+-- Becoming a Township costs this, and for `time` the town center trains nothing. It brings
+-- farms, more people, and one of two advantages for good.
+local TOWNSHIP = { cost = { food = 350, gold = 150 }, time = 45 * SECOND }
+local CHARTERS = {
+  growers = { name = "GROWERS", text = "settlers gather 20% faster", lines = { "settlers gather", "20% faster" }, gathering = 1.2 },
+  militia = { name = "MILITIA", text = "soldiers have 8% more health", lines = { "soldiers have", "8% more health" }, health = 1.08 },
+}
+local CHARTER_ORDER = { "growers", "militia" }
 local GUN = { range = 105, damage = 20, reload = 45 } -- the town center shoots
 
--- `pace` is how long a settler takes for one piece.
+-- `pace` is how long a settler takes for one piece. Resources away from the towns hold `far`.
 local NODES = {
-  food = { name = "berries", pace = 110, amount = 700 },
-  wood = { name = "trees", pace = 110, amount = 700 },
-  gold = { name = "gold", pace = 130, amount = 700 },
+  food = { name = "berries", pace = 110, amount = 450, far = 1400 },
+  wood = { name = "trees", pace = 110, amount = 700, far = 1400 },
+  gold = { name = "gold", pace = 130, amount = 700, far = 1400 },
 }
-local FAR_FROM_TOWN = 2         -- resources away from the towns hold this many times more
 local FORAGE_EVERY = 2 * SECOND -- each town center finds one food this often, so nobody is stuck for ever
 
 -- Experience: one point for each piece gathered, plus this share of the cost of
--- what a colony builds or destroys, both in points per piece.
-local BUILD_POINTS, FIGHT_POINTS = 1, 2
+-- what a colony builds, destroys or loses, in points per piece.
+local BUILD_POINTS, FIGHT_POINTS = 1, 1
 local FIRST_SHIPMENT, NEXT_SHIPMENT = 500, 250  -- points for the first, and more for each next one
 local SHIP_TIME = 8 * SECOND
 local CARDS = {
@@ -180,12 +204,16 @@ end
 -- A field holds the number of steps to a goal from every cell, so any number of
 -- units can share it. Each unit walks to the neighbouring cell with the fewest.
 
-local FIELDS_KEPT = 48
 local FLOODS_PER_TICK = 1
 
 local fields = {}        -- in no special order: { goal, version, used, steps }
 local field_by_goal = {}
 local floods_left = 0
+local thing_by_id = {}
+local field_to
+do -- a file may have 200 local names, so this keeps its own
+
+local FIELDS_KEPT = 48
 local queue = {}
 
 local function flood(cells, steps)
@@ -212,11 +240,9 @@ local function flood(cells, steps)
   return steps
 end
 
-local thing_by_id = {}
-
 -- A goal is a cell, or the negative id of a building or resource to stand next to.
 -- Returns nil if there was no time for it in this tick.
-local function field_to(goal)
+function field_to(goal)
   local field = field_by_goal[goal]
   if field and (field.version == map_version or floods_left == 0) then
     field.used = state.tick
@@ -241,6 +267,8 @@ local function field_to(goal)
   field.version, field.used = map_version, state.tick
   flood(goal > 0 and { goal } or cells_around(thing_by_id[-goal]), field.steps)
   return field.steps
+end
+
 end
 
 local SIGHT_LINE = 160   -- longer straight lines are not looked for
@@ -279,6 +307,7 @@ local PICTURES = {
   town = { left = 4, up = 9, w = 48, h = 46 },
   house = { left = 2, up = 6, w = 24, h = 26 },
   barracks = { left = 1, up = 5, w = 32, h = 34 },
+  farm = { left = 1, up = 4, w = 32, h = 34 },
 }
 local PUFF = 16
 
@@ -292,6 +321,7 @@ local function show_unit(unit, dx, dy)
   body.x, body.y, body.layer = x - BODY / 2, y - FEET, y
   if look.bar then look.bar.x, look.bar.y = x - 5, y - (unit.kind == "cavalry" and 24 or 17) end
   if look.ring then look.ring.x, look.ring.y = x - 8, y - 5 end
+  if look.cover then look.cover.x, look.cover.y, look.cover.layer = x - 8, y - 12, y + 1 end
   local distance = sqrt(dx * dx + dy * dy)
   if distance > 0.15 then
     pose.walked, pose.moved = pose.walked + distance, state.tick
@@ -352,6 +382,18 @@ local function show_health(thing, full)
         w = 12, h = 16, sprite = "fire", frame = i * 2 - 1, layer = thing.y + size / 2,
       })
     end
+  end
+end
+
+local function show_cover(unit)
+  local look = looks[unit.id]
+  if unit.covered and not look.cover then
+    look.cover = create("j" .. unit.id, {
+      x = unit.x - 8, y = unit.y - 12, w = 16, h = 16, sprite = "cover", layer = unit.y + 1,
+    })
+  elseif look.cover and not unit.covered then
+    remove(look.cover)
+    look.cover = nil
   end
 end
 
@@ -427,6 +469,20 @@ local function worth(cost)
   return total
 end
 
+-- What the charter multiplies: "gathering" or "health".
+local function bonus(team, what)
+  local charter = CHARTERS[state.sides[team].charter]
+  return charter and charter[what] or 1
+end
+
+local function full_health(team, kind)
+  return UNITS[kind].health * (kind == "settler" and 1 or bonus(team, "health"))
+end
+
+local function most_people(team)
+  return state.sides[team].charter and MOST_PEOPLE or LANDING_PEOPLE
+end
+
 -- People now, on their way or in training, and how many there is room for.
 local function population(team)
   local people, room = 0, 0
@@ -442,7 +498,7 @@ local function population(team)
   for _, arrival in ipairs(state.sides[team].arrivals) do
     people = people + #(CARDS[arrival.card].units or {})
   end
-  return people, min(MOST_PEOPLE, room)
+  return people, min(most_people(team), room)
 end
 
 local function town_of(team)
@@ -470,7 +526,7 @@ local function add_unit(team, kind, x, y)
   x, y = cell_center(open_cell_near(x, y))
   local id = new_id()
   local unit = {
-    id = id, team = team, kind = kind, x = x, y = y, health = UNITS[kind].health,
+    id = id, team = team, kind = kind, x = x, y = y, health = full_health(team, kind),
     order = "idle", vx = 0, vy = 0, -- where it wants to go in this tick
     reload = 0, work = 0, post_x = x, post_y = y,
   }
@@ -577,10 +633,10 @@ end
 
 -- `sender` is a unit or a town center.
 local function hurt(thing, damage, sender)
-  if thing.health <= 0 then return end
+  if thing.health <= 0 or thing.covered then return end
   thing.health = max(0, thing.health - damage)
   local rule = thing.columns and BUILDINGS[thing.kind] or UNITS[thing.kind]
-  show_health(thing, rule.health)
+  show_health(thing, thing.columns and rule.health or full_health(thing.team, thing.kind))
   local side = state.sides[thing.team]
   if (thing.columns or thing.kind == "settler") and state.tick >= side.next_alarm then
     side.next_alarm = state.tick + 10 * SECOND
@@ -588,7 +644,7 @@ local function hurt(thing, damage, sender)
   end
   if thing.health == 0 then
     state.anyone_died = true
-    add_points(sender.team, floor(worth(rule.cost or {}) * FIGHT_POINTS))
+    for team = PLAYER, RIVAL do add_points(team, floor(worth(rule.cost or {}) * FIGHT_POINTS)) end
     emit(thing.columns and "destroy" or "kill")
   elseif not thing.columns and not thing.foe and thing.kind ~= "settler" and thing.order ~= "retreat"
     and not sender.columns then
@@ -678,13 +734,35 @@ local function send(units, order, x, y)
   end
 end
 
--- `order` is "gather", "build" or "attack".
-local function give(units, order, target)
-  local pace = slowest(units)
-  for _, unit in ipairs(units) do
-    unit.order, unit.target, unit.foe, unit.pace = order, target.id, nil, pace
-    if order == "gather" then unit.job = target.kind end
+local function workers_of(building)
+  local count = 0
+  for _, unit in ipairs(state.units) do
+    if unit.order == "gather" and unit.target == building.id then count = count + 1 end
   end
+  return count
+end
+
+-- Can this settler start to work in this building?
+local function takes_worker(building, unit)
+  local rule = BUILDINGS[building.kind]
+  return rule.gives ~= nil and building.done and building.team == unit.team and building.health > 0
+    and workers_of(building) < rule.workers
+end
+
+-- `order` is "gather", "build" or "attack". Returns how many found no room: a farm takes
+-- only so many, and the others go on with what they did.
+local function give(units, order, target)
+  local pace, refused = slowest(units), 0
+  for _, unit in ipairs(units) do
+    if order == "gather" and target.columns and target.team and unit.target ~= target.id
+      and not takes_worker(target, unit) then
+      refused = refused + 1
+    else
+      unit.order, unit.target, unit.foe, unit.pace = order, target.id, nil, pace
+      if order == "gather" then unit.job = target.team and BUILDINGS[target.kind].gives or target.kind end
+    end
+  end
+  return refused
 end
 
 -- Everyone can be told to go somewhere. Soldiers fight what they meet on the way.
@@ -706,7 +784,6 @@ end
 
 -------------------------------------------------------------------- MOVEMENT
 
-local SPACE = 9          -- units closer than this push each other apart
 local LOOK_EVERY = 8     -- ticks between looks for a straight way
 
 -- Points a unit towards x, y by way of `goal`. False if there is no way.
@@ -768,6 +845,10 @@ local function walk_to_place(unit, speed)
   return not head_for(unit, unit.goal, unit.to_x, unit.to_y, speed)
 end
 
+local move_units
+do -- a file may have 200 local names, so this keeps its own
+
+local SPACE = 9          -- units closer than this push each other apart
 local crowd, crowd_cells, next_in_cell = {}, {}, {}
 for cell = 1, CELLS do crowd[cell] = 0 end
 
@@ -794,7 +875,7 @@ local function fits(x, y)
     and ground[down + left] == OPEN and ground[down + right] == OPEN
 end
 
-local function move_units(units)
+function move_units(units)
   find_crowds(units)
   for i = 1, #units do
     local unit = units[i]
@@ -859,7 +940,12 @@ local function move_units(units)
   end
 end
 
+end
+
 ---------------------------------------------------------- WORK AND FIGHTING
+
+local act, find_source
+do -- a file may have 200 local names, so this keeps its own
 
 -- Walks a unit until it is within `reach` of a thing. True once it is.
 local function approach(unit, thing, reach, speed)
@@ -870,24 +956,32 @@ local function approach(unit, thing, reach, speed)
   return false
 end
 
-local function next_node(unit, kind)
-  return nearest(state.nodes, unit.x, unit.y, function(node) return node.kind == kind end)
+-- The nearest place to a position where this settler can get some kind of goods.
+function find_source(unit, kind, x, y)
+  local node = nearest(state.nodes, x, y, function(other) return other.kind == kind end)
+  local farm = nearest(state.buildings, x, y, function(building)
+    return BUILDINGS[building.kind].gives == kind and takes_worker(building, unit)
+  end)
+  if not node or not farm then return node or farm end
+  return distance_between(farm, { x = x, y = y }) < distance_between(node, { x = x, y = y }) and farm or node
 end
 
 local function gather(unit)
   local node = thing_by_id[unit.target]
   if not node then
-    node = next_node(unit, unit.job)
+    node = find_source(unit, unit.job, unit.x, unit.y)
     if not node then unit.order = "idle" return end
     unit.target = node.id
   end
   if not approach(unit, node, 13, UNITS.settler.speed) then return end
-  unit.work = unit.work + 1
-  if unit.work < NODES[node.kind].pace then return end
-  unit.work = 0
-  node.amount = node.amount - 1
-  earn(state.sides[unit.team], node.kind, 1)
+  local rule = node.team and BUILDINGS[node.kind] or NODES[node.kind]
+  unit.work = unit.work + bonus(unit.team, "gathering")
+  if unit.work < rule.pace then return end
+  unit.work = unit.work - rule.pace
+  earn(state.sides[unit.team], unit.job, 1)
   add_points(unit.team, 1)
+  if node.team then node.made = (node.made or 0) + 1 return end
+  node.amount = node.amount - 1
   if node.amount == 0 then
     remove_node(node)
     emit("used up")
@@ -912,8 +1006,12 @@ end
 local function build(unit)
   local building = thing_by_id[unit.target]
   if not building or building.done or building.health <= 0 then
-    -- Back to what it gathered before.
-    unit.order, unit.target = unit.job and "gather" or "idle", nil
+    -- Those who built a farm work there. Others go back to what they gathered before.
+    if building and takes_worker(building, unit) then
+      give({ unit }, "gather", building)
+    else
+      unit.order, unit.target = unit.job and "gather" or "idle", nil
+    end
     return
   end
   if not approach(unit, building, 11, UNITS.settler.speed) then return end
@@ -934,8 +1032,9 @@ local function strike(unit, foe, x, y)
   turn_to(unit, x - unit.x, y - unit.y)
   if rule.range > 20 then show_shot(unit, { x = x, y = y }, 5) end
   local damage = rule.damage * (rule.strong[foe.columns and "building" or foe.kind] or 1)
-  if foe.columns and state.tick > SIEGE_TIME then
-    damage = damage * (1 + SIEGE_GROWTH * (state.tick - SIEGE_TIME) / (60 * SECOND))
+  if foe.columns then
+    damage = damage * (state.tick < SIEGE_TIME and EARLY_SHARE
+      or 1 + SIEGE_GROWTH * (state.tick - SIEGE_TIME) / (60 * SECOND))
   end
   hurt(foe, damage, unit)
 end
@@ -947,7 +1046,7 @@ local function find_foe(unit)
   local sight = UNITS[unit.kind].sight
   local best, best_distance = nil, sight * sight
   for _, other in ipairs(state.units) do
-    if other.team ~= unit.team then
+    if other.team ~= unit.team and not other.covered then
       local distance = (other.x - unit.x) ^ 2 + (other.y - unit.y) ^ 2
       -- Settlers are no threat, so soldiers come first.
       if other.kind == "settler" then distance = distance * 3 end
@@ -965,13 +1064,19 @@ local function find_foe(unit)
   return best
 end
 
+-- Who took cover cannot be attacked.
+local function in_the_open(id)
+  local thing = id and thing_by_id[id]
+  return thing and not thing.covered and thing or nil
+end
+
 local function fight(unit)
   local rule = UNITS[unit.kind]
-  local ordered = unit.order == "attack" and thing_by_id[unit.target]
+  local ordered = unit.order == "attack" and in_the_open(unit.target)
   if unit.order == "attack" and not ordered then
     unit.order, unit.post_x, unit.post_y = "idle", unit.x, unit.y
   end
-  local foe = unit.foe and thing_by_id[unit.foe]
+  local foe = in_the_open(unit.foe)
   if (state.tick + unit.id) % 15 == 0 then
     if ordered and not ordered.columns then
       foe = nil -- told to attack one unit, so nothing else matters
@@ -999,8 +1104,33 @@ local function fight(unit)
   end
 end
 
-local function act(unit)
+-- Settlers who are told to attack stay out.
+local function look_for_cover(unit)
+  if unit.kind ~= "settler" or (state.tick + unit.id) % 10 ~= 0 then return end
+  local covered = false
+  if state.tick < COVER.ends and unit.order ~= "attack"
+    and distance_between(unit, town_of(unit.team)) <= COVER.home then
+    local foe = nearest(state.units, unit.x, unit.y, function(other)
+      return other.team ~= unit.team and other.kind ~= "settler"
+    end)
+    covered = foe ~= nil and distance_between(unit, foe) <= (unit.covered and COVER.clear or COVER.danger)
+  end
+  if covered ~= (unit.covered or false) then
+    unit.covered = covered or nil
+    show_cover(unit)
+    local side = state.sides[unit.team]
+    if covered and state.tick >= side.next_alarm then
+      side.next_alarm = state.tick + 10 * SECOND
+      tell(unit.team, "Enemy soldiers! Settlers near your town center take cover.")
+    end
+    if covered then emit("cover") end
+  end
+end
+
+function act(unit)
   unit.vx, unit.vy = 0, 0
+  look_for_cover(unit)
+  if unit.covered then return end
   if unit.reload > 0 then unit.reload = unit.reload - 1 end
   local order = unit.order
   if order == "move" or order == "retreat" then
@@ -1016,13 +1146,19 @@ local function act(unit)
   end
 end
 
+end
+
 -- Queues a unit. Returns false and why not if the colony cannot have it now.
 local function train(building, kind)
   local side = state.sides[building.team]
+  if side.advancing and building.kind == "town" then return false, "No new settlers until you are a Township." end
   local ok, missing = can_pay(side, UNITS[kind].cost)
   if not ok then return false, "Not enough " .. missing .. "." end
   local people, room = population(building.team)
-  if people >= MOST_PEOPLE then return false, "Your colony is full: " .. MOST_PEOPLE .. " people." end
+  if people >= most_people(building.team) then
+    return false, "Your colony is full: " .. people .. " people."
+      .. (side.charter and "" or " A Township has room for " .. MOST_PEOPLE .. ".")
+  end
   if people >= room then return false, "Build a house first: no room for more people." end
   if #building.queue >= LONGEST_QUEUE then return false, "That building is busy. It trains " .. LONGEST_QUEUE .. " at most." end
   pay(side, UNITS[kind].cost)
@@ -1043,6 +1179,51 @@ local function spawn(building, kind)
     go_to({ unit }, rally.x, rally.y)
   end
   return unit
+end
+
+-------------------------------------------------------------------- CHARTER
+
+local function can_advance(team)
+  local side = state.sides[team]
+  if side.charter or side.advancing then return false, "Your colony has its charter." end
+  local ok, missing = can_pay(side, TOWNSHIP.cost)
+  if not ok then return false, "Not enough " .. missing .. " for a charter." end
+  if #town_of(team).queue > 0 then return false, "The town center must finish training its settlers first." end
+  return true
+end
+
+-- Pays for the step to a Township. `charter` is the advantage it chooses.
+local function advance(team, charter)
+  local ok, why = can_advance(team)
+  if not ok then return false, why end
+  local side = state.sides[team]
+  pay(side, TOWNSHIP.cost)
+  side.advancing = { charter = charter, at = state.tick + TOWNSHIP.time }
+  tell(team, "Your colony becomes a Township in " .. TOWNSHIP.time // SECOND .. " seconds.")
+  emit("advance")
+  return true
+end
+
+local function run_charter(team, town)
+  local side = state.sides[team]
+  if not side.advancing then return end
+  local left = side.advancing.at - state.tick
+  if left > 0 then
+    if left % 10 == 0 then show_bar(town, "work", 1 - left / TOWNSHIP.time, "#ffd977", 9) end
+    return
+  end
+  hide_bar(town, "work")
+  side.charter, side.advancing = side.advancing.charter, nil
+  -- Soldiers who are here already gain the same share.
+  for _, unit in ipairs(state.units) do
+    if unit.team == team and unit.kind ~= "settler" then unit.health = unit.health * bonus(team, "health") end
+  end
+  if team == PLAYER then
+    say("You are a Township now: " .. CHARTERS[side.charter].text .. ". You can build farms.")
+  else
+    say("The rival is a Township now: its " .. CHARTERS[side.charter].text .. ".")
+  end
+  emit("charter " .. side.charter)
 end
 
 local function run_building(building)
@@ -1066,12 +1247,17 @@ local function run_building(building)
     end
   end
   if building.kind ~= "town" then return end
+  run_charter(building.team, building)
   if state.tick % FORAGE_EVERY == 0 then earn(state.sides[building.team], "food", 1) end
   if building.reload > 0 then building.reload = building.reload - 1 return end
   if state.tick % 10 ~= 0 then return end
   local foe = nearest(state.units, building.x, building.y, function(unit) return unit.team ~= building.team end)
   if foe and distance_between(building, foe) <= GUN.range then
-    building.reload = GUN.reload
+    local covered = 0
+    for _, unit in ipairs(state.units) do
+      if unit.team == building.team and unit.covered then covered = covered + 1 end
+    end
+    building.reload = floor(GUN.reload / (1 + COVER.gun * covered))
     show_shot(building, foe, 24)
     hurt(foe, GUN.damage, building)
   end
@@ -1082,11 +1268,25 @@ local function can_place(kind, column, row)
   return box_is_open(box_at(column, row, BUILDINGS[kind].size), 1)
 end
 
+-- Can the colony pay for a building and have one more? If not, also why not.
+local function can_build(team, kind)
+  local side, rule = state.sides[team], BUILDINGS[kind]
+  if rule.charter and not side.charter then return false, "A " .. rule.name .. " needs a Township. Tap CHARTER." end
+  local count = 0
+  for _, building in ipairs(state.buildings) do
+    if building.team == team and building.kind == kind then count = count + 1 end
+  end
+  if count >= (rule.most or math.huge) then return false, "You have " .. count .. " " .. rule.name .. "s, the most there can be." end
+  local ok, missing = can_pay(side, rule.cost)
+  if not ok then return false, "Not enough " .. missing .. " for a " .. rule.name .. "." end
+  return true
+end
+
 -- Pays for a building and sends settlers to build it.
 local function place(team, kind, column, row, settlers)
   local side = state.sides[team]
-  local ok, missing = can_pay(side, BUILDINGS[kind].cost)
-  if not ok then return false, "Not enough " .. missing .. "." end
+  local ok, why = can_build(team, kind)
+  if not ok then return false, why end
   if #settlers == 0 then return false, "You need a settler to build." end
   if not can_place(kind, column, row) then return false, "No room there. Buildings need a gap around them." end
   pay(side, BUILDINGS[kind].cost)
@@ -1167,11 +1367,14 @@ local COUNTER = { musketeer = "cavalry", pikeman = "musketeer", cavalry = "pikem
 local FIRST_WAVE, LARGEST_WAVE = 6, 11 -- with the guard, no more than a full colony has
 -- It keeps at most this many soldiers, and one more for each time in ONE_MORE. These two
 -- set how hard it is: they hold it back, and never give it anything.
-local ARMY_AT_START, ONE_MORE = 5, 100 * SECOND
+local ARMY_AT_START, ONE_MORE = 5, 170 * SECOND
 -- It leaves this share of its soldiers at home, and calls its raiders back when more
 -- soldiers than that stand at its door.
 local GUARD = 0.25
 local PEACE = 4 * 60 * SECOND  -- it does not attack before this
+local CHARTER_AT = { settlers = 10, soldiers = 5 }
+local OVERWHELMING = 1.5       -- with this many times the enemy's soldiers it attacks at once
+local NEAR_HOME = 170          -- resources within this are at home
 
 local function new_brain()
   return { wave = FIRST_WAVE, favourite = SOLDIERS[random(3)], attacking = false, sent = 0 }
@@ -1198,7 +1401,7 @@ local function find_work(settler, settlers, town, want)
   end
   local best, best_need
   for _, good in ipairs(GOODS) do
-    local node = nearest(state.nodes, town.x, town.y, function(n) return n.kind == good end)
+    local node = find_source(settler, good, town.x, town.y)
     local need = want[good] / (working[good] + 1)
     if node and (not best or need > best_need) then best, best_need = node, need end
   end
@@ -1217,7 +1420,44 @@ local function find_place(kind, town)
   end
 end
 
-local function run_economy(team, side, town, settlers, count)
+-- Is it time to put a new farm up? When the berries near home run out and the farms are full.
+local function needs_farm(team, town)
+  local berries, farms, full = 0, 0, true
+  for _, node in ipairs(state.nodes) do
+    if node.kind == "food" and distance_between(node, town) < NEAR_HOME then berries = berries + node.amount end
+  end
+  for _, building in ipairs(state.buildings) do
+    if building.team == team and building.kind == "farm" then
+      farms = farms + 1
+      full = full and building.done and workers_of(building) >= BUILDINGS.farm.workers
+    end
+  end
+  return state.sides[team].charter ~= nil and berries < 500 and full and farms < BUILDINGS.farm.most
+end
+
+-- A settler who picks berries far away, and a farm at home that has room for it.
+local function far_picker(settlers, town)
+  for _, settler in ipairs(settlers) do
+    local node = settler.order == "gather" and settler.job == "food" and thing_by_id[settler.target]
+    if node and not node.team and distance_between(node, town) > NEAR_HOME then
+      local farm = nearest(state.buildings, town.x, town.y, function(b) return takes_worker(b, settler) end)
+      if farm then return settler, farm end
+    end
+  end
+end
+
+-- Is it large enough to stop training and save for the charter?
+local function saves_for_charter(side, count, soldiers)
+  return not side.charter and not side.advancing and count.settler >= CHARTER_AT.settlers and #soldiers >= CHARTER_AT.soldiers
+end
+
+-- Whoever is not behind can afford to think of later.
+local function choose_charter(team, soldiers)
+  local enemy = count_people(3 - team)
+  return #soldiers >= enemy.musketeer + enemy.pikeman + enemy.cavalry and "growers" or "militia"
+end
+
+local function run_economy(team, side, town, settlers, count, saving)
   local minutes = state.tick / (60 * SECOND)
   local barracks, unfinished = {}, false
   for _, building in ipairs(state.buildings) do
@@ -1232,7 +1472,8 @@ local function run_economy(team, side, town, settlers, count)
       end
     end
   end
-  local want = #barracks == 0 and { food = 5, wood = 4, gold = 1 } or { food = 5, wood = 2.5, gold = 3.5 }
+  local want = #barracks == 0 and { food = 5, wood = 4, gold = 1 } or saving and { food = 5, wood = 1, gold = 4 }
+    or { food = 5, wood = 2.5, gold = 3.5 }
   for _, good in ipairs(GOODS) do
     if side.stock[good] > 400 then want[good] = want[good] / 4 end
   end
@@ -1243,6 +1484,8 @@ local function run_economy(team, side, town, settlers, count)
     local settler = settlers[random(#settlers)]
     if settler.order == "gather" then find_work(settler, settlers, town, want) end
   end
+  local picker, farm = far_picker(settlers, town)
+  if picker then give({ picker }, "gather", farm) end
 
   local people, room = population(team)
   local function put_up(kind)
@@ -1253,11 +1496,13 @@ local function run_economy(team, side, town, settlers, count)
   if not unfinished then
     if #barracks == 0 and count.settler >= 7 or #barracks == 1 and minutes > 6 then
       put_up("barracks")
-    elseif room - people <= 2 and room < MOST_PEOPLE then
+    elseif room - people <= 2 and room < most_people(team) then
       put_up("house")
+    elseif needs_farm(team, town) then
+      put_up("farm")
     end
   end
-  if #town.queue == 0 and count.settler < min(13, 7 + minutes) then train(town, "settler") end
+  if #town.queue == 0 and not saving and count.settler < min(13, 7 + minutes) then train(town, "settler") end
   return barracks
 end
 
@@ -1319,7 +1564,8 @@ local function run_army(team, brain, town, soldiers)
     if #idle == 0 then return end
     local target = nearest(state.buildings, idle[1].x, idle[1].y, function(b) return b.team ~= team end)
     if target then give(idle, "attack", target) end
-  elseif #home - guards >= min(brain.wave, FIRST_WAVE + 2 + defenders) and not threat and state.tick > PEACE then
+  elseif not threat and state.tick > PEACE and (#home - guards >= min(brain.wave, FIRST_WAVE + 2 + defenders)
+    or #home - guards >= 4 and #soldiers >= OVERWHELMING * defenders) then
     -- Small waves raid the nearest building. Large ones go for the town center.
     local target = town_of(3 - team)
     local raiders = {}
@@ -1358,10 +1604,12 @@ local function think(team)
   local side, town = state.sides[team], town_of(team)
   local brain = side.brain
   local count, settlers, soldiers = count_people(team)
-  local barracks = run_economy(team, side, town, settlers, count)
+  local saving = saves_for_charter(side, count, soldiers)
+  if saving then advance(team, choose_charter(team, soldiers)) end
+  local barracks = run_economy(team, side, town, settlers, count, saving)
   local most = ARMY_AT_START + state.tick // ONE_MORE
   for _, building in ipairs(barracks) do
-    if building.done and #building.queue == 0 and #soldiers < most then
+    if building.done and #building.queue == 0 and #soldiers < most and not saving then
       -- Saving up for one kind, not taking whatever is cheap.
       brain.next = brain.next or choose_soldier(team, brain)
       if train(building, brain.next) then brain.next = nil end
@@ -1377,6 +1625,10 @@ Rival.think = think
 Rival.new_brain = new_brain
 Rival.count_people = count_people
 Rival.find_place = find_place
+Rival.needs_farm = needs_farm
+Rival.far_picker = far_picker
+Rival.saves_for_charter = saves_for_charter
+Rival.choose_charter = choose_charter
 Rival.COUNTER = COUNTER
 end
 
@@ -1393,6 +1645,7 @@ local BUTTON_Y, BUTTON_W, BUTTON_H = BAR + 16, 64, 36
 local DRAG = 7                           -- a press that moves further is a drag
 local TAP_REACH = 10                     -- how far off a unit a tap may be
 local DOUBLE_TAP = 24
+local BUILD_ORDER = { "house", "barracks", "farm" }
 
 local PANEL = 1000                       -- the layer of the bars. What is on them goes above
 local INK, FAINT, PAPER_INK = "#f7eed6", "#a89c82", "#3a2614"
@@ -1430,6 +1683,8 @@ local top_labels = {
 for i, name in ipairs({ "food", "wood", "gold", "people" }) do
   picture("u_good" .. i, "good_" .. name, i * 66 - 62, 0, 16, 16, PANEL + 2)
 end
+local countdown_back = picture("h_countdown", "board", 150, TOP + 4, 340, 16, PANEL)
+local countdown = label("u_countdown", 156, TOP + 7, 328, 10, "#ffd977")
 local message = label("u_message", 4, BAR + 3, screen.w - 8, 10, INK)
 local paper = picture("y_paper", "scroll", 110, 66, 420, 200, PANEL + 10)
 local big = label("z_big", 150, 82, 340, 42, PAPER_INK, PANEL + 11)
@@ -1541,8 +1796,12 @@ local function tap_map(x, y)
   local building = state.building and thing_by_id[state.building]
   if thing and thing.team == RIVAL then
     if #units > 0 then
-      give(units, "attack", thing)
-      show_mark(x, y, true)
+      if thing.covered then
+        say("Settlers near their town center take cover until " .. COVER.ends // (60 * SECOND) .. ":00.")
+      else
+        give(units, "attack", thing)
+        show_mark(x, y, true)
+      end
     end
   elseif thing and thing.team == PLAYER and not thing.columns then
     local again = state.last_tap == thing.id and state.tick - state.last_tap_at < DOUBLE_TAP
@@ -1555,6 +1814,11 @@ local function tap_map(x, y)
   elseif thing and thing.team == PLAYER then
     if not thing.done and #settlers > 0 then
       give(settlers, "build", thing)
+      show_mark(x, y)
+    elseif BUILDINGS[thing.kind].gives and #settlers > 0 then
+      if give(settlers, "gather", thing) > 0 then
+        say("A " .. BUILDINGS[thing.kind].name .. " takes " .. BUILDINGS[thing.kind].workers .. " settlers. The others go on as before.")
+      end
       show_mark(x, y)
     else
       select_units({})
@@ -1607,8 +1871,11 @@ local function place_at(x, y)
     settlers[1] = free
   end
   local ok, why = place(PLAYER, kind, column, row, settlers)
-  if ok then state.placing = nil else say(why) end
+  if ok then state.placing, state.page = nil, "train" else say(why) end
 end
+
+local menu
+do -- what the buttons say and do
 
 -- Trains in the building that is free soonest, or in the selected one.
 local function train_anywhere(kind)
@@ -1628,8 +1895,8 @@ end
 
 local function start_placing(kind)
   if state.placing == kind then state.placing = nil return end
-  local ok, missing = can_pay(state.sides[PLAYER], BUILDINGS[kind].cost)
-  if ok then state.placing = kind else say("Not enough " .. missing .. " for a " .. BUILDINGS[kind].name .. ".") end
+  local ok, why = can_build(PLAYER, kind)
+  if ok then state.placing = kind else say(why) end
 end
 
 local function select_army()
@@ -1650,13 +1917,57 @@ local function pull_back()
   for _, unit in ipairs(selected_units()) do
     if unit.kind ~= "settler" then soldiers[#soldiers + 1] = unit end
   end
-  if #soldiers == 0 then say("Select soldiers first. They will walk home without fighting.") end
   retreat(soldiers)
+  say("Your soldiers walk home without fighting.")
+end
+
+local function has_soldiers_selected()
+  for _, unit in ipairs(selected_units()) do
+    if unit.kind ~= "settler" then return true end
+  end
+  return false
+end
+
+local function turn_page()
+  state.page, state.placing = state.page == "train" and "build" or "train", nil
+end
+
+-- The button for the charter, and the two wide ones to choose with.
+local function charter_button(side)
+  if side.charter then
+    return { title = CHARTERS[side.charter].name, note = "your", more = "charter", icon = "icon_" .. side.charter, ready = true,
+      run = function() say("Your charter: " .. CHARTERS[side.charter].text .. ".") end }
+  end
+  if side.advancing then
+    return { title = "CHARTER", note = "ready in", more = (side.advancing.at - state.tick) // SECOND + 1 .. " s", icon = "icon_charter",
+      run = function() say("The town center trains nobody until then.") end }
+  end
+  local one, two = price(TOWNSHIP.cost)
+  local ok = can_pay(side, TOWNSHIP.cost)
+  return { title = "CHARTER", note = one, more = two, icon = "icon_charter", ready = ok, special = ok,
+    run = function() state.choosing, state.placing = "charter", nil end }
+end
+
+local function charter_choices()
+  local list = {}
+  for i, charter in ipairs(CHARTER_ORDER) do
+    local ok = can_advance(PLAYER)
+    list[i * 2] = {
+      title = CHARTERS[charter].name, note = CHARTERS[charter].lines[1], more = CHARTERS[charter].lines[2], icon = "icon_" .. charter, wide = true, ready = ok, special = ok,
+      run = function()
+        local done, why = advance(PLAYER, charter)
+        if done then state.choosing, state.page = nil, "train" else say(why) end
+      end,
+    }
+  end
+  list[10] = { title = "LATER", note = "", ready = true, run = function() state.choosing = nil end }
+  return list
 end
 
 -- What the ten buttons are now: title, note, whether it can be used, and what it does.
-local function menu()
+function menu()
   local side = state.sides[PLAYER]
+  if state.choosing == "charter" then return charter_choices() end
   if state.choosing and side.offer then
     local people, room = population(PLAYER)
     local list = {}
@@ -1670,15 +1981,15 @@ local function menu()
         special = not card.units or people + #card.units <= room,
         run = function()
           local ok, why = take_card(PLAYER, choice)
-          if ok then state.choosing = false else say(why) end
+          if ok then state.choosing = nil else say(why) end
         end,
       }
     end
-    list[10] = { title = "LATER", note = "", ready = true, run = function() state.choosing = false end }
+    list[10] = { title = "LATER", note = "", ready = true, run = function() state.choosing = nil end }
     return list
   end
-  local list = {}
-  for i, kind in ipairs(UNIT_ORDER) do
+  local list, building_page = {}, state.page == "build"
+  for i, kind in ipairs(building_page and {} or UNIT_ORDER) do
     local waiting, trainer = 0, false
     for _, building in ipairs(state.buildings) do
       if building.team == PLAYER then
@@ -1686,32 +1997,50 @@ local function menu()
         for _, other in ipairs(building.queue) do if other == kind then waiting = waiting + 1 end end
       end
     end
+    if kind == "settler" and side.advancing then trainer = false end
     local one, two = price(UNITS[kind].cost)
     list[i] = {
-      title = UNITS[kind].name:upper() .. (waiting > 0 and " +" .. waiting or ""), icon = "icon_" .. kind, ready = trainer and can_pay(side, UNITS[kind].cost),
-      note = one, more = two,
+      title = UNITS[kind].name:upper() .. (waiting > 0 and " +" .. waiting or ""), icon = "icon_" .. kind,
+      ready = trainer and can_pay(side, UNITS[kind].cost), note = one, more = two,
       run = function() train_anywhere(kind) end,
     }
   end
-  for i, kind in ipairs({ "house", "barracks" }) do
-    local chosen = state.placing == kind
-    list[4 + i] = {
-      title = chosen and "CANCEL" or BUILDINGS[kind].name:upper(), special = chosen, icon = "icon_" .. kind,
-      note = (price(BUILDINGS[kind].cost)), ready = can_pay(side, BUILDINGS[kind].cost),
-      run = function() start_placing(kind) end,
-    }
+  if building_page then
+    for i, kind in ipairs(BUILD_ORDER) do
+      local chosen, locked = state.placing == kind, BUILDINGS[kind].charter and not side.charter
+      list[i] = {
+        title = chosen and "CANCEL" or BUILDINGS[kind].name:upper(), special = chosen, icon = "icon_" .. kind,
+        note = locked and "needs a" or (price(BUILDINGS[kind].cost)), more = locked and "Township" or nil,
+        ready = can_build(PLAYER, kind), run = function() start_placing(kind) end,
+      }
+    end
+    list[6] = charter_button(side)
   end
   list[7] = { title = "ARMY", note = "select", more = "all", icon = "icon_army", ready = true, run = select_army }
-  list[8] = { title = "IDLE", note = "select", more = "settlers", icon = "icon_idle", ready = true, run = select_idle }
-  list[9] = { title = "RETREAT", note = "go", more = "home", icon = "icon_retreat", ready = true, run = pull_back }
+  if has_soldiers_selected() then
+    list[8] = { title = "RETREAT", note = "go", more = "home", icon = "icon_retreat", ready = true, run = pull_back }
+  else
+    list[8] = { title = "IDLE", note = "select", more = "settlers", icon = "icon_idle", ready = true, run = select_idle }
+  end
+  if building_page then
+    list[9] = { title = "TRAIN", note = "back to", more = "people", icon = "icon_train", ready = true, run = turn_page }
+  else
+    -- It shines when there is something new to find behind it.
+    local new = not side.charter and not side.advancing and can_pay(side, TOWNSHIP.cost)
+    list[9] = { title = "BUILD", note = new and "charter" or "houses", more = new and "ready!" or "and more", icon = "icon_build", ready = true, special = new, run = turn_page }
+  end
   list[10] = {
     title = "SHIPMENT", icon = "icon_ship", note = side.offer and "ready!" or floor(100 * side.points / points_needed(side)) .. "%",
     ready = side.offer ~= nil, special = side.offer ~= nil,
     run = function()
-      if side.offer then state.choosing = true else say("Gather, build and fight to fill the blue bar.") end
+      if side.offer then state.choosing, state.placing = "shipment", nil else say("Gather, build and fight to fill the blue bar.") end
     end,
   }
   return list
+end
+
+Screen.select_army = select_army
+Screen.select_idle = select_idle
 end
 
 local function button_at(list, x)
@@ -1727,12 +2056,19 @@ local function has_builder(building)
 end
 
 local function describe_selection()
+  if state.choosing == "charter" then
+    return "A Township has room for " .. MOST_PEOPLE .. " people and can build farms. It costs " .. TOWNSHIP.cost.food .. " food, "
+      .. TOWNSHIP.cost.gold .. " gold and " .. TOWNSHIP.time // SECOND .. " s without new settlers."
+  end
   if state.placing then
     return "Press on the map to aim, and let go to build the " .. BUILDINGS[state.placing].name .. "."
   end
   local building = state.building and thing_by_id[state.building]
   if building then
     local text = BUILDINGS[building.kind].name .. ", health " .. floor(building.health)
+    if BUILDINGS[building.kind].gives and building.done then
+      return text .. ". Settlers at work: " .. workers_of(building) .. " of " .. BUILDINGS[building.kind].workers .. ". Select settlers and tap it to send them."
+    end
     if #BUILDINGS[building.kind].trains > 0 then text = text .. ". Tap the map to say where its new units go." end
     return text
   end
@@ -1773,6 +2109,16 @@ local function draw()
   set(top_labels.points, "text", "SHIPMENT " .. side.shipments + 1)
   set(entities.h_bar, "w", side.offer and 120 or 120 * min(1, side.points / points_needed(side)))
   set(message, "text", state.tick < state.message_until and state.message or describe_selection())
+  local hopeless = state.hopeless
+  set(countdown, "visible", hopeless ~= nil)
+  set(countdown_back, "visible", hopeless ~= nil)
+  if hopeless then
+    local left = max(0, hopeless.since + GIVE_UP.time - state.tick + SECOND - 1) // SECOND
+    set(countdown, "text", hopeless.team == PLAYER
+      and "Your colony gives up in " .. left .. " s, unless it has " .. hopeless.needs .. " people."
+      or "The rival gives up in " .. left .. " s, unless it has " .. hopeless.needs .. " people.")
+    set(countdown, "color", hopeless.team == PLAYER and "#ffb08a" or "#ffd977")
+  end
   local list = menu()
   for i, button in ipairs(buttons) do
     local item = list[i]
@@ -1799,6 +2145,8 @@ local function draw()
       local left = item.icon == "icon_ship" and 34 or item.icon and 24 or 3
       set(button.note, "x", x + left)
       set(button.note, "w", width - left - 3)
+      set(button.more, "x", x + left)
+      set(button.more, "w", width - left - 3)
       set(button.title, "color", item.ready and INK or FAINT)
       set(button.note, "color", item.ready and "#e6cf9a" or FAINT)
       set(button.more, "color", item.ready and "#e6cf9a" or FAINT)
@@ -1890,8 +2238,6 @@ Screen.draw = draw
 Screen.read_pointer = read_pointer
 Screen.hide_drag = hide_drag
 Screen.show_words = show_words
-Screen.select_army = select_army
-Screen.select_idle = select_idle
 Screen.mark = mark
 Screen.clock = clock
 Screen.BUTTON_W = BUTTON_W
@@ -1937,13 +2283,12 @@ local function make_map()
     return function(box) add_node(kind, box, amount) end
   end
   local two = { 2, 2 }
-  local wild = FAR_FROM_TOWN
   scatter(3, two, two, 3, 15, 4, 9, 2, nodes("food", NODES.food.amount))
   scatter(3, two, two, 3, 15, 20, 25, 2, nodes("wood", NODES.wood.amount))
   scatter(2, two, two, 2, 4, 9, 19, 2, nodes("gold", NODES.gold.amount))
-  scatter(1, two, two, 21, 30, 2, 9, 2, nodes("gold", NODES.gold.amount * wild))
-  scatter(2, two, two, 19, 30, 1, 28, 2, nodes("food", NODES.food.amount * wild))
-  scatter(1, two, two, 19, 30, 18, 28, 2, nodes("wood", NODES.wood.amount * wild))
+  scatter(1, two, two, 21, 30, 2, 9, 2, nodes("gold", NODES.gold.far))
+  scatter(2, two, two, 19, 30, 1, 28, 2, nodes("food", NODES.food.far))
+  scatter(1, two, two, 19, 30, 18, 28, 2, nodes("wood", NODES.wood.far))
   scatter(6, { 2, 4 }, { 2, 5 }, 18, 30, 1, 27, 2, function(box)
     local rock = add_box({ kind = "rock", rock = true }, box)
     state.rocks[#state.rocks + 1] = rock
@@ -1995,9 +2340,10 @@ local function new_match()
   state.tick, state.last_id, state.last_shot = 0, 0, 0
   state.units, state.buildings, state.nodes, state.rocks, state.shots = {}, {}, {}, {}, {}
   state.sides = { new_side(), new_side() }
-  state.selected, state.building, state.placing, state.choosing = {}, nil, nil, false
+  state.selected, state.building, state.placing, state.choosing, state.page = {}, nil, nil, nil, "train"
   state.message, state.message_until, state.mark_until = "", 0, 0
-  state.anyone_died, state.winner = false, nil
+  state.last_tap = nil
+  state.anyone_died, state.winner, state.hopeless = false, nil, nil
   state.rival_awake = true -- tests turn this off to have the map to themselves
   fields, field_by_goal = {}, {}
   make_map()
@@ -2013,17 +2359,38 @@ local function new_match()
   end
 end
 
-local function finish(winner)
+-- A colony with too few people for too long gives up. Returns it, if one does now.
+-- `state.hopeless` is what the countdown shows.
+local function who_gives_up()
+  local share
+  for _, rule in ipairs(GIVE_UP) do if state.tick >= rule.from then share = rule.share end end
+  if not share then return end
+  local people = { 0, 0 }
+  for _, unit in ipairs(state.units) do people[unit.team] = people[unit.team] + 1 end
+  local few = people[PLAYER] < people[RIVAL] and PLAYER or RIVAL
+  local needs = math.ceil(people[3 - few] * share)
+  if people[few] >= needs then state.hopeless = nil return end
+  if not state.hopeless or state.hopeless.team ~= few then
+    state.hopeless = { team = few, since = state.tick }
+    emit("hopeless")
+  end
+  state.hopeless.needs = needs
+  if state.tick - state.hopeless.since >= GIVE_UP.time then return few end
+end
+
+local function finish(winner, gave_up)
   state.phase, state.winner, state.wait = "over", winner, SECOND
-  state.choosing, state.placing, state.press = false, nil, nil
+  state.choosing, state.placing, state.press, state.hopeless = nil, nil, nil, nil
   Screen.hide_drag()
   clear_old_shots(true) -- the engine would keep moving them
+  Screen.draw() -- without the countdown
   local time = Screen.clock()
   emit(winner == PLAYER and "win" or "lose")
+  if gave_up then emit("give up") end
   if winner == PLAYER then
-    Screen.show_words("VICTORY", "The rival town center fell after " .. time .. ".", "Tap to play again.")
+    Screen.show_words("VICTORY", (gave_up and "The rival gave up after " or "The rival town center fell after ") .. time .. ".", "Tap to play again.")
   else
-    Screen.show_words("DEFEAT", "Your town center fell after " .. time .. ".", "Tap to play again.")
+    Screen.show_words("DEFEAT", (gave_up and "Your colony had too few people left and gave up after " or "Your town center fell after ") .. time .. ".", "Tap to play again.")
   end
 end
 
@@ -2033,7 +2400,7 @@ local function run_match()
   Screen.read_pointer()
   if input.pressed("a") then Screen.select_army() end
   if input.pressed("b") then Screen.select_idle() end
-  if state.tick == SIEGE_TIME then say("Siege guns have arrived: buildings now fall faster and faster.") end
+  if state.tick == SIEGE_TIME then say("Settlers no longer take cover, and buildings now fall faster and faster.") end
   if state.rival_awake and state.tick % Rival.THINK_EVERY == 0 then Rival.think(RIVAL) end
   for _, building in ipairs(state.buildings) do run_building(building) end
   for _, unit in ipairs(state.units) do act(unit) end
@@ -2041,12 +2408,14 @@ local function run_match()
   clear_old_shots()
   bury_the_dead()
   for _, unit in ipairs(state.units) do
-    local busy = (unit.order == "gather" or unit.order == "build") and thing_by_id[unit.target]
+    local busy = not unit.covered and (unit.order == "gather" or unit.order == "build") and thing_by_id[unit.target]
     animate(unit, busy)
   end
   -- Nothing below may run without both town centers.
   if not town_of(PLAYER) then return finish(RIVAL) end
   if not town_of(RIVAL) then return finish(PLAYER) end
+  local quitter = who_gives_up()
+  if quitter then return finish(3 - quitter, true) end
   run_shipments(PLAYER)
   run_shipments(RIVAL)
   if state.tick >= state.mark_until and Screen.mark.visible then Screen.mark.visible = false end
@@ -2057,6 +2426,7 @@ end
 smolony = {
   UNITS = UNITS, BUILDINGS = BUILDINGS, CARDS = CARDS, add_unit = add_unit, add_building = add_building,
   add_points = add_points, population = population, can_place = can_place, thing = function(id) return thing_by_id[id] end, town_of = town_of,
+  TOWNSHIP = TOWNSHIP, advance = advance, COVER = COVER, GIVE_UP = GIVE_UP, workers_of = workers_of,
 }
 
 state.phase = "title"
