@@ -5,7 +5,7 @@ local B = {}
 
 local STARTED, HALF, DONE, DAMAGED, RUIN = 0, 1, 2, 3, 4
 B.NAMES = { [0] = "started", "half built", "done", "damaged", "ruin" }
-state.buildings = {}
+function B.start() state.buildings = {} end
 
 -- `stage` is where it begins. With `times` it goes through all stages for so many ticks each.
 function B.add(kind, team, x, y, stage, times)

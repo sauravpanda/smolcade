@@ -4,6 +4,7 @@ local P = require("pictures")
 local People, B = require("people"), require("buildings")
 local put, floor = P.put, math.floor
 local F = {}
+local panel = {} -- names of what shows now of the bars
 
 local ROWS = {
   { "settler", "walk", "chop", "mine", "build", "forage", "farm", "fall" },
@@ -16,35 +17,38 @@ local function label(name, text, x, y, w, more)
   return create(name, e)
 end
 
-F.shown = {}
-for r, row in ipairs(ROWS) do
-  local kind, column = nil, 0
-  for _, word in ipairs(row) do
-    if P.art[word .. "_walk_0"] then kind = word else
-      local x, y = 34 + column * 50, 446 + (r - 1) * 80
-      for i, team in ipairs({ "BLUE", "RED" }) do
-        F.shown[#F.shown + 1] = People.add(kind, team, x + (i - 1) * 8, y + (i - 1) * 32, { action = word, job = "show" })
+function F.start_bars() state.panel, panel = 0, {} end
+function F.start()
+  F.shown = {}
+  for r, row in ipairs(ROWS) do
+    local kind, column = nil, 0
+    for _, word in ipairs(row) do
+      if P.art[word .. "_walk_0"] then kind = word else
+        local x, y = 34 + column * 50, 446 + (r - 1) * 80
+        for i, team in ipairs({ "BLUE", "RED" }) do
+          F.shown[#F.shown + 1] = People.add(kind, team, x + (i - 1) * 8, y + (i - 1) * 32, { action = word, job = "show" })
+        end
+        label("say_" .. kind .. word, kind .. ": " .. word, x - 25, y + 42, 50)
+        column = column + 1
       end
-      label("say_" .. kind .. word, kind .. ": " .. word, x - 25, y + 42, 50)
-      column = column + 1
     end
   end
-end
-for i, kind in ipairs({ "town", "house", "barracks", "farm" }) do
-  for k, team in ipairs({ "BLUE", "RED" }) do
-    local times = kind == "town" and { 1, 1, 240, 240, 240 } or { 200, 200, 240, 240, 240 }
-    B.add(kind, team, ({ 436, 520, 604, 702 })[i], ({ 520, 612 })[k], 2, times)
+  for i, kind in ipairs({ "town", "house", "barracks", "farm" }) do
+    for k, team in ipairs({ "BLUE", "RED" }) do
+      local times = kind == "town" and { 1, 1, 240, 240, 240 } or { 200, 200, 240, 240, 240 }
+      B.add(kind, team, ({ 436, 520, 604, 702 })[i], ({ 520, 612 })[k], 2, times)
+    end
   end
-end
-local x = 228
-for columns = 2, 4 do
-  for rows = 2, 5 do
-    put("rocks" .. columns .. "x" .. rows, x + columns * 5, 682)
-    x = x + columns * 10 + 13
+  local x = 228
+  for columns = 2, 4 do
+    for rows = 2, 5 do
+      put("rocks" .. columns .. "x" .. rows, x + columns * 5, 682)
+      x = x + columns * 10 + 13
+    end
   end
+  for i = 0, 3 do put("woods", 34 + i * 46, 686, { frame = i }) end
+  put("berries", 214, 652) put("berries", 214, 694, { frame = 1 }) put("gold", 214, 610)
 end
-for i = 0, 3 do put("woods", 34 + i * 46, 686, { frame = i }) end
-put("berries", 214, 652) put("berries", 214, 694, { frame = 1 }) put("gold", 214, 610)
 
 function F.update()
   for _, p in ipairs(F.shown) do
@@ -66,7 +70,6 @@ end
 -- ---- The buttons and bars, which stay on the screen. They exist only while they show.
 
 local TOP, LOW = 16, 284
-local panel = {} -- names of what shows now
 local function fixed(name, x, y, w, h, more)
   local e = { x = x, y = y, w = w, h = h, fixed = true, layer = 1000 }
   for k, v in pairs(more) do e[k] = v end
@@ -104,7 +107,6 @@ local function show_paper()
   text("line2", "This is how the title and the end of a match look.", 140, 140, 360, 13, { layer = 1011, color = "#4a2f14" })
   text("line3", "Press X to put it away.", 140, 164, 360, 13, { layer = 1011, color = "#4a2f14" })
 end
-state.panel = 0
 function F.next_panel()
   state.panel = (state.panel + 1) % 3
   if state.panel == 1 then show_bars() elseif state.panel == 2 then show_paper() else

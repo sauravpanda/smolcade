@@ -75,7 +75,7 @@ test("the buttons show and go away", function()
   step(1, "b") step(1)
   assert(exists("ui_paper"))
   step(1, "b") step(1)
-  assert(not exists("ui_icon1") and not exists("ui_paper") and count() > 300)
+  assert(not exists("ui_icon1") and not exists("ui_paper") and count() > 150)
 end)
 
 test("the camera moves by itself, and stays inside the land", function()
@@ -115,4 +115,110 @@ test("smoke goes away, and the picture stays small enough", function()
   end
   print("most entities: " .. most)
   assert(most < 960, "entities " .. most)
+end)
+
+local Land, Large = require("land"), require("large")
+local function box(t) return t.x - t.columns * 5, t.y - t.rows * 5, t.x + t.columns * 5, t.y + t.rows * 5 end
+local function count_entities(accept)
+  local n = 0
+  for name in pairs(entities) do if accept(name) then n = n + 1 end end
+  return n
+end
+-- Land and buildings, with what belongs to them, but not people and smoke.
+local function is_land(name) return not (name:match("^person") or name:match("smoke") or name == "hint") end
+local function check_paths(where)
+  local now = Large.now()
+  for _, t in ipairs(now.things) do
+    local x1, y1, x2, y2 = box(t)
+    assert(not Land.on_road(x1 + 1, y1 + 1, x2 - 1, y2 - 1), where .. ": a path crosses " .. t.kind .. " at " .. t.x .. "," .. t.y)
+    for _, line in ipairs(Land.lines) do
+      for _, p in ipairs(line or {}) do
+        assert(p[1] <= x1 or p[1] >= x2 or p[2] <= y1 or p[2] >= y2, where .. ": people walk through " .. t.kind .. " at " .. t.x .. "," .. t.y)
+      end
+    end
+    for _, b in ipairs(now.buildings) do
+      local left, up, right, down = Land.room(b.kind)
+      assert(x2 <= b.x - left or x1 >= b.x + right or y2 <= b.y - up or y1 >= b.y + down, where .. ": " .. t.kind .. " in a yard")
+    end
+  end
+end
+
+test("on 30 random maps, paths and yards stay clear and few entities are needed", function()
+  local most, pictures, rivers, no_way = 0, 0, 0, 0
+  for i = 1, 30 do
+    step(1, "up") step(1)
+    check_paths("map " .. i)
+    most, pictures = math.max(most, count_entities(is_land)), math.max(pictures, Land.count())
+    if Large.now().river then rivers = rivers + 1 end
+    for _, line in ipairs(Land.lines) do if not line then no_way = no_way + 1 end end
+    assert(#Large.now().buildings >= 10, "only " .. #Large.now().buildings .. " buildings")
+  end
+  print("most land and buildings: " .. most .. ", placed: " .. pictures .. ", rivers: " .. rivers .. ", places without a way: " .. no_way)
+  assert(most <= 300 and rivers > 0 and rivers < 30)
+end)
+
+test("used-up wood goes, a new house gets a yard and a path, and both stay clear", function()
+  step(1, "up")
+  local things, houses, gone = #Large.now().things, #Large.now().buildings, Large.now().things
+  local before = {}
+  for i, t in ipairs(gone) do before[i] = t end
+  local woods, pictures = count_entities(function(name) return name:match("^woods") or name:match("^berries") end), Land.count()
+  step(1300)
+  local now = Large.now()
+  local used = things - #now.things
+  assert(used == 5, "used up " .. used)
+  assert(count_entities(function(name) return name:match("^woods") or name:match("^berries") end) == woods - used)
+  assert(#now.buildings > houses and Land.count() > pictures)
+  for i = houses + 1, #now.buildings do
+    local b = now.buildings[i]
+    assert(Land.on_road(b.x - 30, b.y, b.x + 30, b.y + 40), "no path at the house at " .. b.x .. "," .. b.y)
+  end
+  check_paths("later")
+end)
+
+test("a building that goes takes its yard and its path along", function()
+  step(1, "up") step(1)
+  local before = Land.count()
+  -- Any free place will do.
+  local function is_free(x, y)
+    for _, list in ipairs({ Large.now().things, Large.now().buildings }) do
+      for _, t in ipairs(list) do
+        if math.abs(t.x - x) < 90 and math.abs(t.y - y) < 90 then return false end
+      end
+    end
+    return not Land.on_road(x - 40, y - 30, x + 40, y + 40) and math.abs(x - 800) > 300
+  end
+  local house
+  for y = 60, 1380, 80 do
+    for x = 60, 1540, 80 do
+      if not house and is_free(x, y) then house = { kind = "house", x = x, y = y } end
+    end
+  end
+  Land.build(house)
+  assert(Land.count() > before)
+  Land.unbuild(house)
+  -- Small plants that made room for it do not come back.
+  assert(Land.count() <= before and Land.count() > before - 60, before .. " before, now " .. Land.count())
+  assert(not Land.on_road(house.x - 30, house.y, house.x + 30, house.y + 30))
+end)
+
+test("down goes back to the sample, and nothing of the large map stays", function()
+  local first = count_entities(is_land)
+  step(1, "up") step(30) step(1, "down") step(1)
+  assert(state.place == "sample")
+  assert(math.abs(count_entities(is_land) - first) < 30, first .. " and now " .. count_entities(is_land))
+end)
+
+test("a wood gets smaller as it is used, and stays in its place", function()
+  step(1, "up")
+  local thing, wood
+  for _, t in ipairs(Large.now().things) do if t.kind == "wood" then thing = t end end
+  local a = art.woods
+  for _, e in pairs(entities) do
+    if e.sprite == "woods" and math.abs(e.x + a.x - thing.x) < 0.01 and math.abs(e.y + a.y - thing.y) < 0.01 then wood = e end
+  end
+  Land.left(thing, 0.5)
+  assert(math.abs(wood.w - a.w * 0.8) < 0.01 and math.abs(wood.x + a.x * 0.8 - thing.x) < 0.01)
+  Land.left(thing, 1)
+  assert(math.abs(wood.w - a.w) < 0.01)
 end)

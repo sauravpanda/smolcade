@@ -22,7 +22,7 @@ function People.picture(action, t)
   end
 end
 
-state.made, state.people = 0, {}
+function People.start() state.made, state.people, state.next_troop = 0, {}, nil end
 function People.add(kind, team, x, y, more)
   state.made = state.made + 1
   local p = { kind = kind, team = team, x = x, y = y, way = 0, steps = random() * 8, speed = kind == "cavalry" and 0.5 or 0.22, since = 0, n = state.made }
@@ -193,23 +193,24 @@ local function keep_apart()
 end
 
 local TROOP = { "musketeer", "cavalry", "pikeman", "musketeer", "pikeman", "musketeer" }
-state.next_troop = { BLUE = 0, RED = 0 }
+-- From now on, both colonies send soldiers to meet at x, y.
+function People.start_battle(x, y) state.next_troop, state.battle = { BLUE = 0, RED = 0 }, { x, y } end
 local function send(team)
   local side = team == "BLUE" and -1 or 1
   for i, kind in ipairs(TROOP) do
-    local x, y = 400 + side * (100 + (i % 2) * 16 + (kind == "musketeer" and 20 or 0)), 166 + i * 14
+    local x, y = state.battle[1] + side * (100 + (i % 2) * 16 + (kind == "musketeer" and 20 or 0)), state.battle[2] - 44 + i * 14
     People.add(kind, team, x, y, { job = "fight", health = RULES[kind].health, way = side < 0 and 0 or 4, home = { x, y } })
   end
 end
 
 function People.update()
-  for _, team in ipairs({ "BLUE", "RED" }) do
+  for _, team in ipairs(state.next_troop and { "BLUE", "RED" } or {}) do
     if #alive(team) <= 1 and state.tick >= state.next_troop[team] then
       send(team)
       state.next_troop[team] = state.tick + 600
     end
   end
-  keep_apart()
+  if state.next_troop then keep_apart() end
   for n = 1, state.made do
     local p = state.people[n]
     if p and jobs[p.job] then jobs[p.job](p) end
