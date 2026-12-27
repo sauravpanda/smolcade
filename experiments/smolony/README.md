@@ -51,6 +51,10 @@ fun or easy to understand.
 `matches.mjs` runs 3 matches at once. Each is `smolcade sim games/smolony --player player.lua --skill
 quick`, and the first lines of `player.lua` show how to play one alone.
 
+The numbers above come from before `sim --player`, when the player was a part of `main.lua`. It
+decides the same way now, but its random numbers are its own, so single matches differ. Over
+seeds 901 to 1000 the average player won 61 of 100 before and 51 after, which chance can explain.
+
 The pictures in `games/smolony/art.png` come from two free packs, named in `games/smolony/ART.md`.
 With both in one folder, this puts them in one image and lists them in `game.json`:
 
