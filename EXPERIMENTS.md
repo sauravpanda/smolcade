@@ -1,7 +1,7 @@
 # Smolcade experiments
 
 What we tested, how, and how sure we can be.
-Measured on 24 December 2026 on one Apple M1 Max running macOS 27.0.1.
+Measured from 24 December 2026 on, on one Apple M1 Max running macOS 27.0.1.
 
 | Question | Answer | Evidence |
 |---|---|---|
@@ -10,6 +10,7 @@ Measured on 24 December 2026 on one Apple M1 Max running macOS 27.0.1.
 | Did the random spin fix endless rallies? | Yes | Stuck games fell from 98.3% to 0% |
 | Do error messages help fix typos? | Mostly | All 1,000 typos caught; 75.6% got the right suggestion |
 | Does the browser build match the native version? | Yes, after fixing the maths | Pong: 0 of 200 differed. All-maths script: 100 of 100 differed before the fix, 0 of 100 after |
+| Is the strategy game Smolony balanced? | Yes, for simulated players | 420 matches, all three levels inside their targets. No person has played yet |
 | Do agents do better with Smolcade than Phaser? | **No sign of it so far** | Four pilots, no full run. In the latest, success was about equal, and Smolcade used 20% more tokens |
 
 Rerun experiments 1 to 4 in about a minute:
@@ -350,8 +351,7 @@ which did not touch movement.
 **What this cannot show:** whether the game is fun. No person has played a match yet. To repeat it:
 `node experiments/smolony/matches.mjs 20 --from 301`, and `15 --from 1501`.
 
-These are the numbers of the first version. Those of the game today are in
-[experiments/smolony](experiments/smolony/README.md).
+These are the numbers of the first version. Those of the game today are in experiment 16.
 
 ## 15. Fourth pilot: 14 new and longer games
 
@@ -401,6 +401,34 @@ was the version from before sprites and the camera.
 
 **Next.** Decide about the full run. It could use half of a plan's weekly limit or more. Details are in the
 [benchmark](benchmark/README.md#the-pilot-of-version-2).
+
+## 16. Smolony on a larger map: still balanced?
+
+**Why it matters.** The new look came with a map more than six times as large, a camera and new distances. Each of these
+can break the balance.
+
+**What we did.** A simulated player played whole matches at three levels. The rules were tuned on some seeds and
+measured on others, in two rounds. The second round used seeds that nobody had looked at before.
+
+| Player | First round | Second round | Together (95% range) | Target |
+|---|---|---|---|---|
+| beginner | 13 of 40 | 17 of 40 | 30 of 80, 38% (28% to 48%) | 25 to 50% |
+| average | 67 of 100 | 65 of 100 | 132 of 200, 66% (59% to 72%) | 50 to 70% |
+| quick | 77 of 100 | 33 of 40 | 110 of 140, 79% (71% to 85%) | 70 to 90% |
+
+**Length:** 358 of 420 matches (85%) took 10 to 15 minutes. The target is 75%. None was a stalemate.
+
+**Speed:** 60 frames per second at 1280 and 3840 wide on a Mac with an M1 Max. Without the graphics chip it was about 25,
+in one short run at the start of a match.
+
+**In plain words.** Better players win more often, and all three levels are inside their targets. The average player is
+near the upper end, so the game may be a little easy.
+
+**A weak spot.** Whoever falls under half the other's people is as good as beaten: 2 of 35 came back in the first round.
+
+**What this cannot show:** whether the game is fun. No person has played a match yet, and no phone has run it. To repeat
+the second round: `node experiments/smolony/matches.mjs 100 average --from 7001`, and `40 beginner` and `40 quick` from
+the same seed.
 
 ## Not proven yet
 

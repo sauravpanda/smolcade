@@ -84,11 +84,10 @@ If neither holds, change the design before adding features.
 - Sprites and sound: neither game needs them to work, so they wait. Sprites would help
   most in the shooter, where you cannot see which way the player aims.
 
-## 5. Smolony, a real-time strategy game: first version done
+## 5. Smolony, a real-time strategy game: new look and first deeper rules done
 
-`games/smolony` is one map against one computer opponent, played by touch or mouse. The
-engine was not changed for it. Speed is not the problem: 60 units crossing the map take
-0.4 ms of a 16.7 ms tick in the browser. These gaps hurt, worst first:
+`games/smolony` is a random map against one computer opponent, played by touch or mouse.
+The first version needed no change of the engine. It showed these gaps, worst first:
 
 1. Done: a game can have several files. Smolony hit the limit of 200 local names in one,
    and now has twelve.
@@ -104,12 +103,18 @@ engine was not changed for it. Speed is not the problem: 60 units crossing the m
 10. No sound.
 11. Done: a camera. The map is now 1200 by 1000, about six screens when zoomed out, with a small map in a corner.
 
-The first two come first for the next version, because everything else builds on them.
-The benchmark pilot does not hold them up: it runs in its own checkout, with the engine
-pinned there. A benchmark run on `main` would refuse to start once the engine changes.
+For the new look the engine learned to use several image files, to give pictures a team's
+color, and to keep thousands of still pictures that are not entities.
 
-**Next, on the way to a deeper game:** a river, and sound. The deeper rules are designed
-separately.
+The deeper rules come in five steps:
+
+1. Done: Township, two charters, farms, cover, giving up.
+2. A foundry, rangers and blockhouses. First a few people should play what is there.
+3. Province, siege guns and upgrades.
+4. A river with fords, and landing places to fight over.
+5. Packs of shipments to choose from.
+
+Known weak spot: a colony that falls far behind almost never comes back. Sound is still missing.
 
 How the game was measured: [experiments/smolony](experiments/smolony/README.md).
 
