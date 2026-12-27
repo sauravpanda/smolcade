@@ -1,6 +1,6 @@
 # Measuring Smolony
 
-`games/smolony` is a real-time strategy game of about 7 to 19 minutes a match, too long to judge by
+`games/smolony` is a real-time strategy game of about 10 to 20 minutes a match, too long to judge by
 `smolcade test` alone. These scripts play whole matches and time each tick.
 
     cargo build --release
@@ -10,21 +10,40 @@
 
 `player.lua` plays by touch only, through the same buttons as a person. `idle` never does
 anything, `beginner` acts every 4 seconds, `average` every 1.5 and `quick` every 0.5. The last
-two compare the armies before they attack or retreat, and `quick` builds a third barracks. After a change of the rules, check that
-no match is a stalemate, that `idle` always loses, and how often the others win.
+two compare the armies before they attack or retreat, and know that a town center is hard to take
+before 9:00. `quick` builds a third barracks. All but `idle` become a Township and build farms. In
+about half the matches they pick the charter at random, else they choose as the rival does.
 
-On seeds 301 to 320, which were not used for tuning:
+After a change of the rules, tune on some seeds and measure on others. Check that no match is a
+stalemate, that `idle` always loses, and how often the others win.
 
-| Player | Won | Length | Median | Under 10 min | 10 to 15 | Over 15 |
-|---|---|---|---|---|---|---|
-| idle | 0 of 20 | 8:48 to 12:23 | 11:06 | 6 | 14 | 0 |
-| beginner | 10 of 20 | 10:24 to 18:08 | 13:51 | 0 | 14 | 6 |
-| average | 14 of 20 | 6:33 to 18:47 | 11:46 | 5 | 9 | 6 |
-| quick | 17 of 20 | 7:42 to 16:41 | 10:57 | 8 | 8 | 4 |
+On seeds 901 to 940, which were not used for tuning (those were 601 to 710):
 
-`quick` looks 3 times as often as `average`, but by minute 8 it has found something to do only
-1.5 times as often (134 times against 89). What a player knows to do matters more than its
-speed. So when it loses, look at `--minutes` for goods that pile up before changing the rules.
+| Player | Won | Target | Length | Median | Under 10 min | 10 to 15 | Over 15 |
+|---|---|---|---|---|---|---|---|
+| idle | 0 of 40 | 0 | 9:42 to 10:00 | 10:00 | 4 | 36 | 0 |
+| beginner | 11 of 40 (28%) | 25 to 50% | 10:06 to 20:47 | 12:16 | 0 | 35 | 5 |
+| average | **29 of 40 (73%)** | 50 to 70% | 9:37 to 19:01 | 12:26 | 2 | 31 | 7 |
+| quick | 30 of 40 (75%) | 70 to 90% | 9:41 to 16:11 | 11:27 | 4 | 34 | 2 |
+
+`average` won more often than intended, and hardly less than `quick`. With 40 matches a share is
+accurate to about 15 points, so the order of these two is not certain.
+
+Over the 120 matches without `idle`:
+
+| | Result | Target |
+|---|---|---|
+| Length of 10 to 15 minutes | 100 (83%) | at least 75% |
+| Longest, and ended before 9:00 | 20:47, none | 25:00, under 5% |
+| Charters differ: Militia won | 29 of 59 (49%) | 40 to 60% |
+| The same, where the player chose at random | 15 of 29 (52%) | |
+| Colonies that became a Township | 232 of 240, median 4:25 | |
+| Colonies that had a farm | 109 of 240 (45%) | |
+| Matches that ended by giving up | 21 (18%) | |
+| **Comebacks:** under half the other's people at a minute mark from 5:00 on, and won | 1 of 55 (2%) | 15% by milestone 4 |
+
+So whoever falls under half the other's people is as good as beaten. The rival never chooses at random: it takes Growers when it is not behind in
+soldiers, so its side of the charter numbers also shows who was ahead.
 
 A simulated player shows length, balance and errors. It cannot show whether the game is
 fun or easy to understand.
