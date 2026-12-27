@@ -1,11 +1,11 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>Time per tick</title>
-<!-- Times a game without input in this browser. Serve the repository and open
+<!-- Times a game in this browser. Serve the repository and open
      /experiments/smolony/ticktime.html?game=/games/smolony&ticks=6000&seed=1
-     For the crowd, write main.lua and crowd.lua, one after the other, to
-     target/smolony/crowd/main.lua, with game.json, and use game=/target/smolony/crowd
-     matches.mjs leaves folders with simulated players next to it. -->
+     It gets no input. To time a match, put the "input" that `sim --player ... --json` reports
+     into a file, and add &input=/target/smolony/input.txt with the same seed.
+     For the crowd, use game=/target/smolony/crowd. crowd.lua says how to make that folder. -->
 <pre id="out">Running...</pre>
 <script type="module">
   import { loadGame } from "/crates/web/smolcade.js";
@@ -17,7 +17,17 @@
     await (await get(`${folder}/game.json`)).text(),
     await (await get(`${folder}/main.lua`)).text(),
     BigInt(query.get("seed") ?? 1),
+    async (file) => (await get(`${folder}/${file}`)).text(),
   );
+  const BITS = { none: 0, up: 1, down: 2, left: 4, right: 8, a: 16, b: 32 };
+  const parse = (held) => {
+    const parts = held.split("+");
+    const pointer = parts.find((part) => part[0] === "@");
+    const buttons = parts.reduce((sum, part) => sum | (BITS[part] ?? 0), 0);
+    return [buttons, pointer ? pointer.slice(1).split(",").map(Number) : null];
+  };
+  const input = query.has("input") ? await (await get(query.get("input"))).text() : "";
+  const held = [...input.matchAll(/([^:]+):(\d+),?/g)].flatMap(([, what, count]) => Array(Number(count)).fill(parse(what)));
   const times = { tick: [], scene: [], control: [] };
   const time = (name, action) => {
     const start = performance.now();
@@ -26,7 +36,7 @@
   };
   const ticks = Number(query.get("ticks") ?? 6000);
   for (let i = 0; i < ticks; i++) {
-    time("tick", () => game.tick());
+    time("tick", () => game.tick(...(held[i] ?? [0, null])));
     // The player asks for the scene once per frame.
     time("scene", () => game.scene());
     // The same small sum every time. Where this is slow, the machine was busy.
