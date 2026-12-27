@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Shows this scene with the browser player of crates/web. Serve the repository's root and
      open /experiments/smolony/look/play.html. Add ?fps to see the speed, and ?at=300 to start
-     after that many ticks. -->
+     after that many ticks. ?map shows a large random map, and ?map&seed=5 another one. -->
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,20 +14,27 @@
 <div id="actions" role="group" aria-label="Action buttons" hidden></div>
 <pre id="error" role="alert" hidden></pre>
 <script type="module">
-  import { loadArt, play } from "../../../crates/web/player.js";
-  import { loadGame } from "../../../crates/web/smolcade.js";
-  import { addButtons } from "../../../crates/web/buttons.js";
   const byId = (id) => document.getElementById(id), query = new URLSearchParams(location.search);
+  const UP = 1; // the bit of this button
   const showError = (error) => { byId("error").textContent = error.message; byId("error").hidden = false; };
-  const text = async (file) => { const r = await fetch(file); return r.ok ? r.text() : null; };
+  const get = async (file) => {
+    const response = await fetch(file).catch(() => { throw new Error(`Could not load ${file}`); });
+    if (!response.ok) throw new Error(`Could not load ${file}: HTTP ${response.status}`);
+    return response;
+  };
+  const text = async (file) => (await get(file)).text();
   try {
-    const wasm = await (await fetch("../../../target/wasm32-unknown-unknown/web/smolcade_web.wasm")).arrayBuffer();
+    // Imported here, not at the top, so a file that fails to load is reported.
+    const [{ addButtons }, { loadArt, play }, { loadGame }] = await Promise.all(
+      ["buttons", "player", "smolcade"].map((name) => import(`../../../crates/web/${name}.js`)));
+    const wasm = await (await get("../../../target/wasm32-unknown-unknown/web/smolcade_web.wasm")).arrayBuffer();
     const json = await text("game.json");
-    const game = await loadGame(wasm, json, await text("main.lua"), 1n, text);
+    const game = await loadGame(wasm, json, await text("main.lua"), BigInt(query.get("seed") ?? 1), text);
     const art = await loadArt(JSON.parse(json), (file) => file);
+    if (query.has("map")) game.tick(UP);
     for (let i = Number(query.get("at") ?? 0); i > 0; i--) game.tick();
     const press = play(game, art, byId("stage"), byId("screen"), showError);
-    addButtons({ pad: byId("pad"), actions: byId("actions") }, { pad: [], actions: [["a", "Zoom"], ["b", "Buttons"]] }, press);
+    addButtons({ pad: byId("pad"), actions: byId("actions") }, { pad: [], actions: [["a", "Zoom"], ["b", "Buttons"], ["up", "New map"]] }, press);
     if (query.has("fps")) {
       const times = [], note = document.createElement("pre");
       note.style.cssText = "position:fixed;top:0;right:8px;color:#fff;text-shadow:0 0 3px #000";
