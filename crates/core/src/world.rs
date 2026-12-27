@@ -2,7 +2,7 @@ use crate::{Error, suggest::hint};
 use serde::{Deserialize, Serialize};
 use std::{
     cmp::Ordering,
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     ops::Bound::{Included, Unbounded},
 };
 
@@ -49,6 +49,12 @@ pub struct Sprite {
     pub columns: u32,
     /// The size in game pixels of one copy, if the sprite repeats instead of stretching.
     pub tile: Option<[f64; 2]>,
+    /// File name of its image. Once a game is loaded, this is never empty.
+    #[serde(default)]
+    pub image: String,
+    /// Whether what is magenta in the image shows in the color of the entity.
+    #[serde(default)]
+    pub recolor: bool,
 }
 
 impl Sprite {
@@ -73,6 +79,9 @@ impl Sprite {
         }
         if self.tile.is_some_and(|t| !t.iter().all(|v| *v >= 1.0)) {
             return Err("`tile` must be [width, height] of at least 1 game pixel");
+        }
+        if self.tile.is_some() && self.recolor {
+            return Err("`tile` and `recolor` cannot be used together");
         }
         Ok(())
     }
@@ -202,8 +211,8 @@ pub struct World {
     pub font: Font,
     /// Whether the image is drawn with sharp pixels instead of smoothly.
     pub pixelated: bool,
-    /// File name of the image that holds the sprites, or empty.
-    pub image: String,
+    /// File names of the images that hold the sprites.
+    pub images: BTreeSet<String>,
     pub sprites: BTreeMap<String, Sprite>,
     pub entities: BTreeMap<String, Entity>,
     pub tick: u64,
@@ -223,7 +232,7 @@ pub struct World {
 
 impl World {
     pub(crate) fn parse(json: &str, seed: u64) -> Result<World, Error> {
-        let def: GameDef = serde_json::from_str(json).map_err(|e| json_error(&e))?;
+        let mut def: GameDef = serde_json::from_str(json).map_err(|e| json_error(&e))?;
         let fail = |m: String| Error(format!("game.json: {m}"));
         if !def.size.iter().all(|v| *v >= 1.0) {
             return Err(fail(format!(
@@ -232,20 +241,31 @@ impl World {
             )));
         }
         check_color(&def.background).map_err(|m| fail(format!("`background`: {m}")))?;
-        if def.image.is_empty() != def.sprites.is_empty() {
+        let mut images: BTreeSet<String> = def.sprites.values().map(|s| s.image.clone()).collect();
+        images.insert(def.image.clone());
+        images.remove("");
+        if images.is_empty() != def.sprites.is_empty() {
             return Err(fail(
                 "`image` and `sprites` go together, like \"image\": \"art.png\", \
                  \"sprites\": { \"tree\": { \"at\": [0, 0], \"size\": [32, 32] } }"
                     .into(),
             ));
         }
-        if def.image.contains(['/', '\\', ':']) {
+        if let Some(image) = images.iter().find(|i| i.contains(['/', '\\', ':'])) {
             return Err(fail(format!(
-                "`image` must name a file in the game's own folder, got {:?}",
-                def.image
+                "`image` must name a file in the game's own folder, got {image:?}"
             )));
         }
-        for (name, sprite) in &def.sprites {
+        for (name, sprite) in &mut def.sprites {
+            if sprite.image.is_empty() {
+                sprite.image.clone_from(&def.image);
+            }
+            if sprite.image.is_empty() {
+                return Err(fail(format!(
+                    "sprite `{name}` names no image. Give it an `image`, or set one at the top \
+                     for all sprites that name none."
+                )));
+            }
             sprite
                 .check()
                 .map_err(|m| fail(format!("sprite `{name}`: {m}")))?;
@@ -288,7 +308,7 @@ impl World {
             background: def.background,
             font: def.font,
             pixelated: def.pixelated,
-            image: def.image,
+            images,
             sprites: def.sprites,
             entities,
             tick: 0,

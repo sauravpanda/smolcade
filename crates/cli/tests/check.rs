@@ -221,3 +221,28 @@ fn check_runs_the_tests_with_the_messages_of_test() {
         assert_eq!(error, smolcade("test", &folder, &[]).2);
     }
 }
+
+#[test]
+fn check_looks_at_every_image() {
+    let folder = game("images", QUIET, None);
+    let json = r#"{"name": "T", "size": [80, 40], "image": "land.png", "entities": {},
+        "sprites": {"tree": {"at": [0, 0], "size": [8, 8]},
+                    "man": {"image": "people.png", "at": [8, 0], "size": [8, 8], "frames": 2}}}"#;
+    fs::write(folder.join("game.json"), json).unwrap();
+    let write = |file: &str, bytes: &[u8]| fs::write(folder.join(file), bytes).unwrap();
+    let error = || check(&folder).unwrap_err();
+    write("land.png", &png(8, 8));
+    let missing = "there is no file people.png in the game's folder, which sprite `man` needs";
+    assert!(error().contains(missing), "{}", error());
+    // A web server tells these apart, so it must not pass on a Mac or on Windows.
+    write("People.png", &png(24, 8));
+    assert!(error().contains(missing), "{}", error());
+    fs::remove_file(folder.join("People.png")).unwrap();
+    write("people.png", b"GIF89a");
+    assert!(error().contains("people.png is not a PNG image"));
+    write("people.png", &png(23, 8));
+    let want = "sprite `man` reaches to 24,8, but people.png is 23 by 8 pixels";
+    assert!(error().contains(want), "{}", error());
+    write("people.png", &png(24, 8));
+    assert_eq!(check(&folder), Ok(()));
+}

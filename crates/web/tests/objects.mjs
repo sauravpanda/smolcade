@@ -53,3 +53,4 @@ await compare("crates/core/tests/errors", 40);
 await compare("crates/core/tests/sprites", 100);
 await compare("crates/core/tests/files", 100);
 await compare("crates/core/tests/camera", 600);
+await compare("crates/core/tests/team", 600);

@@ -18,7 +18,7 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const root = resolve(here, "../..");
 const FILES = [
   "index.html", "play.html", "style.css",
-  "start.js", "games.js", "play.js", "player.js", "input.js", "buttons.js", "smolcade.js",
+  "start.js", "games.js", "play.js", "player.js", "text.js", "webgl.js", "recolor.js", "input.js", "buttons.js", "smolcade.js",
 ];
 
 const folders = (await readdir(join(root, "games"), { withFileTypes: true }))
@@ -64,8 +64,9 @@ for (const name of folders) {
   await mkdir(join(out, "games", name), { recursive: true });
   const read = (file) => readFile(join(root, "games", name, file), "utf8");
   const [json, lua] = await Promise.all([read("game.json"), read("main.lua")]);
-  const { image } = JSON.parse(json);
-  const files = ["game.json", "main.lua", ...(image ? [image] : [])];
+  const { image, sprites = {} } = JSON.parse(json);
+  const images = new Set([image, ...Object.values(sprites).map((sprite) => sprite.image)]);
+  const files = ["game.json", "main.lua", ...[...images].filter(Boolean)];
   // Loading the game shows which other Lua files it needs.
   await loadGame(wasm, json, lua, 1n, (file) => {
     files.push(file);

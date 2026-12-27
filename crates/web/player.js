@@ -1,6 +1,9 @@
 // Plays a game on a canvas that fills `stage` as far as its shape allows.
 
 import { listen } from "./input.js";
+import { createRecolorer } from "./recolor.js";
+import { drawText } from "./text.js";
+import { createRenderer, largestTexture } from "./webgl.js";
 
 const TICK_MS = 1000 / 60;
 // A longer gap between frames means the page was paused, so time is not made up.
@@ -8,25 +11,29 @@ const PAUSE_MS = 250;
 // Pixel art looks best at a whole number of screen pixels for each of its own, but not
 // if that leaves more than this share of the space empty.
 const MOST_EMPTY = 0.2;
-const FONTS = {
-  mono: ["", "ui-monospace, Menlo, Consolas, monospace"],
-  sans: ["600 ", "system-ui, sans-serif"],
-  serif: ["bold ", 'Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif'],
-};
 
 // Loads what game.json says about drawing. `imageUrl` turns a file name into an address.
-// Without its image a game still runs the same, and shows rectangles.
+// Without an image a game still runs the same, and shows rectangles for its sprites.
 export async function loadArt({ image, sprites = {}, font = "mono", pixelated = false }, imageUrl) {
-  const art = { font, sprites, pixelated, sheet: null, tiles: new Map() };
-  if (!image) return art;
-  try {
-    const response = await fetch(imageUrl(image));
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    art.sheet = await createImageBitmap(await response.blob());
-  } catch (error) {
-    console.error(`Could not load ${image}, so sprites show as rectangles.`, error);
-  }
-  return art;
+  const named = Object.entries(sprites).map(([name, sprite]) => [name, { ...sprite, image: sprite.image || image }]);
+  const files = new Set(named.map(([, sprite]) => sprite.image));
+  const loadSheets = async () => {
+    const sheets = new Map();
+    await Promise.all([...files].map(async (file) => {
+      try {
+        const response = await fetch(imageUrl(file));
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        sheets.set(file, await createImageBitmap(await response.blob()));
+      } catch (error) {
+        console.error(`Could not load ${file}, so its sprites show as rectangles.`, error);
+      }
+    }));
+    return sheets;
+  };
+  const sheets = await loadSheets();
+  const sizes = [...sheets.values()].flatMap(({ width, height }) => [width, height]);
+  const webgl = named.some(([, sprite]) => sprite.recolor) && largestTexture() >= Math.max(1, ...sizes);
+  return { font, pixelated, sprites: Object.fromEntries(named), sheets, loadSheets, webgl, tiles: new Map() };
 }
 
 // Matches the canvas to the stage and the screen's pixels. True if it changed.
@@ -44,14 +51,6 @@ function resize(canvas, stage, [w, h], pixelated) {
   return true;
 }
 
-function drawText(context, font, { x, y, w, h, text }) {
-  const [weight, family] = FONTS[font];
-  context.font = `${weight}${h}px ${family}`;
-  const width = context.measureText(text).width;
-  if (width > w) context.font = `${weight}${(h * w) / width}px ${family}`;
-  context.fillText(text, x + w / 2, y + h / 2);
-}
-
 // Where a frame of a sprite is in the image.
 function source({ at, size, columns }, frame) {
   const perRow = columns || Infinity;
@@ -64,7 +63,7 @@ function drawTiles(context, art, sprite, { x, y, w, h, sprite: name, frame = 0 }
   const key = `${name} ${frame}`;
   if (!art.tiles.has(key)) {
     const tile = new OffscreenCanvas(...sprite.size);
-    tile.getContext("2d").drawImage(art.sheet, ...source(sprite, frame), 0, 0, ...sprite.size);
+    tile.getContext("2d").drawImage(art.sheets.get(sprite.image), ...source(sprite, frame), 0, 0, ...sprite.size);
     art.tiles.set(key, context.createPattern(tile, "repeat"));
   }
   const pattern = art.tiles.get(key);
@@ -79,8 +78,8 @@ function toPixels(scale, { x, y, w, h }) {
   return [x, y, w, h].map((value) => Math.round(value * scale) / scale);
 }
 
-export function draw(canvas, art, { size, background, camera, entities }) {
-  const context = canvas.getContext("2d");
+export function draw(canvas, art, scene) {
+  const { size, background, camera, entities } = scene;
   const scale = [canvas.width / size[0], canvas.height / size[1]];
   const onScreen = () => context.setTransform(scale[0], 0, 0, scale[1], 0, 0);
   // The world moves by whole screen pixels if the art is sharp, all of it by the same
@@ -91,11 +90,22 @@ export function draw(canvas, art, { size, background, camera, entities }) {
   // At sizes such as 1.5, the middle of a screen pixel can fall right between two pixels of
   // the image. Rounding would then pick another one as the camera moves.
   const nudge = art.pixelated && (left !== 0 || top !== 0) ? 0.01 : 0;
+  if (art.webgl) {
+    art.renderer ??= createRenderer(canvas, art, () => {
+      const { sheets } = art;
+      art.sheets = null;
+      // A second time only if the chip has lost them.
+      return sheets ?? art.loadSheets();
+    });
+    const world = { scale: zoomed, left, top };
+    const screen = { scale, left: 0, top: 0 };
+    if (art.renderer) return art.renderer.draw(scene, art.sprites, source, { world, screen, nudge });
+    art.webgl = false;
+  }
+  const context = canvas.getContext("2d");
   onScreen();
   // Every time, because a new canvas size sets it back.
   context.imageSmoothingEnabled = !art.pixelated;
-  context.textAlign = "center";
-  context.textBaseline = "middle";
   context.fillStyle = background;
   context.fillRect(0, 0, ...size);
   // They come in the order in which they cover each other: the world, then what is fixed.
@@ -109,14 +119,21 @@ export function draw(canvas, art, { size, background, camera, entities }) {
       pixels = scale[0];
     }
     context.fillStyle = e.color;
-    const sprite = art.sheet && e.sprite && art.sprites[e.sprite];
+    const named = e.sprite && art.sprites[e.sprite];
+    const sprite = named && art.sheets.has(named.image) && named;
     if (e.text) drawText(context, art.font, e);
     else if (!sprite) context.fillRect(e.x, e.y, e.w, e.h);
     else if (sprite.tile) drawTiles(context, art, sprite, e, nudge);
     else if (e.w > 0 && e.h > 0) {
       const place = art.pixelated ? toPixels(pixels, e) : [e.x, e.y, e.w, e.h];
-      const [x, y, ...part] = source(sprite, e.frame ?? 0);
-      context.drawImage(art.sheet, x + nudge, y + nudge, ...part, ...place);
+      let image = art.sheets.get(sprite.image);
+      let [x, y, ...part] = source(sprite, e.frame ?? 0);
+      if (sprite.recolor) {
+        art.recolor ??= createRecolorer();
+        const key = `${e.sprite} ${e.frame ?? 0} ${e.color}`;
+        [image, x, y] = [art.recolor(key, image, [x, y, ...part], e.color), 0, 0];
+      }
+      context.drawImage(image, x + nudge, y + nudge, ...part, ...place);
     }
   }
 }
