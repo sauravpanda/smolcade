@@ -27,7 +27,7 @@
     const art = await loadArt(JSON.parse(json), (file) => file);
     for (let i = Number(query.get("at") ?? 0); i > 0; i--) game.tick();
     const press = play(game, art, byId("stage"), byId("screen"), showError);
-    addButtons({ pad: byId("pad"), actions: byId("actions") }, { pad: [], actions: [["a", "Zoom"]] }, press);
+    addButtons({ pad: byId("pad"), actions: byId("actions") }, { pad: [], actions: [["a", "Zoom"], ["b", "Buttons"]] }, press);
     if (query.has("fps")) {
       const times = [], note = document.createElement("pre");
       note.style.cssText = "position:fixed;top:0;right:8px;color:#fff;text-shadow:0 0 3px #000";

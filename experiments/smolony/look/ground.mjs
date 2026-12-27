@@ -1,4 +1,4 @@
-// Flat pictures: grass, paths, water, smoke. Each function gives a picture as RGBA bytes.
+// Flat pictures: grass, paths and water. Each function gives a picture as RGBA bytes.
 // Paths and rivers are blots that the game lays along a line. They overlap, so that they
 // look like one piece of any shape.
 import { hash, noise, paint } from "./render.mjs";
@@ -116,17 +116,3 @@ export const ripple = (kind, frame, frames, density) => paint(30, 9, density, (x
   }
   return [...rgb("#cfe6e0"), clamp(a) * life * 0.55];
 }, 2);
-
-export const puff = (frame, frames, gun, density) => paint(20, 20, density, (x, y) => {
-  const t = (frame + 1) / frames, dx = (x - 10) / 10, dy = (y - 10) / 10;
-  const r = Math.hypot(dx, dy) + (noise(x * 0.3 + frame * 0.25, y * 0.3 + frame * 0.35, gun ? 5 : 9) - 0.5) * 0.5 + (noise(x * 0.8, y * 0.8 + frame * 0.4, 12) - 0.5) * 0.12;
-  const size = gun ? 0.42 + 0.5 * Math.sqrt(t) : 0.34 + 0.52 * t, body = 1 - smooth(size * 0.35, size, r);
-  const lit = 0.8 + 0.2 * noise(x * 0.35, y * 0.35, 7) - (dx * 0.5 + dy) * 0.1;
-  return [...shade(gun ? [0.96, 0.94, 0.88] : [0.84, 0.83, 0.82], lit), body * (gun ? 0.92 * (1 - t) ** 0.8 : 0.62 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.88)) ** 0.7)];
-});
-// Two pictures to the right, then two to the left.
-export const flash = (frame, density) => paint(14, 10, density, (x, y) => {
-  const dx = (frame > 1 ? 14 - x : x) / 14, dy = Math.abs(y - 5) / 5, long = [1, 0.7][frame % 2];
-  const flame = (1 - dx / long) * 0.8 - dy * (1.5 - dx) + 0.4 * (noise(x * 0.9, y * 1.4, frame) - 0.4) - Math.max(0, 0.2 - dx) * dy * 9;
-  return [...mix(rgb("#ff8a24"), rgb("#fff6c8"), smooth(0.1, 0.45, flame)), smooth(0, 0.16, flame) * smooth(0, 0.06, dx)];
-});

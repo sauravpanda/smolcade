@@ -82,6 +82,35 @@ export function placed(shapes, [x, y, z = 0], turn = 0, scale = 1) {
 
 // ---- Distances
 
+// Damage: `hits` are [x, y, z, r] in the space of the shapes. Each takes a ragged bite out of what
+// it touches and burns what is around it.
+export function damaged(shapes, hits) {
+  return shapes.map((o) => {
+    const near = hits.map(([x, y, z, r]) => {
+      const d = [x - o.at[0], y - o.at[1], z - o.at[2]].map((v) => v / o.scale), q = o.r;
+      return [q[0] * d[0] + q[3] * d[1] + q[6] * d[2], q[1] * d[0] + q[4] * d[1] + q[7] * d[2], q[2] * d[0] + q[5] * d[1] + q[8] * d[2], r / o.scale];
+    }).filter(([x, y, z, r]) => Math.hypot(x, y, z) < o.reach + r * 3);
+    return near.length ? { ...o, hits: near } : o;
+  });
+}
+// How deep a point is in the bites (above 0 is gone), and how burnt it is from 0 to 1.
+function bite(o) {
+  let deep = -1e9;
+  const [x, y, z] = local;
+  for (const [a, b, c, r] of o.hits) {
+    const far = Math.hypot(x - a, y - b, z - c);
+    if (far < r * 1.6 + 2) deep = Math.max(deep, r - far + (noise(x * 0.8, y * 0.8, z * 0.8) - 0.5) * r * 0.7);
+    else deep = Math.max(deep, (r - far) * 0.6);
+  }
+  return deep;
+}
+function burnt(o) {
+  let most = 0;
+  const [x, y, z] = local;
+  for (const [a, b, c, r] of o.hits) most = Math.max(most, 1.15 - (Math.hypot(x - a, y - b, (z - c) * (z > c ? 0.6 : 1)) - r) / (r * 1.1) + 0.7 * (noise(x * 0.5, y * 0.5, z * 0.35) - 0.5));
+  return Math.min(1, Math.max(0, most));
+}
+
 const local = [0, 0, 0];
 function toLocal(o, x, y, z) {
   const r = o.r, k = 1 / o.scale;
@@ -136,19 +165,22 @@ function distance(o, x, y, z) {
   d -= o.round;
   // Shingles, stones and planks stand out of the surface by up to `deep`.
   if (o.m.relief && d < 1) d -= o.m.relief(local, o);
+  if (o.hits) d = Math.max(d, bite(o) * 0.7);
   d *= o.scale;
   if (o.lump && d < o.lump * 3) {
     const f = 1.1 / o.lump;
     d += (noise(x * f, y * f, z * f) - 0.5) * 1.5 * o.lump;
   }
-  return o.below === undefined ? d : Math.max(d, z - o.below);
+  if (o.hollow) d = Math.max(d, (o.kind === 3 ? a - o.hollow - Math.sqrt(X * X + Y * Y) : Math.min(a - o.hollow - X, b - o.hollow - Y)) * o.scale);
+  // What is left of a ruin ends at a ragged height.
+  return o.below === undefined ? d : Math.max(d, (z - o.below - 9 * (noise(x * 0.22, y * 0.22, 5) - 0.5)) * 0.5);
 }
 
 // The space around the shapes is cut into cells, and each cell remembers which shapes are
 // near. FAR is the longest distance that a cell can answer.
 const FAR = 3;
 let hit = null, inBox = false;
-function space(shapes) {
+export function space(shapes) {
   const low = [1e9, 1e9, 1e9], high = [-1e9, -1e9, -1e9];
   shapes.forEach((o, n) => { o.n = n; for (let i = 0; i < 3; i++) { low[i] = Math.min(low[i], o.at[i] - o.reach * o.scale - 0.1); high[i] = Math.max(high[i], o.at[i] + o.reach * o.scale + 0.1); } });
   low[2] = Math.max(low[2], -0.5);
@@ -226,12 +258,16 @@ function openness(world, x, y, z, nx, ny, nz, seed, rays) {
 
 const tone = (v) => { v *= 0.98; return Math.min(1, (v * (1 + v * 0.16)) / (1 + v * 0.42)); };
 
+// What takes the color of a colony is drawn in grey, and a material says here how much of it does.
+// The game then multiplies the grey with the color.
+export const dye = { much: 0 };
+
 // Renders shapes to `width` by `height` world units, with `density` image pixels for each.
-// `anchor` is where 0, 0, 0 shows. Returns one picture for each team, as RGBA bytes.
+// `anchor` is where 0, 0, 0 shows. Returns RGBA bytes, and a mask with one byte for each pixel.
 // `shadow` is how dark the shadow on the ground is, and `fade` makes everything see-through.
-export function render(shapes, { width, height, anchor, density, samples = 3, rays = 3, teams = [0], shadow = 0.62, fade = 1 }) {
+export function render(shapes, { width, height, anchor, density, samples = 3, rays = 3, shadow = 0.62, fade = 1 }) {
   const W = Math.round(width * density), H = Math.round(height * density);
-  const pictures = teams.map(() => new Float32Array(W * H * 4));
+  const picture = new Float32Array(W * H * 4), tint = new Float32Array(W * H);
   const world = space(shapes), step = 1 / (density * samples), top = world.top;
   const color = [0, 0, 0], full = samples * samples;
   // Where the shapes, and their shadows, can show at all.
@@ -258,10 +294,8 @@ export function render(shapes, { width, height, anchor, density, samples = 3, ra
         if (y < world.low[1] - 16 || y > world.high[1] + 16) continue;
         const open = openness(world, x, y, 0.05, 0, 0, 1, seed, rays);
         const dark = 1 - (1 - (1 - sunlight(world, x, y, 0.05)) * shadow) * (1 - Math.max(0, 0.96 - open) * 0.8);
-        for (const picture of pictures) {
-          for (let i = 0; i < 3; i++) picture[at * 4 + i] += SHADE[i] * dark;
-          picture[at * 4 + 3] += dark;
-        }
+        for (let i = 0; i < 3; i++) picture[at * 4 + i] += SHADE[i] * dark;
+        picture[at * 4 + 3] += dark;
         continue;
       }
       const e = 0.045;
@@ -284,29 +318,36 @@ export function render(shapes, { width, height, anchor, density, samples = 3, ra
       toLocal(o, x, y, z);
       const p = [local[0], local[1], local[2]], r = o.r;
       const n = [r[0] * nx + r[3] * ny + r[6] * nz, r[1] * nx + r[4] * ny + r[7] * nz, r[2] * nx + r[5] * ny + r[8] * nz];
-      teams.forEach((team, k) => {
-        const gloss = o.m(color, p, n, [x, y, z], team, o) || 0, picture = pictures[k];
-        const glint = gloss > 0 ? gloss * (Math.pow(shine, 40) * 1.6 * lit + rim * 0.5 * gloss) : 0;
-        for (let i = 0; i < 3; i++) {
-          const light = gloss < 0 ? 1.4 : lit * SUNLIGHT[i] + sky * SKY[i] + ground * GROUND[i] + rim * 0.16;
-          picture[at * 4 + i] += tone(color[i] * light + glint);
-        }
-        picture[at * 4 + 3] += 1;
-      });
+      dye.much = 0;
+      let gloss = o.m(color, p, n, [x, y, z], o) || 0;
+      if (o.hits) {
+        toLocal(o, x, y, z);
+        const black = 0.93 * burnt(o);
+        for (let i = 0; i < 3; i++) color[i] += (0.018 - color[i]) * black;
+        dye.much *= 1 - black; gloss *= 1 - black;
+      }
+      const glint = gloss > 0 ? gloss * (Math.pow(shine, 40) * 1.6 * lit + rim * 0.5 * gloss) : 0;
+      for (let i = 0; i < 3; i++) {
+        const light = gloss < 0 ? 1.4 : lit * SUNLIGHT[i] + sky * SKY[i] + ground * GROUND[i] + rim * 0.16;
+        picture[at * 4 + i] += tone(color[i] * light + glint);
+      }
+      picture[at * 4 + 3] += 1;
+      tint[at] += dye.much;
     }
   }
-  return pictures.map((picture) => finish(picture, W, H, full, fade));
+  return finish(picture, tint, W, H, full, fade);
 }
 
-function finish(picture, W, H, full, fade) {
-  const bytes = new Uint8Array(W * H * 4);
+function finish(picture, tint, W, H, full, fade) {
+  const bytes = new Uint8Array(W * H * 4), mask = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) {
     const alpha = picture[i * 4 + 3];
     if (alpha < 0.012 * full) continue;
     for (let k = 0; k < 3; k++) bytes[i * 4 + k] = Math.round(255 * Math.sqrt(Math.min(1, picture[i * 4 + k] / alpha)));
     bytes[i * 4 + 3] = Math.round((255 * fade * alpha) / full);
+    mask[i] = Math.round((255 * tint[i]) / alpha);
   }
-  return { width: W, height: H, bytes };
+  return { width: W, height: H, bytes, mask };
 }
 
 // A picture made from a function of the position in world units, which returns

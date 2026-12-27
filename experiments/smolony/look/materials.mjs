@@ -1,7 +1,7 @@
 // Materials: each sets the color of a point (`p` and the normal `n` in the shape's own space,
 // `w` in the world) and returns how much it shines. Below 0 it glows and takes no light.
 // `relief` says how far the surface stands out at a point, up to `deep`.
-import { hash, noise } from "./render.mjs";
+import { dye, hash, noise } from "./render.mjs";
 
 const hex = (text) => [1, 3, 5].map((i) => (parseInt(text.slice(i, i + 2), 16) / 255) ** 2);
 const put = (out, c, k = 1) => { out[0] = c[0] * k; out[1] = c[1] * k; out[2] = c[2] * k; };
@@ -15,36 +15,40 @@ const MOSS = hex("#5d6a34"), SOOT = hex("#2a251f"), MUD = hex("#5a452c");
 // Walls get darker towards the ground.
 const grime = (out, w, high = 4) => mix(out, MUD, 0.5 * (1 - smooth(0, high, w[2] + 2.4 * noise(w[0] * 0.5, w[1] * 0.5, 3))));
 
-// The people of each colony: blue and red.
-const TEAMS = [hex("#2f62c8"), hex("#c8321f")];
-const TRIM = [hex("#f1e6c4"), hex("#f1e6c4")];
+// What has the color of the colony is grey here. The game multiplies it with that color.
+const TEAM = [0.62, 0.62, 0.62], TRIM = hex("#f1e6c4");
+const team = (out, k = 1, much = 1) => { put(out, TEAM, k); dye.much = much; };
+const over = (out, c, t = 1) => { mix(out, c, t); dye.much *= 1 - t; }; // something else on top
 
 export const plain = (color, gloss = 0, much = 0.3) => { const c = hex(color); return (out, p, n, w) => { put(out, c, rough(p, 1.3, much)); return gloss; }; };
-export const cloth = (out, p, n, w, team) => { put(out, TEAMS[team], rough(p, 0.9, 0.35)); return 0.04; };
-export const darkCloth = (out, p, n, w, team) => { put(out, TEAMS[team], 0.55 * rough(p, 0.9)); return 0.02; };
+export const cloth = (out, p, n, w) => { team(out, rough(p, 0.9, 0.35)); return 0.04; };
+export const darkCloth = (out, p, n, w) => { team(out, 0.55 * rough(p, 0.9)); return 0.02; };
 // A coat with white lapels and crossed belts, on a body that looks along +x.
-export const coat = (out, p, n, w, team) => {
-  put(out, TEAMS[team], rough(p, 0.9, 0.3));
-  if (p[0] > 0 && Math.abs(p[1]) < 0.2) mix(out, TRIM[team], 0.9);
+export const coat = (out, p, n, w) => {
+  team(out, rough(p, 0.9, 0.3));
+  if (p[0] > 0 && Math.abs(p[1]) < 0.2) over(out, TRIM, 0.9);
   const a = Math.abs(p[1] - p[2] * 0.62 - 0.1), b = Math.abs(p[1] + p[2] * 0.62 + 0.1);
-  if (a < 0.3 || b < 0.3) put(out, hex("#efe8d6"));
+  if (a < 0.34 || b < 0.34) over(out, hex("#efe8d6"));
   return 0.04;
 };
-export const flag = (out, p, n, w, team, o) => {
-  put(out, TEAMS[team], 0.95);
+export const flag = (out, p, n, w, o) => {
+  team(out, 0.95);
   const x = p[0] / o.size[0], z = p[2] / o.size[2];
-  if (x < -0.6) put(out, hex("#f3ead0"));
-  if (Math.abs(z) > 0.84) put(out, hex("#e0b64c"));
+  if (x < -0.6) over(out, hex("#f3ead0"));
+  if (Math.abs(z) > 0.84) over(out, hex("#e0b64c"));
   return 0;
 };
-export const banner = (out, p, n, w, team, o) => {
-  put(out, TEAMS[team], rough(p, 0.7, 0.3));
+export const banner = (out, p, n, w, o) => {
+  team(out, rough(p, 0.7, 0.3));
   const x = Math.abs(p[0]) / o.size[0], z = Math.abs(p[2]) / o.size[2];
-  if (x > 0.74 || z > 0.9) put(out, hex("#e0b64c"));
-  if (Math.hypot(p[0], p[2] - o.size[2] * 0.15) < o.size[0] * 0.42) put(out, hex("#f3ead0"));
+  if (x > 0.74 || z > 0.9) over(out, hex("#e0b64c"));
+  if (Math.hypot(p[0], p[2] - o.size[2] * 0.15) < o.size[0] * 0.42) over(out, hex("#f3ead0"));
   return 0;
 };
 export const steel = (out, p) => { put(out, hex("#aab3bb"), rough(p, 2, 0.25)); return 0.9; };
+export const helmet = (out, p) => { put(out, hex("#7f8a94"), rough(p, 2, 0.3)); return 0.9; };
+export const char = plain("#2d231b", 0, 0.6);
+export const soil = (out, p, n, w) => { put(out, hex("#6b4a2e"), 0.75 + 0.5 * noise(w[0] * 0.9, w[1] * 1.3, w[2])); return 0; };
 export const iron = (out, p) => { put(out, hex("#3b3d42"), rough(p, 2, 0.4)); return 0.5; };
 export const brass = plain("#d9a53a", 0.8);
 export const skin = plain("#d99b72", 0.03, 0.1);
@@ -71,7 +75,7 @@ function masonry(color, mortar, long, high, deep, spread, moss = 0) {
     if (Math.abs(p[2]) > o.size[2] - 0.05) return deep * 0.6;
     const [row, column, a, b] = cell(p, o);
     return deep * Math.min(1, Math.min(a, b) / (high * 0.24)) * (0.65 + 0.35 * hash(row, column, 5));
-  }, (out, p, n, w, team, o) => {
+  }, (out, p, n, w, o) => {
     if (n[2] > 0.8) { put(out, c, 0.95 * rough(p, 0.9, 0.5)); return 0.02; }
     const [row, column, a, b] = cell(p, o);
     put(out, c, 1 - spread / 2 + spread * hash(row, column, 2) + 0.25 * (noise(p[0] * 2.4, p[1] * 2.4, p[2] * 2.4) - 0.5));
@@ -90,7 +94,7 @@ export const tower = masonry("#cfc3a8", "#8d8268", 3.1, 1.7, 0.22, 0.25);
 const boards = (color, high) => { const c = hex(color); return carved(0.28, (p, o) => {
   if (Math.abs(p[2]) > o.size[2] - 0.02) return 0;
   const v = (p[2] + 60) / high; return 0.26 * (1 - (v - Math.floor(v)));
-}, (out, p, n, w, team, o) => {
+}, (out, p, n, w, o) => {
   const v = (p[2] + 60) / high, row = Math.floor(v), u = along(p, o), piece = Math.floor(u / 7 + hash(row, 4));
   put(out, c, 0.84 + 0.22 * hash(row, piece, 6) + 0.2 * (noise(u * 0.5, p[2] * 6, 4) - 0.5));
   if (v - row < 0.12) mix(out, SOOT, 0.45);
@@ -100,7 +104,7 @@ const boards = (color, high) => { const c = hex(color); return carved(0.28, (p, 
 export const clapboard = boards("#e4d8ba", 1.35);
 export const barnboard = boards("#9b6b47", 1.6);
 
-export const planks = carved(0.12, (p, o) => { const u = along(p, o) / 1.35, k = u - Math.floor(u); return 0.12 * Math.min(1, Math.min(k, 1 - k) * 9); }, (out, p, n, w, team, o) => {
+export const planks = carved(0.12, (p, o) => { const u = along(p, o) / 1.35, k = u - Math.floor(u); return 0.12 * Math.min(1, Math.min(k, 1 - k) * 9); }, (out, p, n, w, o) => {
   const u = along(p, o) / 1.35, k = Math.floor(u);
   put(out, hex("#94683f"), 0.68 + 0.45 * hash(k, 5) + 0.35 * (noise(u * 6, p[2] * 0.7) - 0.5));
   if (Math.min(u - k, 1 - u + k) < 0.07) mix(out, SOOT, 0.8);
@@ -108,7 +112,7 @@ export const planks = carved(0.12, (p, o) => { const u = along(p, o) / 1.35, k =
 });
 export const deck = (out, p, n, w) => { const u = p[0] / 1.5, k = Math.floor(u); put(out, hex("#a68459"), 0.68 + 0.45 * hash(k, 15) + 0.3 * (noise(u * 6, p[1] * 0.7) - 0.5)); if (Math.min(u - k, 1 - u + k) < 0.09) mix(out, SOOT, 0.85); return 0.02; };
 // Round logs, one on the other.
-export const logs = carved(0.7, (p, o) => { const v = (p[2] + 60) / 2.1, k = (v - Math.floor(v)) * 2 - 1; return 0.7 * Math.sqrt(Math.max(0, 1 - k * k)); }, (out, p, n, w, team, o) => {
+export const logs = carved(0.7, (p, o) => { const v = (p[2] + 60) / 2.1, k = (v - Math.floor(v)) * 2 - 1; return 0.7 * Math.sqrt(Math.max(0, 1 - k * k)); }, (out, p, n, w, o) => {
   const v = (p[2] + 60) / 2.1, row = Math.floor(v), u = along(p, o);
   put(out, hex("#8f6844"), 0.7 + 0.35 * hash(row, 8) + 0.5 * (noise(u * 0.35, p[2] * 4, row) - 0.4));
   const k = v - row; if (Math.min(k, 1 - k) < 0.1) mix(out, hex("#b5a47f"), 0.55);
@@ -117,7 +121,7 @@ export const logs = carved(0.7, (p, o) => { const v = (p[2] + 60) / 2.1, k = (v 
 });
 
 // Rows of shingles that follow the slope of a roof.
-function shingled(colors, high, long, deep, gloss = 0.05) {
+function shingled(name, high, long, deep, gloss = 0.05, much = 0) {
   const cell = (p, o) => {
     const [a, b, c] = o.size, tall = o.kind === 3 ? 2 * c : c;
     const side = o.kind === 4 || (o.kind === 5 && Math.abs(p[1]) / b > Math.abs(p[0]) / a);
@@ -125,26 +129,27 @@ function shingled(colors, high, long, deep, gloss = 0.05) {
     const u = (o.kind === 3 ? Math.atan2(p[1], p[0]) * a * 0.7 : side ? p[0] + (p[1] > 0 ? 0 : 30.7) : p[1] + 71.3) / long + (row & 1) * 0.5;
     return [row, Math.floor(u), v - row, u - Math.floor(u)];
   };
-  const color = colors.map(hex);
+  const color = hex(name);
   return carved(deep, (p, o) => {
     if (o.kind === 4 && Math.abs(p[0]) > o.size[0] - 0.03) return 0;
     const [row, column, v, u] = cell(p, o);
     return deep * (1 - v * 0.85) * (0.7 + 0.3 * hash(row, column, 3)) * Math.min(1, Math.min(u, 1 - u) * 11);
-  }, (out, p, n, w, team, o) => {
+  }, (out, p, n, w, o) => {
     if (o.kind === 4 && Math.abs(n[0]) > 0.75) { put(out, hex("#8c6a48"), 0.8); return 0; }
     const [row, column, v, u] = cell(p, o);
-    put(out, color[team % color.length], 0.72 + 0.5 * hash(column, row, 7) + 0.3 * (noise(p[0] * 0.25, p[1] * 0.25, p[2] * 0.25) - 0.5));
+    put(out, color, 0.72 + 0.5 * hash(column, row, 7) + 0.3 * (noise(p[0] * 0.25, p[1] * 0.25, p[2] * 0.25) - 0.5));
+    dye.much = much;
     if (v < 0.16) mix(out, SOOT, 0.4);
     if (Math.min(u, 1 - u) < 0.05) mix(out, SOOT, 0.55);
     mix(out, MOSS, 0.4 * smooth(0.6, 0.85, noise(p[0] * 0.18 + 9, p[1] * 0.3, p[2] * 0.2)));
     return gloss;
   });
 }
-export const roof = shingled(["#4d6d9c", "#ad4a30"], 1.7, 1.75, 0.3, 0.1);
-export const shakes = shingled(["#94714d"], 1.9, 1.4, 0.34);
+export const roof = shingled("#8f9d92", 1.7, 1.75, 0.3, 0.1, 0.6);
+export const shakes = shingled("#94714d", 1.9, 1.4, 0.34);
 
 export const dark = plain("#1b140e");
-export const glass = (out, p, n, w, team, o) => {
+export const glass = (out, p, n, w, o) => {
   put(out, hex("#40586c"), 0.8 + 0.6 * smooth(-1, 1, (p[2] + p[0]) / (o.size[2] + o.size[0])));
   if (Math.abs(p[0]) < 0.13 || Math.abs(p[2]) < 0.13) put(out, hex("#efe6cf"));
   return 0.7;
@@ -158,7 +163,7 @@ export const clock = (out, p) => {
 };
 
 // `tip` is the color where the leaves meet the sun.
-export const leaves = (color, tip, spread = 0.45) => { const c = hex(color), t = hex(tip); return (out, p, n, w, team, o) => {
+export const leaves = (color, tip, spread = 0.45) => { const c = hex(color), t = hex(tip); return (out, p, n, w, o) => {
   const own = hash(Math.round(o.at[0] * 31), Math.round(o.at[1] * 31), Math.round(o.at[2] * 31));
   put(out, c, 1 - spread / 2 + spread * own + 0.5 * (noise(w[0] * 2.2, w[1] * 2.2, w[2] * 2.2) - 0.5));
   mix(out, t, clamp(0.15 + 0.5 * own * n[2] + 0.25 * noise(w[0] * 0.3, w[1] * 0.3, w[2] * 0.3)) * 0.8);
@@ -172,4 +177,13 @@ export const rock = (color, moss = 0.6) => { const c = hex(color); return (out, 
 export const nugget = plain("#f2b526", 1);
 export const straw = (out, p) => { put(out, hex("#dcb765"), 0.78 + 0.4 * noise(Math.hypot(p[0], p[1]) * 5, Math.atan2(p[1], p[0]) * 3, p[2])); return 0.03; };
 export const sail = (out, p, n, w) => { put(out, hex("#efe5cc"), rough(p, 0.6, 0.25)); return 0; };
-export const wheat = (out, p, n, w, team, o) => { const k = clamp((p[2] + o.size[2]) / (2 * o.size[2])); put(out, hex("#8c8a3a")); mix(out, hex("#e3bb57"), smooth(0.1, 0.6, k)); out[0] *= rough(w, 1); return 0; };
+export const wheat = (out, p, n, w, o) => { const k = clamp((p[2] + o.size[2]) / (2 * o.size[2])); put(out, hex("#8c8a3a")); mix(out, hex("#e3bb57"), smooth(0.1, 0.6, k)); out[0] *= rough(w, 1); return 0; };
+
+// ---- Only for icons
+export const parchment = (out, p) => { put(out, hex("#ecd9ab"), rough(p, 0.8, 0.22)); if (Math.abs(p[2] / 1.3 - Math.round(p[2] / 1.3)) < 0.2 && Math.abs(p[0]) < 4.4 && Math.abs(p[2]) < 6) mix(out, hex("#6b5032"), 0.75); return 0; };
+export const emblem = (out, p, n, w, o) => { // a shield in four parts
+  const plain = p[0] * p[2] > 0;
+  if (plain) put(out, hex("#efe4c6"), rough(p, 0.8, 0.2)); else team(out, rough(p, 0.8, 0.25));
+  if (Math.abs(p[0]) < 0.42 || Math.abs(p[2]) < 0.42) over(out, hex("#d9a53a"));
+  return 0.25;
+};
