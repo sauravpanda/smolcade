@@ -1,0 +1,237 @@
+<!doctype html>
+<!-- Checks and measures sprites that take the color of their entity, with the player's own
+     code. Serve the repository's root and open /experiments/recolor.html. Results are in
+     the page and in `results`. ?only=check leaves out the measurement. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Smolcade: recolored sprites</title>
+<pre id="out">Running...</pre>
+<div id="canvas"></div>
+<script type="module">
+  import { draw, loadArt } from "../crates/web/player.js";
+  import { loadGame } from "../crates/web/smolcade.js";
+
+  const out = document.getElementById("out");
+  const canvas = document.getElementById("canvas");
+  const lines = [];
+  const say = (line) => {
+    lines.push(line);
+    out.textContent = lines.join("\n");
+  };
+  const COLORS = ["#2f5fd0", "#c03030", "#ffffff", "#000000", "#08f7a1"];
+  const camera = { x: 0, y: 0, zoom: 1 };
+  const nextPicture = () => new Promise(requestAnimationFrame);
+
+  // Draws a scene on a canvas of its own, and returns the pixels.
+  async function pixelsOf(art, scene, width, height) {
+    const target = Object.assign(document.createElement("canvas"), { width, height });
+    const copy = new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true });
+    draw(target, art, scene);
+    // WebGL draws nothing until it has the images.
+    await nextPicture();
+    draw(target, art, scene);
+    copy.drawImage(target, 0, 0);
+    return copy.getImageData(0, 0, width, height).data;
+  }
+
+  // Every pixel must be what the formula says, up to rounding.
+  async function checkFormula(webgl) {
+    const [w, h, frames] = [32, 32, 8];
+    const picture = new ImageData(w * frames, h);
+    let seed = 1;
+    const random = (n) => (seed = (seed * 48271) % 2147483647) % n;
+    // Half of the frames are solid. The rest are see-through too.
+    for (let i = 0; i < picture.data.length; i += 4) {
+      const solid = (i / 4) % (w * frames) < (w * frames) / 2;
+      const kind = random(4);
+      const [a, b] = [random(256), random(256)];
+      picture.data.set(kind === 0 ? [a, 0, a] : kind === 1 ? [a, a, a] : [a, b, random(256)], i);
+      picture.data[i + 3] = solid ? 255 : random(256);
+    }
+    const sheet = new OffscreenCanvas(w * frames, h);
+    sheet.getContext("2d").putImageData(picture, 0, 0);
+    const url = URL.createObjectURL(await sheet.convertToBlob());
+    const art = await loadArt({ sprites: { s: { image: "s.png", at: [0, 0], size: [w * frames, h], recolor: true } } }, () => url);
+    if (webgl && !art.webgl) return say("check WebGL: NOT DONE, this browser has none");
+    art.webgl = webgl;
+    const size = [w * frames, h * COLORS.length];
+    const entities = COLORS.map((color, i) => ({ x: 0, y: i * h, w: size[0], h, color, sprite: "s" }));
+    const now = await pixelsOf(art, { size, background: "#000000", camera, entities }, ...size);
+    let [worst, colored] = [0, 0];
+    for (let i = 0; i < now.length; i += 4) {
+      const color = COLORS[Math.floor(i / picture.data.length)];
+      const [red, green, blue, alpha] = picture.data.slice(i % picture.data.length);
+      const magenta = Math.max(0, Math.min(red, blue) - green);
+      if (magenta) colored++;
+      [red, green, blue].forEach((before, c) => {
+        const target = parseInt(color.slice(1 + 2 * c, 3 + 2 * c), 16);
+        const want = before - (c === 1 ? 0 : magenta) + (magenta * target) / 255;
+        worst = Math.max(worst, Math.abs(now[i + c] - (want * alpha) / 255));
+      });
+    }
+    say(`check ${webgl ? "WebGL" : "without WebGL"}: ${colored} of ${now.length / 4} pixels colored, off by ${worst.toFixed(1)} of 255 at most: ${worst <= 2.5 ? "ok" : "WRONG"}`);
+  }
+
+  // Both ways to draw should look the same. Edges and shrunk pictures may differ a little.
+  async function checkScene(folder, ticks, width) {
+    const text = async (file) => (await fetch(`../${folder}/${file}`)).text();
+    const wasm = await (await fetch("../target/wasm32-unknown-unknown/web/smolcade_web.wasm")).arrayBuffer();
+    const json = await text("game.json");
+    const game = await loadGame(wasm, json, await text("main.lua"), 1n, text);
+    for (let i = 0; i < ticks; i++) game.tick(8);
+    const scene = game.scene();
+    const size = [width, Math.round((width * scene.size[1]) / scene.size[0])];
+    await compare(folder, () => loadArt(JSON.parse(json), (file) => `../${folder}/${file}`), scene, size);
+  }
+
+  // More images than fit in one drawing call, and more texts than fit in their texture.
+  async function checkMany() {
+    const sprites = {};
+    for (let i = 0; i < 12; i++) {
+      const [image, at] = [`${i}.png`, [0, 0]];
+      sprites[`s${i}`] = { image, at, size: [16, 16], ...(i % 3 ? { recolor: i % 3 === 1 } : { tile: [8, 8] }) };
+    }
+    const picture = async (file) => {
+      const context = new OffscreenCanvas(16, 16).getContext("2d");
+      context.fillStyle = `rgb(${parseInt(file) * 20} 0 ${parseInt(file) * 20})`;
+      context.fillRect(2, 2, 14, 12);
+      return URL.createObjectURL(await context.canvas.convertToBlob());
+    };
+    const urls = Object.fromEntries(await Promise.all(Object.values(sprites).map(async ({ image }) => [image, await picture(image)])));
+    const entities = Array.from({ length: 900 }, (_, i) => {
+      const place = { x: (i % 30) * 20, y: Math.floor(i / 30) * 11, w: 20, h: 11, color: COLORS[i % 5] };
+      return i % 3 ? { ...place, sprite: `s${i % 12}` } : { ...place, y: place.y - 20, h: 40 + (i % 60), w: 300, text: `Text ${i}` };
+    });
+    const scene = { size: [640, 360], background: "#64803a", camera, entities };
+    await compare("12 images and 300 large texts", () => loadArt({ sprites }, (file) => urls[file]), scene, [1280, 720]);
+  }
+
+  async function compare(name, load, scene, size) {
+    const pictures = [];
+    for (const webgl of [true, false]) {
+      const art = await load();
+      art.webgl = webgl;
+      pictures.push(await pixelsOf(art, scene, ...size));
+    }
+    let [far, sum] = [0, 0];
+    for (let i = 0; i < pictures[0].length; i += 4) {
+      const off = Math.max(...[0, 1, 2].map((c) => Math.abs(pictures[0][i + c] - pictures[1][i + c])));
+      sum += off;
+      if (off > 32) far++;
+    }
+    const pixels = pictures[0].length / 4;
+    say(`${name}, ${size[0]} wide: WebGL and 2D differ by ${(sum / pixels).toFixed(2)} of 255 on average, and by more than 32 in ${((100 * far) / pixels).toFixed(2)}% of the pixels`);
+  }
+
+  // People of the size in experiments/smolony/look, with 432 frames in one image.
+  const [FW, FH, COLUMNS, KINDS] = [174, 135, 18, 6];
+  function people(shade) {
+    const sheet = new OffscreenCanvas(FW * COLUMNS, FH * 24);
+    const context = sheet.getContext("2d");
+    for (let i = 0; i < COLUMNS * 24; i++) {
+      context.setTransform(1, 0, 0, 1, (i % COLUMNS) * FW, Math.floor(i / COLUMNS) * FH);
+      context.fillStyle = "rgba(0,0,0,.35)";
+      context.beginPath();
+      context.ellipse(105, 112, 50, 13, 0, 0, 7);
+      context.fill();
+      const cloth = context.createLinearGradient(55, 0, 100, 0);
+      cloth.addColorStop(0, shade(255));
+      cloth.addColorStop(1, shade(90));
+      context.fillStyle = cloth;
+      context.fillRect(60, 42, 40, 62);
+      context.fillStyle = "#d9a57c";
+      context.beginPath();
+      context.arc(80, 28, 13 + (i % 5), 0, 7);
+      context.fill();
+    }
+    return sheet.convertToBlob();
+  }
+
+  const median = (list, part = 0.5) => [...list].sort((a, b) => a - b)[Math.floor((list.length - 1) * part)];
+
+  // All 300 change their frame every 6 pictures, not at the same time.
+  async function measure(art, width, count, seconds) {
+    // A canvas can only be drawn on in one way.
+    canvas.replaceChildren(document.createElement("canvas"));
+    const target = canvas.firstChild;
+    [target.width, target.height] = [width, (width * 9) / 16];
+    const [work, gaps] = [[], []];
+    let lastScene;
+    let last = null;
+    const start = performance.now();
+    for (let t = 0; performance.now() - start < seconds * 1000; t++) {
+      const now = await nextPicture();
+      if (last !== null) gaps.push(now - last);
+      last = now;
+      const entities = Array.from({ length: count }, (_, i) => ({
+        x: (i % 25) * 25 + (t % 60) / 10, y: Math.floor(i / 25) * 28, w: 70, h: 54, color: COLORS[i % 2],
+        sprite: `man${i % KINDS}${art.pair ? "ab"[i % 2] : ""}`, frame: (Math.floor((t + i) / 6) + i * 7) % 72,
+      }));
+      const before = performance.now();
+      lastScene = { size: [640, 360], background: "#64803a", camera, entities };
+      draw(target, art, lastScene);
+      work.push(performance.now() - before);
+    }
+    let whole = "";
+    if (art.webgl) {
+      // Reading a pixel waits for the chip. In 2D that would change how the browser draws.
+      const gl = target.getContext("webgl2");
+      const times = [];
+      for (let t = 0; t < 60; t++) {
+        const before = performance.now();
+        draw(target, art, lastScene);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+        times.push(performance.now() - before);
+      }
+      whole = `. Until the chip is done: ${median(times).toFixed(1)} ms`;
+    }
+    const show = (value = NaN) => value.toFixed(1).padStart(5);
+    return `${show(median(work.slice(3)))} ms of script, ${show(median(gaps.slice(3)))} ms between pictures, ${show(median(gaps.slice(3), 0.95))} for the slowest 5%${whole}`;
+  }
+
+  async function artWith(files, recolor, webgl) {
+    const sprites = {};
+    const pair = Object.keys(files).length > 1;
+    Object.keys(files).forEach((image, n) => {
+      for (let k = 0; k < KINDS; k++) {
+        const place = { image, at: [0, k * FH * 4], size: [FW, FH], frames: 72, columns: COLUMNS, recolor };
+        sprites[`man${k}${pair ? "ab"[n] : ""}`] = place;
+      }
+    });
+    return Object.assign(await loadArt({ sprites }, (file) => files[file]), { pair, webgl });
+  }
+
+  const query = new URLSearchParams(location.search);
+  try {
+    await checkFormula(true);
+    await checkFormula(false);
+    for (const width of [640, 1000, 1280]) await checkScene("crates/core/tests/team", 100, width);
+    await checkMany();
+    await checkScene("crates/core/tests/camera", 100, 1280);
+    await checkScene("games/pong", 100, 1280);
+    await checkScene("games/smolony", 100, 1280);
+    if (query.get("only") !== "check") {
+      const url = async (shade) => URL.createObjectURL(await people(shade));
+      const magenta = await url((v) => `rgb(${v},0,${v})`);
+      const [blue, red] = [await url((v) => `rgb(0,0,${v})`), await url((v) => `rgb(${v},0,0)`)];
+      const kinds = {
+        "one image, recolored": () => artWith({ m: magenta }, true, true),
+        "two images, not recolored": () => artWith({ b: blue, r: red }, false, false),
+        "one image, recolored without WebGL": () => artWith({ m: magenta }, true, false),
+      };
+      for (const [name, make] of Object.entries(kinds)) {
+        if (query.has("kind") && !name.endsWith(query.get("kind"))) continue;
+        const art = await make();
+        for (const width of [1280, 3840]) {
+          // Each canvas needs its own copy on the chip.
+          say(`${name}, ${width} wide: ${await measure(width === 1280 ? art : await make(), width, 300, 5)}`);
+        }
+      }
+    }
+    say("done");
+  } catch (error) {
+    say(`error: ${error.stack ?? error}`);
+  }
+  window.results = lines;
+</script>
+</html>

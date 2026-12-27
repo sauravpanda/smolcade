@@ -22,7 +22,7 @@ Y grows downward. Entities are drawn as rectangles in name order, later names on
 With `text`, only the text shows: above all rectangles, centred, `h` pixels tall or smaller to fit `w`.
 A higher `layer` (0 if not set) covers all of a lower one, text too. For a view from above, set it to `y`.
 
-For pictures, put one PNG file in the folder and name its parts in `game.json`. `at` and `size` are in image pixels:
+For pictures, put a PNG file in the folder and name its parts in `game.json`. `at` and `size` are in image pixels:
 
 ```json
   "image": "art.png",
@@ -35,6 +35,8 @@ For pictures, put one PNG file in the folder and name its parts in `game.json`. 
 An entity with `sprite = "hero"` shows it stretched to `w` by `h`. `frame` counts from 0, to the right and then down
 after `columns`. A sprite with `tile` repeats at that size in game pixels. `"font": "serif"` or `"sans"` changes all text.
 For pixel art, `"pixelated": true` next to `image` keeps its pixels sharp.
+A sprite can have its own file: `"image": "people.png"` in the sprite. With `"recolor": true`, what is pure magenta in it, from
+`#ff00ff` to dark, takes the entity's `color`, so all teams share one picture.
 
 ## main.lua: what happens
 

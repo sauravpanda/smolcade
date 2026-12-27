@@ -120,7 +120,7 @@ fn check(dir: &str) -> Result<(), Error> {
         game.tick(Input::default())?;
     }
     game.hash()?;
-    check_image(dir, &game.world())?;
+    check_images(dir, &game.world())?;
     out!("ok: {} loads and runs", game.world().name);
 
     // What is wrong comes last, below the screen, and the tests run after a crash too.
@@ -200,30 +200,43 @@ fn thousands(n: u64) -> String {
     }
 }
 
-/// The engine never opens the image, so a wrong name or sprite would only show in
+/// The engine never opens the images, so a wrong name or sprite would only show in
 /// the browser.
-fn check_image(dir: &str, world: &World) -> Result<(), Error> {
-    if world.image.is_empty() {
+fn check_images(dir: &str, world: &World) -> Result<(), Error> {
+    if world.images.is_empty() {
         return Ok(());
     }
-    let path = Path::new(dir).join(&world.image);
-    let bytes = std::fs::read(&path).map_err(|e| Error(format!("{}: {e}", path.display())))?;
-    // A PNG file starts with a signature, and then its width and height at byte 16.
-    let number = |at: usize| {
-        let bytes = bytes.get(at..at + 4)?;
-        Some(u64::from(u32::from_be_bytes(bytes.try_into().ok()?)))
-    };
-    let size = number(16).zip(number(20));
-    let Some((w, h)) = size.filter(|_| bytes.starts_with(b"\x89PNG\r\n\x1a\n")) else {
-        return Err(Error(format!("{} is not a PNG image", path.display())));
-    };
-    for (name, sprite) in &world.sprites {
-        let [right, bottom] = sprite.end();
-        if right > w || bottom > h {
+    // From a list, because some systems would also open Art.png for art.png.
+    let entries = std::fs::read_dir(dir).map_err(|e| Error(format!("{dir}: {e}")))?;
+    let files: Vec<_> = entries.flatten().map(|entry| entry.file_name()).collect();
+    for image in &world.images {
+        let path = Path::new(dir).join(image);
+        if !files.iter().any(|file| file == image.as_str()) {
+            let mut sprites = world.sprites.iter().filter(|(_, s)| s.image == *image);
+            let user = sprites.next().map_or(String::new(), |(name, _)| {
+                format!(", which sprite `{name}` needs")
+            });
             return Err(Error(format!(
-                "game.json: sprite `{name}` reaches to {right},{bottom}, but {} is {w} by {h} pixels",
-                world.image
+                "game.json: there is no file {image} in the game's folder{user}"
             )));
+        }
+        let bytes = std::fs::read(&path).map_err(|e| Error(format!("{}: {e}", path.display())))?;
+        // A PNG file starts with a signature, and then its width and height at byte 16.
+        let number = |at: usize| {
+            let bytes = bytes.get(at..at + 4)?;
+            Some(u64::from(u32::from_be_bytes(bytes.try_into().ok()?)))
+        };
+        let size = number(16).zip(number(20));
+        let Some((w, h)) = size.filter(|_| bytes.starts_with(b"\x89PNG\r\n\x1a\n")) else {
+            return Err(Error(format!("{} is not a PNG image", path.display())));
+        };
+        for (name, sprite) in world.sprites.iter().filter(|(_, s)| s.image == *image) {
+            let [right, bottom] = sprite.end();
+            if right > w || bottom > h {
+                return Err(Error(format!(
+                    "game.json: sprite `{name}` reaches to {right},{bottom}, but {image} is {w} by {h} pixels"
+                )));
+            }
         }
     }
     Ok(())
