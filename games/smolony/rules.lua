@@ -13,47 +13,50 @@ local LANDING_PEOPLE, MOST_PEOPLE = 22, 30 -- before and after the charter, howe
 local UNITS = {
   settler = {
     name = "settler", cost = { food = 50 }, time = 16 * SECOND,
-    health = 60, speed = 0.6, damage = 4, reload = 90, range = 11, sight = 0, strong = {},
+    health = 60, speed = 0.92, damage = 4, reload = 90, range = 15, sight = 0, strong = {},
   },
   musketeer = {
     name = "musketeer", cost = { food = 50, gold = 30 }, time = 20 * SECOND,
-    health = 100, speed = 0.6, damage = 12, reload = 90, range = 62, sight = 90,
+    health = 100, speed = 0.92, damage = 12, reload = 90, range = 86, sight = 125,
     strong = { pikeman = 2, building = 0.8 },
   },
   pikeman = {
     name = "pikeman", cost = { food = 45, wood = 30 }, time = 18 * SECOND,
-    health = 120, speed = 0.65, damage = 12, reload = 60, range = 13, sight = 80,
+    health = 120, speed = 1.0, damage = 12, reload = 60, range = 20, sight = 110,
     strong = { cavalry = 2.5, building = 1.6 },
   },
   cavalry = {
     name = "cavalry", cost = { food = 70, gold = 50 }, time = 26 * SECOND,
-    health = 170, speed = 1.1, damage = 16, reload = 60, range = 13, sight = 90,
+    health = 170, speed = 1.7, damage = 16, reload = 60, range = 19, sight = 125,
     strong = { musketeer = 1.8, settler = 1.5, building = 0.8 },
   },
 }
 local UNIT_ORDER = { "settler", "musketeer", "pikeman", "cavalry" }
 local SOLDIERS = { "musketeer", "pikeman", "cavalry" }
 
--- `houses` is how many people a building makes room for. `size` is in cells.
+-- `houses` is how many people a building makes room for. `columns` and `rows` are the cells it covers.
 -- `gives` is what up to `workers` settlers get from it, one piece each in `pace` ticks.
--- `most` is how many a colony may have, and `charter` that it must be a Township first.
+-- `most` is how many a colony may have. For houses and barracks it is more than anyone needs,
+-- and keeps the game below the engine's limit of 1,000 entities. With `charter`, a colony must
+-- be a Township first.
 local BUILDINGS = {
-  town = { name = "town center", size = 4, health = 6500, houses = 10, trains = { "settler" } },
-  house = { name = "house", size = 2, health = 600, houses = 5, cost = { wood = 60 }, time = 15 * SECOND, trains = {} },
-  barracks = { name = "barracks", size = 3, health = 1400, houses = 0, cost = { wood = 120 }, time = 25 * SECOND, trains = SOLDIERS },
+  town = { name = "town center", columns = 8, rows = 4, health = 6500, houses = 10, trains = { "settler" } },
+  house = { name = "house", columns = 4, rows = 2, health = 600, houses = 5, cost = { wood = 60 }, time = 15 * SECOND, trains = {}, most = 10 },
+  barracks = { name = "barracks", columns = 4, rows = 3, health = 1400, houses = 0, cost = { wood = 120 }, time = 25 * SECOND, trains = SOLDIERS, most = 6 },
   farm = {
-    name = "farm", size = 3, health = 500, houses = 0, cost = { wood = 80 }, time = 20 * SECOND, trains = {},
+    name = "farm", columns = 7, rows = 3, health = 500, houses = 0, cost = { wood = 80 }, time = 20 * SECOND, trains = {},
     gives = "food", workers = 3, pace = 140, most = 3, charter = true,
   },
 }
 local LONGEST_QUEUE = 5
 -- Until SIEGE_TIME units do only this share of their damage to buildings. From then on they
--- do all of it, and SIEGE_GROWTH times as much again with every minute.
-local EARLY_SHARE, SIEGE_TIME, SIEGE_GROWTH = 0.5, 9 * 60 * SECOND, 4
+-- do all of it, and more and more: SIEGE_GROWTH times as much again after one minute, 4 times
+-- that after two, and 9 times that after three.
+local EARLY_SHARE, SIEGE_TIME, SIEGE_GROWTH = 0.5, 9 * 60 * SECOND, 3
 -- Settlers within `home` of their town center take cover when an enemy soldier is within
 -- `danger`, until none is within `clear`. They cannot be hurt and do not work, and each
 -- makes the town center shoot faster by `gun`.
-local COVER = { home = 160, danger = 80, clear = 120, gun = 0.15, ends = 9 * 60 * SECOND }
+local COVER = { home = 225, danger = 112, clear = 168, gun = 0.15, ends = 9 * 60 * SECOND }
 -- A colony gives up when it has had fewer than `share` of the other's people for `time`.
 local GIVE_UP = {
   time = 45 * SECOND,
@@ -68,7 +71,7 @@ local CHARTERS = {
   militia = { name = "MILITIA", text = "soldiers have 8% more health", lines = { "soldiers have", "8% more health" }, health = 1.08 },
 }
 local CHARTER_ORDER = { "growers", "militia" }
-local GUN = { range = 105, damage = 20, reload = 45 } -- the town center shoots
+local GUN = { range = 145, damage = 20, reload = 45 } -- the town center shoots
 
 -- `pace` is how long a settler takes for one piece. Resources away from the towns hold `far`.
 local NODES = {
@@ -96,7 +99,13 @@ local CARDS = {
   { name = "4 CAVALRY", units = { "cavalry", "cavalry", "cavalry", "cavalry" }, first = 5 },
 }
 
-local TEAM_NAMES = { "blue", "red" } -- as the pictures are called
+local TEAM_COLORS = { "#3b79f8", "#f04026" }
+
+-- The screen. The bars cover the land above BAR_TOP and below BAR.
+local BAR_TOP, BAR = 16, 306
+local BUTTON_W, BUTTON_H, BUTTON_Y = 64, 36, BAR + 16
+-- The small map, in the corner above the lower bar.
+local SMALL_MAP = { x = 5, y = BAR - 80, w = 90, h = 75 }
 
 return {
   PLAYER = PLAYER, RIVAL = RIVAL, SECOND = SECOND, GOODS = GOODS, START = START,
@@ -106,5 +115,7 @@ return {
   SIEGE_GROWTH = SIEGE_GROWTH, COVER = COVER, GIVE_UP = GIVE_UP, TOWNSHIP = TOWNSHIP, CHARTERS = CHARTERS,
   CHARTER_ORDER = CHARTER_ORDER, GUN = GUN, NODES = NODES, FORAGE_EVERY = FORAGE_EVERY,
   BUILD_POINTS = BUILD_POINTS, FIGHT_POINTS = FIGHT_POINTS, FIRST_SHIPMENT = FIRST_SHIPMENT,
-  NEXT_SHIPMENT = NEXT_SHIPMENT, SHIP_TIME = SHIP_TIME, CARDS = CARDS, TEAM_NAMES = TEAM_NAMES,
+  NEXT_SHIPMENT = NEXT_SHIPMENT, SHIP_TIME = SHIP_TIME, CARDS = CARDS, TEAM_COLORS = TEAM_COLORS,
+  BAR_TOP = BAR_TOP, BAR = BAR, BUTTON_W = BUTTON_W, BUTTON_H = BUTTON_H, BUTTON_Y = BUTTON_Y,
+  SMALL_MAP = SMALL_MAP,
 }

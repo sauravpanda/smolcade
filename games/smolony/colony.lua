@@ -3,17 +3,16 @@
 local Rules = require("rules")
 local Map = require("map")
 local Looks = require("looks")
-local cos, floor, max, min, sin, sqrt = math.cos, math.floor, math.max, math.min, math.sin, math.sqrt
+local Land = require("land")
+local floor, max, min, sqrt = math.floor, math.max, math.min, math.sqrt
 local BUILDINGS, CARDS, CHARTERS, FIGHT_POINTS, GOODS, LANDING_PEOPLE =
   Rules.BUILDINGS, Rules.CARDS, Rules.CHARTERS, Rules.FIGHT_POINTS, Rules.GOODS, Rules.LANDING_PEOPLE
-local MOST_PEOPLE, PLAYER, RIVAL, SECOND, TEAM_NAMES, UNITS =
-  Rules.MOST_PEOPLE, Rules.PLAYER, Rules.RIVAL, Rules.SECOND, Rules.TEAM_NAMES, Rules.UNITS
-local CELL, OPEN, SOLID, TOP, cell_center, open_cell_near =
-  Map.CELL, Map.OPEN, Map.SOLID, Map.TOP, Map.cell_center, Map.open_cell_near
+local MOST_PEOPLE, PLAYER, RIVAL, SECOND, UNITS =
+  Rules.MOST_PEOPLE, Rules.PLAYER, Rules.RIVAL, Rules.SECOND, Rules.UNITS
+local CELL, OPEN, SOLID, cell_center, open_cell_near =
+  Map.CELL, Map.OPEN, Map.SOLID, Map.cell_center, Map.open_cell_near
 local set_ground, thing_by_id = Map.set_ground, Map.thing_by_id
-local BODY, FEET, PATCHES, PICTURES, animate, forget_look =
-  Looks.BODY, Looks.FEET, Looks.PATCHES, Looks.PICTURES, Looks.animate, Looks.forget_look
-local looks, poses, show_health, show_smoke = Looks.looks, Looks.poses, Looks.show_health, Looks.show_smoke
+local animate, forget_look, show_health = Looks.animate, Looks.forget_look, Looks.show_health
 
 local function can_pay(side, cost)
   for good, amount in pairs(cost) do
@@ -79,12 +78,14 @@ local function town_of(team)
   end
 end
 
-local function say(text)
-  state.message, state.message_until = text, state.tick + 4 * SECOND
+-- `place` is where it happened, if a tap on the message should lead there.
+local function say(text, place)
+  state.message, state.message_until = text, state.tick + (place and 7 or 4) * SECOND
+  state.message_place = place and { x = place.x, y = place.y } or nil
 end
 
-local function tell(team, text)
-  if team == PLAYER then say(text) end
+local function tell(team, text, place)
+  if team == PLAYER then say(text, place) end
 end
 
 local function new_id()
@@ -102,19 +103,14 @@ local function add_unit(team, kind, x, y)
   }
   state.units[#state.units + 1] = unit
   thing_by_id[id] = unit
-  looks[id] = {
-    body = create("e" .. id, {
-      x = x - BODY / 2, y = y - FEET, w = BODY, h = BODY, sprite = kind .. "_" .. TEAM_NAMES[team], layer = y,
-    }),
-  }
-  -- Turned to the other colony at first.
-  poses[id] = { direction = x < screen.w / 2 and 0 or 2, walked = 0, moved = -100, turn_at = 0 }
+  Looks.add_unit_look(unit)
   animate(unit)
   return unit
 end
 
+-- `size` has columns and rows.
 local function box_at(column, row, size)
-  return { column = column, row = row, columns = size, rows = size }
+  return { column = column, row = row, columns = size.columns, rows = size.rows }
 end
 
 -- Puts something with a box on the map.
@@ -122,31 +118,16 @@ local function add_box(thing, box)
   thing.id = new_id()
   thing.column, thing.row, thing.columns, thing.rows = box.column, box.row, box.columns, box.rows
   thing.x = (box.column - 1 + box.columns / 2) * CELL
-  thing.y = TOP + (box.row - 1 + box.rows / 2) * CELL
+  thing.y = (box.row - 1 + box.rows / 2) * CELL
   thing_by_id[thing.id] = thing
   set_ground(thing, SOLID)
   return thing
 end
 
--- `left` and `up` are how far the picture reaches over the thing's place.
-local function draw_box(thing, sprite, left, up, w, h)
-  return create("c" .. thing.id, {
-    x = (thing.column - 1) * CELL - left, y = TOP + (thing.row - 1) * CELL - up, w = w, h = h,
-    sprite = sprite, layer = thing.y,
-  })
-end
-
+-- Land draws everything on the map but units and buildings.
 local function add_node(kind, box, amount)
   local node = add_box({ kind = kind, amount = amount, full = amount, node = true }, box)
   state.nodes[#state.nodes + 1] = node
-  local body
-  if kind == "wood" then
-    body = draw_box(node, "trees", 6, 12, 32, 32)
-    body.frame = (node.column * 3 + node.row) % 4
-  else
-    body = draw_box(node, kind == "food" and "berries" or "gold", 4, 6, 28, 26)
-  end
-  looks[node.id] = { body = body }
   return node
 end
 
@@ -155,17 +136,11 @@ local function add_building(team, kind, column, row, done)
   local building = add_box({
     team = team, kind = kind, done = done, work = 0, queue = {}, training = 0, reload = 0,
     health = done and rule.health or rule.health // 10,
-  }, box_at(column, row, rule.size))
+  }, box_at(column, row, rule))
   state.buildings[#state.buildings + 1] = building
-  local picture = PICTURES[kind]
-  looks[building.id] = {
-    body = draw_box(building, kind .. "_" .. TEAM_NAMES[team], picture.left, picture.up, picture.w, picture.h),
-    yard = create("b" .. building.id, {
-      x = building.x - 40, y = building.y - 36, w = 80, h = 80,
-      sprite = "dirt", frame = rule.size - 2, layer = PATCHES + 1,
-    }),
-  }
-  if done and kind ~= "town" then looks[building.id].body.frame = 2 end
+  Looks.add_building_look(building)
+  Looks.show_building(building)
+  if Land.ready then Land.build(building) end
   return building
 end
 
@@ -210,7 +185,7 @@ local function hurt(thing, damage, sender)
   local side = state.sides[thing.team]
   if (thing.columns or thing.kind == "settler") and state.tick >= side.next_alarm then
     side.next_alarm = state.tick + 10 * SECOND
-    tell(thing.team, "Your colony is under attack!")
+    tell(thing.team, "Your colony is under attack! Tap here to look.", thing)
   end
   if thing.health == 0 then
     state.anyone_died = true
@@ -232,12 +207,10 @@ local function bury_the_dead()
         alive[#alive + 1] = thing
       else
         if thing.columns then
-          for i = 1, thing.columns * 4 do
-            local k = i * 2.4
-            show_smoke(thing.x + cos(k) * thing.columns * i, thing.y + sin(k) * thing.columns * i, 70 + i * 4)
-          end
+          Looks.leave_ruin(thing)
+          Land.unbuild(thing)
         else
-          show_smoke(thing.x, thing.y - 7, 30)
+          Looks.leave_body(thing)
         end
         thing_by_id[thing.id] = nil
         forget_look(thing.id)
@@ -250,17 +223,19 @@ end
 
 local function remove_node(node)
   thing_by_id[node.id] = nil
-  forget_look(node.id)
+  Land.used_up(node)
   set_ground(node, OPEN)
-  for i, other in ipairs(state.nodes) do
-    if other == node then table.remove(state.nodes, i) break end
+  for _, list in ipairs({ state.nodes, state.rocks }) do
+    for i, other in ipairs(list) do
+      if other == node then table.remove(list, i) break end
+    end
   end
 end
 
 return {
   can_pay = can_pay, pay = pay, earn = earn, worth = worth, bonus = bonus,
   most_people = most_people, population = population, town_of = town_of, say = say, tell = tell,
-  add_unit = add_unit, box_at = box_at, add_box = add_box, draw_box = draw_box, add_node = add_node,
+  add_unit = add_unit, box_at = box_at, add_box = add_box, add_node = add_node,
   add_building = add_building, distance_between = distance_between, reach_to = reach_to, nearest = nearest,
   add_points = add_points, hurt = hurt, bury_the_dead = bury_the_dead, remove_node = remove_node,
 }

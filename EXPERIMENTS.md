@@ -350,6 +350,9 @@ which did not touch movement.
 **What this cannot show:** whether the game is fun. No person has played a match yet. To repeat it:
 `node experiments/smolony/matches.mjs 20 --from 301`, and `15 --from 1501`.
 
+These are the numbers of the first version. Those of the game today are in
+[experiments/smolony](experiments/smolony/README.md).
+
 ## 15. Fourth pilot: 14 new and longer games
 
 **Why it matters.** The games of experiment 10 were too easy, and they left out things

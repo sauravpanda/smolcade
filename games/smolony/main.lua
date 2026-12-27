@@ -1,9 +1,9 @@
--- Smolony: a small real-time strategy game. One screen, two colonies.
+-- Smolony: a small real-time strategy game. Two colonies on one map.
 --
 -- The files, each using only those before it: rules (all numbers), map (ground and ways),
--- looks (entities), colony (goods and things), orders (and walking), work (gathering and
+-- pictures and art (how they lie on the map), looks (entities), land (all that does not move), colony (goods and things), orders (and walking), work (gathering and
 -- fighting), buildings (and the charter), shipments, rival (the computer opponent),
--- screen (taps and buttons), mapmaker, and here the match itself.
+-- view (camera and small map), screen (taps and buttons), mapmaker, and here the match itself.
 --
 -- What changes during play is in `state`. Local tables only cache what follows from
 -- it. Things refer to each other by id, because `state` cannot hold loops.
@@ -18,6 +18,7 @@ local Work = require("work")
 local Buildings = require("buildings")
 local Shipments = require("shipments")
 local Rival = require("rival")
+local View = require("view")
 local Screen = require("screen")
 local Mapmaker = require("mapmaker")
 local max, random = math.max, math.random
@@ -27,7 +28,7 @@ local RIVAL, SECOND, SIEGE_TIME, START, START_SETTLERS, TOWNSHIP =
   Rules.RIVAL, Rules.SECOND, Rules.SIEGE_TIME, Rules.START, Rules.START_SETTLERS, Rules.TOWNSHIP
 local UNITS = Rules.UNITS
 local allow_floods, forget_fields, thing_by_id = Map.allow_floods, Map.forget_fields, Map.thing_by_id
-local animate, clear_old_shots, forget_look = Looks.animate, Looks.clear_old_shots, Looks.forget_look
+local animate, clear_old_shots = Looks.animate, Looks.clear_old_shots
 local add_building, add_points, add_unit, bury_the_dead, nearest, population =
   Colony.add_building, Colony.add_points, Colony.add_unit, Colony.bury_the_dead, Colony.nearest, Colony.population
 local say, town_of = Colony.say, Colony.town_of
@@ -35,7 +36,6 @@ local move_units, workers_of = Orders.move_units, Orders.workers_of
 local act = Work.act
 local advance, can_place, run_building = Buildings.advance, Buildings.can_place, Buildings.run_building
 local run_shipments = Shipments.run_shipments
-local make_map, make_scenery = Mapmaker.make_map, Mapmaker.make_scenery
 
 local function new_side()
   local side = {
@@ -49,33 +49,30 @@ local function new_side()
 end
 
 local function new_match()
-  for _, list in ipairs({ state.units or {}, state.buildings or {}, state.nodes or {}, state.rocks or {} }) do
-    for _, thing in ipairs(list) do
-      forget_look(thing.id)
-      thing_by_id[thing.id] = nil
-    end
-  end
-  for _, shot in ipairs(state.shots or {}) do remove(entities["g" .. shot.id]) end
-  state.tick, state.last_id, state.last_shot = 0, 0, 0
-  state.units, state.buildings, state.nodes, state.rocks, state.shots = {}, {}, {}, {}, {}
+  state.tick, state.last_id = 0, 0
+  Looks.clear_all()
+  for id in pairs(thing_by_id) do thing_by_id[id] = nil end
+  state.units, state.buildings, state.nodes, state.rocks = {}, {}, {}, {}
   state.sides = { new_side(), new_side() }
-  state.selected, state.building, state.placing, state.choosing, state.page = {}, nil, nil, nil, "train"
+  state.selected, state.building, state.placing, state.choosing, state.boxing, state.page = {}, nil, nil, nil, nil, "train"
   state.message, state.message_until, state.mark_until = "", 0, 0
-  state.last_tap = nil
+  state.message_place, state.last_tap = nil, nil
   state.anyone_died, state.winner, state.hopeless = false, nil, nil
   state.rival_awake = true -- tests turn this off to have the map to themselves
   forget_fields()
-  make_map()
-  make_scenery()
+  Mapmaker.make_map()
   for team = PLAYER, RIVAL do
     local town = town_of(team)
     local side = team == PLAYER and 1 or -1
     for i = 1, START_SETTLERS do
-      add_unit(team, "settler", town.x + side * 30, town.y + (i - 3) * 11)
+      add_unit(team, "settler", town.x + side * 55, town.y + (i - 3) * 14)
     end
     local berries = nearest(state.nodes, town.x, town.y, function(node) return node.kind == "food" end)
     town.rally = { x = berries.x, y = berries.y, node = berries.id, kind = "food" }
   end
+  View.start(town_of(PLAYER).x, town_of(PLAYER).y)
+  View.draw_view()
+  View.draw_small_map()
 end
 
 -- A colony with too few people for too long gives up. Returns it, if one does now.
@@ -99,7 +96,7 @@ end
 
 local function finish(winner, gave_up)
   state.phase, state.winner, state.wait = "over", winner, SECOND
-  state.choosing, state.placing, state.press, state.hopeless = nil, nil, nil, nil
+  state.choosing, state.placing, state.boxing, state.press, state.hopeless = nil, nil, nil, nil, nil
   Screen.hide_drag()
   clear_old_shots(true) -- the engine would keep moving them
   Screen.draw() -- without the countdown
@@ -117,6 +114,8 @@ local function run_match()
   state.tick = state.tick + 1
   allow_floods()
   Screen.read_pointer()
+  View.update()
+  View.draw_view()
   if input.pressed("a") then Screen.select_army() end
   if input.pressed("b") then Screen.select_idle() end
   if state.tick == SIEGE_TIME then say("Settlers no longer take cover, and buildings now fall faster and faster.") end
@@ -125,10 +124,12 @@ local function run_match()
   for _, unit in ipairs(state.units) do act(unit) end
   move_units(state.units)
   clear_old_shots()
+  Looks.update_remains()
   bury_the_dead()
   for _, unit in ipairs(state.units) do
     local busy = not unit.covered and (unit.order == "gather" or unit.order == "build") and thing_by_id[unit.target]
     animate(unit, busy)
+    if (state.tick + unit.id) % 8 == 0 then Looks.show_sign(unit) end
   end
   -- Nothing below may run without both town centers.
   if not town_of(PLAYER) then return finish(RIVAL) end
@@ -138,20 +139,22 @@ local function run_match()
   run_shipments(PLAYER)
   run_shipments(RIVAL)
   if state.tick >= state.mark_until and Screen.mark.visible then Screen.mark.visible = false end
+  for _, building in ipairs(state.buildings) do Looks.show_building(building) end
   if state.tick % 6 == 0 then Screen.draw() end
+  if state.tick % 12 == 0 then View.draw_small_map() end
 end
 
 -- What tests and simulated players may use. A test cannot see local names.
 smolony = {
   UNITS = UNITS, BUILDINGS = BUILDINGS, CARDS = CARDS, add_unit = add_unit, add_building = add_building,
-  add_points = add_points, population = population, can_place = can_place, thing = function(id) return thing_by_id[id] end, town_of = town_of,
+  add_points = add_points, population = population, can_place = can_place, thing = function(id) return thing_by_id[id] end, town_of = town_of, remove_node = Colony.remove_node,
   TOWNSHIP = TOWNSHIP, advance = advance, COVER = COVER, GIVE_UP = GIVE_UP, workers_of = workers_of,
 }
 
 state.phase = "title"
 new_match()
 Screen.show_words("SMOLONY", "You lead the blue colony. Destroy the red town center to win.",
-  "Tap a settler, then tap berries, trees or gold.",
+  "Tap a settler, then tap berries, trees or gold. Drag the land to look around.",
   "Pikemen beat cavalry, cavalry beat musketeers, musketeers beat pikemen.", "Tap to begin.")
 Screen.draw()
 

@@ -3,6 +3,7 @@
 local Rules = require("rules")
 local Map = require("map")
 local Looks = require("looks")
+local Land = require("land")
 local Colony = require("colony")
 local Orders = require("orders")
 local floor, min = math.floor, math.min
@@ -10,8 +11,8 @@ local BUILDINGS, BUILD_POINTS, COVER, EARLY_SHARE, NODES, SECOND =
   Rules.BUILDINGS, Rules.BUILD_POINTS, Rules.COVER, Rules.EARLY_SHARE, Rules.NODES, Rules.SECOND
 local SIEGE_GROWTH, SIEGE_TIME, UNITS = Rules.SIEGE_GROWTH, Rules.SIEGE_TIME, Rules.UNITS
 local open_cell_near, thing_by_id = Map.open_cell_near, Map.thing_by_id
-local hide_bar, looks, poses, show_bar, show_cover, show_shot =
-  Looks.hide_bar, Looks.looks, Looks.poses, Looks.show_bar, Looks.show_cover, Looks.show_shot
+local hide_bar, poses, show_bar, show_sign, show_shot =
+  Looks.hide_bar, Looks.poses, Looks.show_bar, Looks.show_sign, Looks.show_shot
 local turn_to = Looks.turn_to
 local add_points, bonus, distance_between, earn, hurt, nearest =
   Colony.add_points, Colony.bonus, Colony.distance_between, Colony.earn, Colony.hurt, Colony.nearest
@@ -59,18 +60,13 @@ local function gather(unit)
     remove_node(node)
     emit("used up")
   elseif node.amount % 20 == 0 then
-    -- What is left shows as how much of its place it fills.
-    local body, share = looks[node.id].body, 0.5 + 0.5 * node.amount / node.full
-    local wood = node.kind == "wood"
-    body.w, body.h = (wood and 40 or 32) * share, (wood and 42 or 28) * share
-    body.x, body.y = node.x - (wood and 16 or 14) * share, node.y - (wood and 28 or 16) * share
+    Land.left(node, node.amount / node.full) -- shows how much is left
   end
 end
 
 local function finish_building(building)
   building.done = true
   hide_bar(building, "work")
-  looks[building.id].body.frame = 2
   add_points(building.team, floor(worth(BUILDINGS[building.kind].cost) * BUILD_POINTS))
   tell(building.team, "The " .. BUILDINGS[building.kind].name .. " is ready.")
   emit("built " .. building.kind)
@@ -87,13 +83,12 @@ local function build(unit)
     end
     return
   end
-  if not approach(unit, building, 11, UNITS.settler.speed) then return end
+  if not approach(unit, building, 13, UNITS.settler.speed) then return end
   local rule = BUILDINGS[building.kind]
   building.work = building.work + 1
   building.health = min(rule.health, building.health + rule.health * 0.9 / rule.time)
   if building.work % 15 == 0 then
-    show_bar(building, "work", building.work / rule.time, "#ffffff", 9)
-    if building.work > rule.time / 2 then looks[building.id].body.frame = 1 end
+    show_bar(building, "work", building.work / rule.time)
   end
   if building.work >= rule.time then finish_building(building) end
 end
@@ -103,16 +98,16 @@ local function strike(unit, foe, x, y)
   unit.reload = rule.reload
   poses[unit.id].struck = state.tick
   turn_to(unit, x - unit.x, y - unit.y)
-  if rule.range > 20 then show_shot(unit, { x = x, y = y }, 5) end
+  if rule.range > 20 then show_shot(unit, { x = x, y = y }) end
   local damage = rule.damage * (rule.strong[foe.columns and "building" or foe.kind] or 1)
   if foe.columns then
     damage = damage * (state.tick < SIEGE_TIME and EARLY_SHARE
-      or 1 + SIEGE_GROWTH * (state.tick - SIEGE_TIME) / (60 * SECOND))
+      or 1 + SIEGE_GROWTH * ((state.tick - SIEGE_TIME) / (60 * SECOND)) ^ 2)
   end
   hurt(foe, damage, unit)
 end
 
-local LEASH = 120        -- how far an idle soldier chases from its post
+local LEASH = 170        -- how far an idle soldier chases from its post
 
 -- The nearest enemy that a soldier would turn on by itself.
 local function find_foe(unit)
@@ -172,7 +167,7 @@ local function fight(unit)
       unit.order, unit.post_x, unit.post_y = "idle", unit.x, unit.y
     end
   elseif unit.order == "idle"
-    and (unit.x - unit.post_x) ^ 2 + (unit.y - unit.post_y) ^ 2 > 30 * 30 then
+    and (unit.x - unit.post_x) ^ 2 + (unit.y - unit.post_y) ^ 2 > 42 * 42 then
     send({ unit }, "march", unit.post_x, unit.post_y)
   end
 end
@@ -190,11 +185,11 @@ local function look_for_cover(unit)
   end
   if covered ~= (unit.covered or false) then
     unit.covered = covered or nil
-    show_cover(unit)
+    show_sign(unit)
     local side = state.sides[unit.team]
     if covered and state.tick >= side.next_alarm then
       side.next_alarm = state.tick + 10 * SECOND
-      tell(unit.team, "Enemy soldiers! Settlers near your town center take cover.")
+      tell(unit.team, "Enemy soldiers! Your settlers take cover. Tap here to look.", unit)
     end
     if covered then emit("cover") end
   end

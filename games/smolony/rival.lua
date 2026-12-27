@@ -25,17 +25,19 @@ local take_card = Shipments.take_card
 
 local THINK_EVERY = 40
 local COUNTER = { musketeer = "cavalry", pikeman = "musketeer", cavalry = "pikeman" }
-local FIRST_WAVE, LARGEST_WAVE = 6, 11 -- with the guard, no more than a full colony has
+local FIRST_WAVE, LARGEST_WAVE = 6, 9 -- with the guard, no more than a full colony has
 -- It keeps at most this many soldiers, and one more for each time in ONE_MORE. These two
 -- set how hard it is: they hold it back, and never give it anything.
-local ARMY_AT_START, ONE_MORE = 5, 170 * SECOND
+local ARMY_AT_START, ONE_MORE = 5, 135 * SECOND
 -- It leaves this share of its soldiers at home, and calls its raiders back when more
 -- soldiers than that stand at its door.
 local GUARD = 0.25
 local PEACE = 4 * 60 * SECOND  -- it does not attack before this
 local CHARTER_AT = { settlers = 10, soldiers = 5 }
 local OVERWHELMING = 1.5       -- with this many times the enemy's soldiers it attacks at once
-local NEAR_HOME = 170          -- resources within this are at home
+local NEAR_HOME = 240          -- resources within this are at home
+
+local THREAT = 155             -- an enemy this near to one of its buildings is an attack
 
 local function new_brain()
   return { wave = FIRST_WAVE, favourite = SOLDIERS[random(3)], attacking = false, sent = 0 }
@@ -70,13 +72,15 @@ local function find_work(settler, settlers, town, want)
 end
 
 local function find_place(kind, town)
-  local size = BUILDINGS[kind].size
-  for reach = 5, 13, 2 do
+  local size = BUILDINGS[kind]
+  for reach = 8, 20, 3 do
     for _ = 1, 6 do
       local column = town.column + random(-reach, reach)
       local row = town.row + random(-reach, reach)
       -- A wider gap than the rules ask for keeps its own paths open.
-      if box_is_open(box_at(column, row, size), 2) then return column, row end
+      local on_square = column < town.column + town.columns + 1 and column + size.columns > town.column - 1
+        and row >= town.row and row < town.row + town.rows + 6 -- the paved place before the town center
+      if not on_square and box_is_open(box_at(column, row, size), 2) then return column, row end
     end
   end
 end
@@ -183,7 +187,7 @@ local function run_army(team, brain, town, soldiers)
     if unit.team ~= team then
       local near = false
       for _, building in ipairs(state.buildings) do
-        near = near or building.team == team and distance_between(unit, building) < 110
+        near = near or building.team == team and distance_between(unit, building) < THREAT
       end
       if near then
         threat = threat or unit
@@ -206,7 +210,7 @@ local function run_army(team, brain, town, soldiers)
     end
     if #free > 0 then go_to(free, threat.x, threat.y) end
   end
-  if brain.attacking and attackers > #home and distance_between(away[1] or town, town) > 150 then
+  if brain.attacking and attackers > #home and distance_between(away[1] or town, town) > 210 then
     send(away, "march", town.x, town.y)
     for _, unit in ipairs(away) do unit.raiding = nil end
     brain.attacking = false
@@ -233,7 +237,7 @@ local function run_army(team, brain, town, soldiers)
     for _, unit in ipairs(home) do
       if #raiders < #home - guards then raiders[#raiders + 1] = unit end
     end
-    if #raiders < 9 then
+    if #raiders < LARGEST_WAVE then
       target = nearest(state.buildings, town.x, town.y, function(b) return b.team ~= team end)
     end
     for _, unit in ipairs(raiders) do unit.raiding = true end
@@ -242,9 +246,9 @@ local function run_army(team, brain, town, soldiers)
     emit("wave")
   else
     -- Wait together in front of the town.
-    local x = town.x + (town.x < screen.w / 2 and 65 or -65)
+    local x = town.x + (town.x < Map.WIDTH / 2 and 100 or -100)
     for _, unit in ipairs(home) do
-      if unit.order == "idle" and not unit.foe and abs(unit.x - x) + abs(unit.y - town.y) > 90 then
+      if unit.order == "idle" and not unit.foe and abs(unit.x - x) + abs(unit.y - town.y) > 125 then
         send({ unit }, "march", x, town.y)
       end
     end
@@ -282,7 +286,7 @@ local function think(team)
 end
 
 return {
-  THINK_EVERY = THINK_EVERY, COUNTER = COUNTER, new_brain = new_brain,
+  THINK_EVERY = THINK_EVERY, THREAT = THREAT, COUNTER = COUNTER, new_brain = new_brain,
   count_people = count_people, find_place = find_place, needs_farm = needs_farm, far_picker = far_picker,
   saves_for_charter = saves_for_charter, choose_charter = choose_charter, think = think,
 }

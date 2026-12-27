@@ -40,7 +40,7 @@ end
 
 local function spawn(building, kind)
   -- Out of the side that faces the other colony.
-  local side = building.x < screen.w / 2 and 1 or -1
+  local side = building.x < Map.WIDTH / 2 and 1 or -1
   local unit = add_unit(building.team, kind, building.x + side * (building.columns * CELL / 2 + 5), building.y)
   local rally = building.rally
   if rally and rally.node and kind == "settler" then
@@ -80,7 +80,7 @@ local function run_charter(team, town)
   if not side.advancing then return end
   local left = side.advancing.at - state.tick
   if left > 0 then
-    if left % 10 == 0 then show_bar(town, "work", 1 - left / TOWNSHIP.time, "#ffd977", 9) end
+    if left % 10 == 0 then show_bar(town, "work", 1 - left / TOWNSHIP.time) end
     return
   end
   hide_bar(town, "work")
@@ -104,7 +104,7 @@ local function run_building(building)
     building.training = building.training + 1
     local time = UNITS[kind].time
     if building.training % 10 == 0 then
-      show_bar(building, "work", min(1, building.training / time), "#ffffff", 9)
+      show_bar(building, "work", min(1, building.training / time))
     end
     -- Losing a house can leave no room. Then the unit waits.
     local people, room = 0, 0
@@ -129,14 +129,14 @@ local function run_building(building)
       if unit.team == building.team and unit.covered then covered = covered + 1 end
     end
     building.reload = floor(GUN.reload / (1 + COVER.gun * covered))
-    show_shot(building, foe, 24)
+    show_shot(building, foe)
     hurt(foe, GUN.damage, building)
   end
 end
 
 -- Buildings keep one open cell around them, so they can never close off a way.
 local function can_place(kind, column, row)
-  return box_is_open(box_at(column, row, BUILDINGS[kind].size), 1)
+  return box_is_open(box_at(column, row, BUILDINGS[kind]), 1)
 end
 
 -- Can the colony pay for a building and have one more? If not, also why not.
@@ -147,7 +147,7 @@ local function can_build(team, kind)
   for _, building in ipairs(state.buildings) do
     if building.team == team and building.kind == kind then count = count + 1 end
   end
-  if count >= (rule.most or math.huge) then return false, "You have " .. count .. " " .. rule.name .. "s, the most there can be." end
+  if count >= (rule.most or math.huge) then return false, "You have " .. count .. " " .. rule.name .. (kind == "barracks" and "" or "s") .. ", the most there can be." end
   local ok, missing = can_pay(side, rule.cost)
   if not ok then return false, "Not enough " .. missing .. " for a " .. rule.name .. "." end
   return true

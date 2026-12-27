@@ -17,7 +17,7 @@ local TOWNSHIP, CHARTER_ORDER, UNIT_ORDER, SOLDIERS, SECOND, SIEGE_TIME =
   Rules.TOWNSHIP, Rules.CHARTER_ORDER, Rules.UNIT_ORDER, Rules.SOLDIERS, Rules.SECOND, Rules.SIEGE_TIME
 local town_of, population, most_people, can_pay, nearest, distance_between =
   Colony.town_of, Colony.population, Colony.most_people, Colony.can_pay, Colony.nearest, Colony.distance_between
-local CELL, TOP, find_source = Map.CELL, Map.TOP, Work.find_source
+local CELL, find_source = Map.CELL, Work.find_source
 
 -- `gap` is the ticks between two actions, `wave` the soldiers before an attack, `looks`
 -- whether it compares the armies before it attacks or retreats, and `barracks` how many
@@ -42,7 +42,27 @@ local function tap(x, y)
   hold(string.format("@%.2f,%.2f", x, y), 3)
   hold("none", 2)
 end
-local function press_button(i) tap((i - 1) * 64 + 32, 340) end
+local function press_button(i) tap((i - 1) * Rules.BUTTON_W + Rules.BUTTON_W / 2, Rules.BUTTON_Y + 18) end
+-- Taps a place on the map. Where that is on the screen is only known when its turn comes. If it
+-- is not well in view, a tap on the small map goes there first. For a unit, it finds out then
+-- where the unit is by now.
+local function tap_map(place, up) gestures[#gestures + 1] = { place = place, up = up or 0 } end
+local function tap_unit(unit) tap_map(unit, 8) end
+local function find_on_map(gesture)
+  local x, y = (gesture.place.x - camera.x) * camera.zoom, (gesture.place.y - gesture.up - camera.y) * camera.zoom
+  local small = Rules.SMALL_MAP
+  local seen = x > 20 and x < screen.w - 20 and y > Rules.BAR_TOP + 12 and y < Rules.BAR - 10
+    and not (x < small.x + small.w + 12 and y > small.y - 12) and not (x > 580 and y > Rules.BAR - 70)
+  local first = {}
+  if seen or gesture.looked then
+    first = { { string.format("@%.2f,%.2f", x, y), 3 }, { "none", 2 } }
+  else
+    gesture.looked = true
+    local scale = small.w / Map.WIDTH
+    first = { { string.format("@%.2f,%.2f", small.x + gesture.place.x * scale, small.y + gesture.place.y * scale), 3 }, { "none", 8 }, gesture }
+  end
+  for i = #first, 1, -1 do table.insert(gestures, 1, first[i]) end
+end
 local HOUSE, BARRACKS, FARM, CHARTER = 1, 2, 3, 6 -- on the page for building
 local ARMY, RETREAT, PAGE, SHIP = 7, 8, 9, 10
 
@@ -53,10 +73,10 @@ end
 local function put_up(button, kind, town)
   local column, row = Rival.find_place(kind, town)
   if not column then return false end
-  local size = BUILDINGS[kind].size * CELL / 2
+  local size = BUILDINGS[kind]
   turn_to_page("build")
   press_button(button)
-  tap((column - 1) * CELL + size, TOP + (row - 1) * CELL + size)
+  tap_map({ x = (column - 1 + size.columns / 2) * CELL, y = (row - 1 + size.rows / 2) * CELL })
   return true
 end
 
@@ -69,7 +89,7 @@ local function decide()
   for _, unit in ipairs(state.units) do
     if unit.team == RIVAL and not threat then
       for _, building in ipairs(state.buildings) do
-        if building.team == PLAYER and distance_between(unit, building) < 110 then threat = unit end
+        if building.team == PLAYER and distance_between(unit, building) < Rival.THREAT then threat = unit end
       end
     end
   end
@@ -77,7 +97,7 @@ local function decide()
   for _, unit in ipairs(soldiers) do fighting = fighting or unit.foe ~= nil end
   if threat and #soldiers > 0 and not fighting and not attacking then
     press_button(ARMY)
-    tap(threat.x, threat.y)
+    tap_unit(threat)
     return
   end
   if side.offer then
@@ -111,16 +131,27 @@ local function decide()
         if node and (not best or need > best_need) then best, best_need = node, need end
       end
       if best then
-        tap(settler.x, settler.y)
-        tap(best.x, best.y)
+        tap_unit(settler)
+        tap_map(best)
         return
       end
     end
   end
+  -- The game says so when nobody builds a building.
+  if unfinished then
+    local builder = false
+    for _, settler in ipairs(settlers) do builder = builder or settler.target == unfinished.id end
+    local free = nearest(settlers, unfinished.x, unfinished.y, function() return true end)
+    if not builder and free then
+      tap_unit(free)
+      tap_map(unfinished)
+      return
+    end
+  end
   local picker, farm = Rival.far_picker(settlers, town)
   if picker then
-    tap(picker.x, picker.y)
-    tap(farm.x, farm.y)
+    tap_unit(picker)
+    tap_map(farm)
     return
   end
   local saving = Rival.saves_for_charter(side, count, soldiers)
@@ -145,8 +176,8 @@ local function decide()
     local settler = nearest(settlers, town.x, town.y, function(u) return u.job == rich and u.order == "gather" end)
     if #barracks > 0 and rich and node and settler and stock[poor] < 100 and stock[rich] > stock[poor] + 150 then
       next_balance = state.tick + 10 * SECOND
-      tap(settler.x, settler.y)
-      tap(node.x, node.y)
+      tap_unit(settler)
+      tap_map(node)
       return
     end
   end
@@ -190,7 +221,7 @@ local function decide()
     elseif not fighting then
       local target = town_of(RIVAL)
       press_button(ARMY)
-      tap(target.x, target.y)
+      tap_map(target)
     end
   elseif #soldiers >= how.wave and not threat then
     -- Who compares also knows that a town center is hard to take before 9:00.
@@ -235,6 +266,10 @@ function play()
   if state.phase == "over" then return "none", 600 end
   if state.phase == "playing" then record() end
   local gesture = table.remove(gestures, 1)
+  if gesture and gesture.place then
+    find_on_map(gesture)
+    gesture = table.remove(gestures, 1)
+  end
   if gesture then return gesture[1], gesture[2] end
   if rest > 0 then
     -- Not longer than a second, so that it sees what it has to write down.

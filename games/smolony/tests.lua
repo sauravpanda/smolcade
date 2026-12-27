@@ -7,11 +7,31 @@ local HOUSE, BARRACKS, FARM, CHARTER = 1, 2, 3, 6
 local ARMY, IDLE, RETREAT, PAGE, SHIPMENT = 7, 8, 8, 9, 10
 local GROWERS, MILITIA = 2, 4 -- the wide buttons
 
-local function press(x, y)
+-- On the screen.
+local function tap(x, y)
   step(2, string.format("@%.2f,%.2f", x, y))
   step(1)
 end
-local function button(i) press((i - 1) * 64 + 32, 340) end
+local function button(i) tap((i - 1) * 64 + 32, 340) end
+local BOX, ZOOM = 1, 2
+local function side_button(i) tap(614, 306 - (3 - i) * 28 + 11) end
+
+-- Turns the view to a place on the map, without the controls, which have tests of their own.
+-- Returns where on the screen the place is then.
+local function look_at(x, y)
+  state.view.x, state.view.y = x, y
+  local w, h = 320 / camera.zoom, 145 / camera.zoom
+  x, y = math.max(w, math.min(1200 - w, x)), math.max(h, math.min(1000 - h + 87 / camera.zoom, y))
+  state.view.x, state.view.y = x, y
+  camera.x, camera.y = x - w, y - 161 / camera.zoom
+end
+local function on_screen(x, y) return (x - camera.x) * camera.zoom, (y - camera.y) * camera.zoom end
+-- Taps a place on the map.
+local function press(x, y)
+  look_at(x, y)
+  tap(on_screen(x, y))
+end
+local function press_unit(unit) press(unit.x, unit.y - 8) end
 local function build_button(i)
   if state.page == "train" then button(PAGE) end
   button(i)
@@ -20,15 +40,20 @@ local function train_button(i)
   if state.page == "build" then button(PAGE) end
   button(i)
 end
+-- Draws a box around a part of the map.
 local function drag(x1, y1, x2, y2)
-  step(1, "@" .. x1 .. "," .. y1)
-  step(2, "@" .. x2 .. "," .. y2)
+  look_at((x1 + x2) / 2, (y1 + y2) / 2)
+  side_button(BOX)
+  local ax, ay = on_screen(x1, y1)
+  local bx, by = on_screen(x2, y2)
+  step(1, "@" .. ax .. "," .. ay)
+  step(2, "@" .. bx .. "," .. by)
   step(1)
 end
 
 -- Starts a match. The rival does nothing unless asked for.
 local function start(with_rival)
-  press(320, 150)
+  tap(320, 150)
   assert(state.phase == "playing")
   state.rival_awake = with_rival or false
 end
@@ -50,13 +75,23 @@ local function node(kind)
   return best
 end
 
-local function open_place(kind, from_column)
-  for column = from_column or 14, 60 do
-    for row = 2, 27 do
+local function open_place(kind)
+  local town, size = smolony.town_of(PLAYER), smolony.BUILDINGS[kind]
+  for column = town.column + 9, 60 do
+    for row = town.row - 12, town.row + 14 do
       if smolony.can_place(kind, column, row) then
-        local size = smolony.BUILDINGS[kind].size * 5
-        return (column - 1) * 10 + size, 16 + (row - 1) * 10 + size
+        return (column - 1) * 10 + size.columns * 5, (row - 1) * 10 + size.rows * 5
       end
+    end
+  end
+end
+
+-- An open field in the middle, 400 by 200, with nothing on it. Its middle is 600, 500.
+local function clear_field()
+  for _, list in ipairs({ state.nodes, state.rocks }) do
+    for i = #list, 1, -1 do
+      local thing = list[i]
+      if math.abs(thing.x - 600) < 230 and math.abs(thing.y - 500) < 130 then smolony.remove_node(thing) end
     end
   end
 end
@@ -87,11 +122,11 @@ test("the moment of the first tap changes the map, but both sides are the same",
   local first = state.nodes[1].x .. "," .. state.nodes[3].y .. "," .. state.rocks[1].x .. "," .. state.rocks[5].y
   for i = 1, #state.nodes, 2 do
     local a, b = state.nodes[i], state.nodes[i + 1]
-    assert(a.kind == b.kind and a.amount == b.amount and a.x + b.x == 640 and a.y + b.y == 322)
+    assert(a.kind == b.kind and a.amount == b.amount and a.x + b.x == 1200 and a.y + b.y == 1000)
   end
   state.phase = "title"
   step(7)
-  press(320, 150)
+  tap(320, 150)
   assert(first ~= state.nodes[1].x .. "," .. state.nodes[3].y .. "," .. state.rocks[1].x .. "," .. state.rocks[5].y)
 end)
 
@@ -99,7 +134,7 @@ test("tapping a settler and then each resource gathers it", function()
   start()
   for i, kind in ipairs({ "food", "wood", "gold" }) do
     local settler, target = own("settler")[i], node(kind)
-    press(settler.x, settler.y)
+    press_unit(settler)
     assert(#state.selected == 1 and state.selected[1] == settler.id)
     press(target.x, target.y)
     assert(settler.order == "gather" and settler.target == target.id)
@@ -115,7 +150,7 @@ end)
 test("a settler goes on to the next trees when these are used up", function()
   start()
   local settler, trees = own("settler")[1], node("wood")
-  press(settler.x, settler.y)
+  press_unit(settler)
   press(trees.x, trees.y)
   trees.amount = 1
   step(1500)
@@ -149,7 +184,7 @@ test("a building that everybody left asks for a settler", function()
   step(10)
   assert(entities.u_message.text:find("Nobody is building"), entities.u_message.text)
   local settler = own("settler")[1]
-  press(settler.x, settler.y)
+  press_unit(settler)
   press(x, y)
   assert(settler.order == "build" and settler.target == house.id)
   build_button(BARRACKS)
@@ -183,7 +218,8 @@ test("training costs what the button says and takes time", function()
   assert(own("settler")[6].order == "gather", "new settlers go to work")
   train_button(MUSKETEER)
   assert(state.message:find("barracks"), "soldiers need a barracks")
-  smolony.add_building(PLAYER, "barracks", 20, 14, true)
+  clear_field()
+  smolony.add_building(PLAYER, "barracks", 45, 45, true)
   for i, kind in ipairs({ "musketeer", "pikeman", "cavalry" }) do
     give_goods(100, 100, 100)
     train_button(i + 1)
@@ -204,17 +240,18 @@ test("the population cap counts units in training, and houses raise it to 22, or
   local people, room = smolony.population(PLAYER)
   assert(people == 10 and room == 10 and side.spent.food == 250, people .. "/" .. room)
   assert(state.message:find("house"), state.message)
-  for i = 1, 6 do smolony.add_building(PLAYER, "house", 20 + i * 3, 2, true) end
+  clear_field()
+  for i = 1, 6 do smolony.add_building(PLAYER, "house", 38 + i * 6, 40, true) end
   people, room = smolony.population(PLAYER)
   assert(room == 22, room)
   local food = side.stock.food
-  for _ = people + 1, 22 do smolony.add_unit(PLAYER, "pikeman", 200, 150) end
+  for _ = people + 1, 22 do smolony.add_unit(PLAYER, "pikeman", 600, 520) end
   train_button(SETTLER)
   assert(side.stock.food == food and state.message:find("Township"), state.message)
   side.charter = "growers"
   people, room = smolony.population(PLAYER)
   assert(people == 22 and room == 30, room)
-  for _ = people + 1, 30 do smolony.add_unit(PLAYER, "pikeman", 200, 150) end
+  for _ = people + 1, 30 do smolony.add_unit(PLAYER, "pikeman", 600, 520) end
   train_button(SETTLER)
   assert(side.stock.food == food and state.message:find("full"), state.message)
 end)
@@ -222,13 +259,13 @@ end)
 -- Six of each at the same distance, in open land. The side that starts left changes.
 local function battle(strong, weak)
   start()
-  for i = #state.nodes, 1, -1 do state.nodes[i].amount = 1 end
+  clear_field()
   for left = 1, 2 do
     local teams = { left, 3 - left }
     for side = 1, 2 do
       local kind = side == 1 and strong or weak
       for i = 1, 6 do
-        smolony.add_unit(teams[side], kind, (teams[side] == 1 and 285 or 355), 125 + i * 10)
+        smolony.add_unit(teams[side], kind, (teams[side] == 1 and 550 or 650), 450 + i * 14)
       end
     end
     for _, unit in ipairs(state.units) do
@@ -281,7 +318,7 @@ test("units come by ship only if there is room", function()
   smolony.add_points(PLAYER, 500)
   step(1)
   side.offer[2] = 6 -- three pikemen
-  for _ = 1, 3 do smolony.add_unit(PLAYER, "musketeer", 150, 160) end
+  for _ = 1, 3 do smolony.add_unit(PLAYER, "musketeer", 600, 500) end
   button(SHIPMENT)
   button(4)
   assert(side.offer and state.message:find("No room"), state.message)
@@ -296,7 +333,7 @@ test("gathering, building and fighting fill the bar", function()
   start()
   local side = state.sides[PLAYER]
   local settler, trees = own("settler")[1], node("wood")
-  press(settler.x, settler.y)
+  press_unit(settler)
   press(trees.x, trees.y)
   step(1500)
   local gathered = side.points
@@ -306,8 +343,9 @@ test("gathering, building and fighting fill the bar", function()
   step(2400)
   assert(side.points >= gathered + 60, "a house is worth its wood")
   local before = side.points
-  smolony.add_unit(RIVAL, "settler", 300, 160).health = 1
-  smolony.add_unit(PLAYER, "musketeer", 330, 160)
+  clear_field()
+  smolony.add_unit(RIVAL, "settler", 580, 500).health = 1
+  smolony.add_unit(PLAYER, "musketeer", 630, 500)
   step(200)
   assert(event_count("kill") == 1 and side.points >= before + 50, "a settler is worth its price")
   assert(state.sides[RIVAL].points == 50, "and its colony learns as much from losing it")
@@ -316,8 +354,8 @@ end)
 test("a drag selects soldiers before settlers, and buttons select everyone", function()
   start()
   local settler = own("settler")[1]
-  smolony.add_unit(PLAYER, "pikeman", settler.x + 12, settler.y)
-  smolony.add_unit(PLAYER, "cavalry", 300, 100)
+  smolony.add_unit(PLAYER, "pikeman", settler.x + 14, settler.y)
+  smolony.add_unit(PLAYER, "cavalry", 600, 500)
   drag(settler.x - 20, settler.y - 20, settler.x + 40, settler.y + 80)
   assert(#state.selected == 1 and smolony.thing(state.selected[1]).kind == "pikeman")
   button(ARMY)
@@ -330,13 +368,14 @@ end)
 
 test("soldiers fight on the march, but not on a retreat", function()
   start()
-  local pikeman = smolony.add_unit(PLAYER, "pikeman", 300, 160)
-  smolony.add_unit(RIVAL, "settler", 340, 160)
+  clear_field()
+  local pikeman = smolony.add_unit(PLAYER, "pikeman", 600, 500)
+  smolony.add_unit(RIVAL, "settler", 650, 500)
   button(ARMY)
   button(RETREAT)
   assert(pikeman.order == "retreat")
   step(60)
-  assert(pikeman.x < 295 and event_count("kill") == 0)
+  assert(pikeman.x < 590 and event_count("kill") == 0)
   local place = own("settler", RIVAL)[6]
   press(place.x + 30, place.y)
   assert(pikeman.order == "march")
@@ -346,50 +385,52 @@ end)
 
 test("nobody gets stuck where a building goes up", function()
   start()
+  clear_field()
   local units = {}
   for column = 0, 5 do
     for row = 0, 5 do
-      units[#units + 1] = smolony.add_unit(PLAYER, "pikeman", 300 + column * 6, 150 + row * 6)
+      units[#units + 1] = smolony.add_unit(PLAYER, "pikeman", 600 + column * 8, 480 + row * 8)
     end
   end
-  smolony.add_building(PLAYER, "barracks", 31, 14, true)
+  smolony.add_building(PLAYER, "barracks", 62, 49, true)
   button(ARMY)
-  press(200, 160)
+  press(450, 500)
   step(1500)
   for _, unit in ipairs(units) do
-    assert(unit.x < 260, "still at " .. unit.x .. "," .. unit.y)
+    assert(unit.x < 530, "still at " .. unit.x .. "," .. unit.y)
   end
 end)
 
 test("60 units cross the map without a jam", function()
   start()
+  clear_field()
   local left, right = {}, {} -- all out of reach of the town centers
   for i = 0, 29 do
-    left[#left + 1] = smolony.add_unit(PLAYER, "pikeman", 180 + i % 5 * 10, 130 + i // 5 * 10)
-    right[#right + 1] = smolony.add_unit(PLAYER, "musketeer", 360 + i % 5 * 10, 130 + i // 5 * 10)
+    left[#left + 1] = smolony.add_unit(PLAYER, "pikeman", 420 + i % 5 * 14, 460 + i // 5 * 14)
+    right[#right + 1] = smolony.add_unit(PLAYER, "musketeer", 720 + i % 5 * 14, 460 + i // 5 * 14)
   end
-  for _, group in ipairs({ { left, 420 }, { right, 160 } }) do
+  for _, group in ipairs({ { left, 760 }, { right, 440 } }) do
     state.selected = {}
     for i, unit in ipairs(group[1]) do state.selected[i] = unit.id end
-    press(group[2], 160)
+    press(group[2], 590)
   end
   step(1100)
-  for _, unit in ipairs(left) do assert(unit.x > 365, "left at " .. unit.x .. "," .. unit.y) end
-  for _, unit in ipairs(right) do assert(unit.x < 215, "right at " .. unit.x .. "," .. unit.y) end
+  for _, unit in ipairs(left) do assert(unit.x > 660, "left at " .. unit.x .. "," .. unit.y) end
+  for _, unit in ipairs(right) do assert(unit.x < 540, "right at " .. unit.x .. "," .. unit.y) end
 end)
 
 test("destroying the rival town center wins, and a tap starts again", function()
   start()
   local town = smolony.town_of(RIVAL)
   town.health = 1
-  smolony.add_unit(PLAYER, "musketeer", 480, 170)
+  smolony.add_unit(PLAYER, "musketeer", town.x - 120, town.y)
   button(ARMY)
   press(town.x, town.y)
   step(400)
   assert(state.phase == "over" and state.winner == PLAYER and event_count("win") == 1)
   assert(entities.z_big.visible and entities.z_big.text == "VICTORY")
   step(60)
-  press(320, 150)
+  tap(320, 150)
   assert(state.phase == "playing" and state.tick < 5 and #state.units == 10)
 end)
 
@@ -399,7 +440,7 @@ test("losing your town center loses", function()
   town.health = 1
   -- Several, because they fight the settlers on their way.
   for i = 1, 5 do
-    local foe = smolony.add_unit(RIVAL, "cavalry", town.x + 60, town.y + i * 10)
+    local foe = smolony.add_unit(RIVAL, "cavalry", town.x + 90, town.y + i * 14)
     foe.order, foe.target, foe.pace = "attack", town.id, 1
   end
   step(900)
@@ -519,7 +560,7 @@ test("the rival leaves a guard at home, and calls its raiders back to a larger a
   step(1)
   state.tick = 4 * 3600 -- it keeps the peace until then
   local town = smolony.town_of(RIVAL)
-  for i = 1, 12 do smolony.add_unit(RIVAL, "pikeman", town.x - 60, town.y + (i - 6) * 9) end
+  for i = 1, 12 do smolony.add_unit(RIVAL, "pikeman", town.x - 90, town.y + (i - 6) * 14) end
   local function count_raiders()
     local raiders, guards = {}, 0
     for _, unit in ipairs(state.units) do
@@ -533,10 +574,10 @@ test("the rival leaves a guard at home, and calls its raiders back to a larger a
   local raiders, guards = count_raiders()
   assert(event_count("wave") == 1 and #raiders == 9 and guards == 3, #raiders .. " raiders, " .. guards .. " guards")
   step(500)
-  assert(event_count("recall") == 0 and town.x - raiders[1].x > 150)
+  assert(event_count("recall") == 0 and town.x - raiders[1].x > 210)
   local x = raiders[1].x
   -- More soldiers than it has at home. They hold still, so that only the rival moves.
-  for i = 1, 8 do smolony.add_unit(PLAYER, "musketeer", town.x + 40, town.y + (i - 4) * 9) end
+  for i = 1, 8 do smolony.add_unit(PLAYER, "musketeer", town.x + 60, town.y + (i - 4) * 14) end
   step(45)
   assert(event_count("recall") == 1 and #count_raiders() == 0)
   step(120)
@@ -562,7 +603,7 @@ end)
 test("no shot stays on the end screen", function()
   start()
   local town = smolony.town_of(RIVAL)
-  for i = 1, 5 do smolony.add_unit(PLAYER, "musketeer", town.x - 60, town.y + (i - 3) * 10) end
+  for i = 1, 5 do smolony.add_unit(PLAYER, "musketeer", town.x - 90, town.y + (i - 3) * 14) end
   button(ARMY)
   press(town.x, town.y)
   for _ = 1, 600 do if #state.shots == 0 then step(1) end end
@@ -584,7 +625,7 @@ end
 test("settlers near their town center take cover: they are not hurt and do not work", function()
   start()
   local side, settlers = state.sides[PLAYER], own("settler")
-  for _, settler in ipairs(settlers) do press(settler.x, settler.y); press(node("wood").x, node("wood").y) end
+  for _, settler in ipairs(settlers) do press_unit(settler); press(node("wood").x, node("wood").y) end
   step(600)
   assert(side.stock.wood > 150)
   add_threat("musketeer", settlers[1].x + 30, settlers[1].y)
@@ -596,8 +637,8 @@ test("settlers near their town center take cover: they are not hurt and do not w
   for _, settler in ipairs(settlers) do assert(settler.health == 60) end
   -- Those who are told to fight come out.
   local foe = own("musketeer", RIVAL)[1]
-  press(settlers[1].x, settlers[1].y)
-  press(foe.x, foe.y)
+  press_unit(settlers[1])
+  press_unit(foe)
   step(200)
   assert(not settlers[1].covered and settlers[1].health < 60)
   clear_soldiers()
@@ -609,8 +650,9 @@ end)
 
 test("no settler takes cover far from town or after 9:00", function()
   start()
-  local near, far = own("settler")[1], smolony.add_unit(PLAYER, "settler", 320, 160)
-  add_threat("musketeer", 320, 190)
+  clear_field()
+  local near, far = own("settler")[1], smolony.add_unit(PLAYER, "settler", 600, 500)
+  add_threat("musketeer", 600, 540)
   step(200)
   assert(not far.covered and far.health < 60)
   clear_soldiers()
@@ -635,7 +677,7 @@ test("each settler in cover makes the town center shoot 15% faster", function()
       if run == 1 then settler.health = 0 end
     end
     state.anyone_died = true
-    local foe = add_threat("pikeman", town.x + 60, town.y)
+    local foe = add_threat("pikeman", town.x + 80, town.y)
     step(1800)
     lost[run] = 1000000 - foe.health
     state.phase = "title"
@@ -646,7 +688,7 @@ end)
 test("buildings are tough until 9:00, and fall faster and faster after it", function()
   start()
   local town = smolony.town_of(RIVAL)
-  local pikeman = smolony.add_unit(PLAYER, "pikeman", town.x - 28, town.y)
+  local pikeman = smolony.add_unit(PLAYER, "pikeman", town.x - 50, town.y)
   local function one_strike(at)
     state.tick, pikeman.reload, pikeman.health = at, 0, 1000000
     pikeman.order, pikeman.target, pikeman.pace = "attack", town.id, 1
@@ -657,7 +699,7 @@ test("buildings are tough until 9:00, and fall faster and faster after it", func
   local early, siege, later = one_strike(3600), one_strike(9 * 3600), one_strike(11 * 3600)
   assert(math.abs(early - 12 * 1.6 / 2) < 0.01, early)
   assert(math.abs(siege - 12 * 1.6) < 1, siege)
-  assert(math.abs(later - 12 * 1.6 * 9) < 2, later)
+  assert(math.abs(later - 12 * 1.6 * 13) < 3, later)
 end)
 
 test("a colony becomes a Township for its price, and trains no settlers meanwhile", function()
@@ -697,8 +739,8 @@ test("growers gather 20% faster, and militia have 8% more health", function()
     start()
     if run == 2 then state.sides[PLAYER].charter = "growers" end
     local trees = node("wood")
-    local settler = smolony.add_unit(PLAYER, "settler", trees.x, trees.y + 16)
-    press(settler.x, settler.y)
+    local settler = smolony.add_unit(PLAYER, "settler", trees.x, trees.y + 18)
+    press_unit(settler)
     press(trees.x, trees.y)
     step(200)
     local before = trees.amount
@@ -709,15 +751,15 @@ test("growers gather 20% faster, and militia have 8% more health", function()
   assert(gathered[1] == 50 and gathered[2] == 60, gathered[1] .. " and " .. gathered[2])
   start()
   give_goods(1000, 1000, 1000)
-  local old = smolony.add_unit(PLAYER, "pikeman", 200, 160)
+  local old = smolony.add_unit(PLAYER, "pikeman", 600, 500)
   old.health = 60
   build_button(CHARTER)
   button(MILITIA)
   step(45 * 60)
   assert(math.abs(old.health - 64.8) < 0.01, old.health)
-  assert(math.abs(smolony.add_unit(PLAYER, "pikeman", 200, 160).health - 129.6) < 0.01)
-  assert(smolony.add_unit(PLAYER, "settler", 200, 160).health == 60)
-  assert(smolony.add_unit(RIVAL, "pikeman", 400, 160).health == 120)
+  assert(math.abs(smolony.add_unit(PLAYER, "pikeman", 600, 500).health - 129.6) < 0.01)
+  assert(smolony.add_unit(PLAYER, "settler", 600, 500).health == 60)
+  assert(smolony.add_unit(RIVAL, "pikeman", 700, 500).health == 120)
 end)
 
 test("a farm feeds three settlers for ever, and there are three farms at most", function()
@@ -729,11 +771,11 @@ test("a farm feeds three settlers for ever, and there are three farms at most", 
   local x, y = open_place("farm")
   press(x, y)
   assert(side.stock.wood == 920 and state.page == "train", "the bar goes back to people")
-  local farm = state.buildings[3]
+  local farm, town = state.buildings[3], smolony.town_of(PLAYER)
   step(2400)
   assert(farm.done and smolony.workers_of(farm) == 1, "its builder stays")
-  drag(1, 17, 200, 300)
-  assert(#state.selected == 5)
+  drag(town.x - 180, town.y - 90, town.x + 180, town.y + 90)
+  assert(#state.selected == 5, #state.selected)
   press(x, y)
   assert(smolony.workers_of(farm) == 3 and state.message:find("takes 3"), state.message)
   step(600)
@@ -741,12 +783,12 @@ test("a farm feeds three settlers for ever, and there are three farms at most", 
   step(1400)
   assert(farm.made - made >= 29 and farm.made - made <= 31, farm.made - made)
   -- A fourth finds the bar, the farm and its settlers unchanged.
-  local extra = smolony.add_unit(PLAYER, "settler", 200, 60)
-  press(extra.x, extra.y)
+  local extra = smolony.add_unit(PLAYER, "settler", 600, 500)
+  press_unit(extra)
   press(x, y)
   assert(extra.order == "idle" and smolony.workers_of(farm) == 3)
-  smolony.add_building(PLAYER, "farm", 30, 3, true)
-  smolony.add_building(PLAYER, "farm", 30, 22, true)
+  smolony.add_building(PLAYER, "farm", 45, 43, true)
+  smolony.add_building(PLAYER, "farm", 60, 43, true)
   build_button(FARM)
   assert(not state.placing and state.message:find("most"), state.message)
 end)
@@ -754,9 +796,9 @@ end)
 test("a settler whose farm is destroyed looks for other food", function()
   start()
   state.sides[PLAYER].charter = "growers"
-  local farm = smolony.add_building(PLAYER, "farm", 16, 13, true)
+  local farm = smolony.add_building(PLAYER, "farm", smolony.town_of(PLAYER).column + 10, smolony.town_of(PLAYER).row, true)
   local settler = own("settler")[1]
-  press(settler.x, settler.y)
+  press_unit(settler)
   press(farm.x, farm.y)
   step(300)
   assert(settler.target == farm.id and farm.made >= 1)
@@ -771,7 +813,7 @@ test("a colony with too few people gives up after 45 seconds in a row", function
     start()
     local other = 3 - team
     local function add(count, side)
-      for i = 1, count do smolony.add_unit(side, "settler", side == PLAYER and 150 or 490, 100 + i * 8) end
+      for i = 1, count do smolony.add_unit(side, "settler", side == PLAYER and 400 or 800, 400 + i * 14) end
     end
     add(11, other) -- 16 against 5
     step(100)
@@ -796,10 +838,217 @@ end)
 
 test("from 12:00 a colony gives up with fewer than half the people", function()
   start()
-  for i = 1, 6 do smolony.add_unit(RIVAL, "settler", 490, 100 + i * 8) end -- 11 against 5
+  for i = 1, 6 do smolony.add_unit(RIVAL, "settler", 800, 400 + i * 14) end -- 11 against 5
   state.tick = 12 * 3600 - 10
   step(9)
   assert(not state.hopeless)
   step(2)
   assert(state.hopeless and state.hopeless.needs == 6)
+end)
+
+-- ---- The view
+
+local function near(a, b) return math.abs(a - b) < 1 end
+
+test("the view starts at the player's town center, and a drag moves it and nothing else", function()
+  start()
+  local town, view = smolony.town_of(PLAYER), state.view
+  assert(near(view.y, town.y) and math.abs(view.x - town.x) < 60, view.x .. "," .. view.y)
+  button(IDLE)
+  look_at(600, 500)
+  step(1, "@300,200")
+  step(1, "@240,170")
+  step(3, "@150,140")
+  step(1)
+  assert(near(view.x, 600 + 150 / camera.zoom) and near(view.y, 500 + 60 / camera.zoom), view.x .. "," .. view.y)
+  assert(#state.selected == 5 and own("settler")[1].order == "idle", "a drag gives no orders")
+  -- The land stops at its edges.
+  for _ = 1, 9 do
+    step(1, "@100,60")
+    step(1, "@600,300")
+    step(1)
+  end
+  assert(near(camera.x, 0) and near(camera.y + 16 / camera.zoom, 0), camera.x .. "," .. camera.y)
+end)
+
+test("arrow keys move the view, and ZOOM keeps its middle", function()
+  start()
+  local view = state.view
+  look_at(600, 500)
+  step(30, "right+down")
+  assert(view.x > 700 and view.y > 600)
+  step(60, "left")
+  assert(view.x < 600)
+  look_at(600, 500)
+  local before, seen = camera.zoom, {}
+  for i = 1, 3 do
+    side_button(ZOOM)
+    step(60)
+    seen[i] = camera.zoom
+    assert(near(view.x, 600) and near(view.y, 500))
+  end
+  assert(seen[1] > before and seen[2] < before and seen[3] == before)
+end)
+
+test("the small map shows both colonies, and the view goes where it is touched", function()
+  start()
+  step(12)
+  local colors = {}
+  for name, e in pairs(entities) do
+    if name:find("^m%d") and e.visible then colors[e.color] = (colors[e.color] or 0) + 1 end
+  end
+  assert(colors["#3b79f8"] == 1 and colors["#f04026"] == 1 and colors["#cfe0ff"] == 5 and colors["#ffc4b8"] == 5)
+  button(IDLE)
+  local town = smolony.town_of(RIVAL)
+  tap(5 + town.x * 90 / 1200, 226 + town.y * 75 / 1000)
+  assert(math.abs(state.view.x - town.x) < 60 and near(state.view.y, town.y))
+  assert(own("settler")[1].order == "idle", "it gives no orders")
+  step(2, "@50,263")
+  step(2, "@20,240")
+  assert(state.view.x < 250 and state.view.y < 250, "it follows the finger")
+  step(1)
+end)
+
+test("BOX is for one box, and can be put away", function()
+  start()
+  side_button(BOX)
+  assert(state.boxing)
+  side_button(BOX)
+  assert(not state.boxing)
+  local first, last = own("settler")[1], own("settler")[5]
+  drag(first.x - 15, first.y - 20, last.x + 15, last.y + 10)
+  assert(#state.selected == 5 and not state.boxing, #state.selected)
+end)
+
+test("a message about an attack leads there", function()
+  start()
+  clear_field()
+  local house = smolony.add_building(PLAYER, "house", 60, 50, true)
+  add_threat("musketeer", house.x + 60, house.y)
+  step(200)
+  assert(state.message:find("under attack"), state.message)
+  step(6)
+  tap(320, 312)
+  assert(near(state.view.x, house.x) and near(state.view.y, house.y), state.view.x .. "," .. state.view.y)
+end)
+
+test("ARMY a second time goes to the army, and aiming near an edge moves the view", function()
+  start()
+  clear_field()
+  local pikeman = smolony.add_unit(PLAYER, "pikeman", 600, 500)
+  button(ARMY)
+  assert(state.view.x < 400)
+  button(ARMY)
+  assert(near(state.view.x, pikeman.x) and near(state.view.y, pikeman.y))
+  build_button(HOUSE)
+  step(30, "@635,160")
+  assert(state.view.x > 660 and state.placing == "house", state.view.x)
+  step(1)
+end)
+
+test("a tap on a settler who stands in front of berries selects the settler", function()
+  start()
+  local berries, settlers = node("food"), own("settler")
+  local worker = smolony.add_unit(PLAYER, "settler", berries.x + 2, berries.y + 13)
+  press_unit(settlers[1])
+  press_unit(worker)
+  assert(#state.selected == 1 and state.selected[1] == worker.id and settlers[1].order == "idle")
+  press(berries.x, berries.y)
+  assert(worker.order == "gather" and worker.target == berries.id)
+end)
+
+test("a colony may have 6 barracks, and says so when it wants more", function()
+  start()
+  for i = 0, 5 do smolony.add_building(PLAYER, "barracks", 40 + i % 3 * 7, 40 + i // 3 * 7, true) end
+  state.sides[PLAYER].wood = 5000
+  build_button(BARRACKS)
+  assert(not state.placing and state.message == "You have 6 barracks, the most there can be.", state.message)
+end)
+
+test("everything in the lower corners of the map can be brought out from below the small map and the buttons", function()
+  start()
+  local units = { smolony.add_unit(PLAYER, "settler", 6, 994), smolony.add_unit(PLAYER, "settler", 1194, 994) }
+  for _ = 1, 3 do
+    side_button(ZOOM)
+    step(60)
+    for i, unit in ipairs(units) do
+      for _ = 1, 12 do -- with a finger, as far as it goes
+        step(1, i == 1 and "@110,200" or "@560,200")
+        step(1, i == 1 and "@540,40" or "@110,40")
+        step(1)
+      end
+      local x, y = on_screen(unit.x, unit.y)
+      assert(x > 0 and x < 640 and y > 16 and y < 223, "zoom " .. camera.zoom .. ": " .. x .. "," .. y)
+      tap(on_screen(unit.x, unit.y - 8))
+      assert(#state.selected == 1 and state.selected[1] == unit.id, "zoom " .. camera.zoom .. ", corner " .. i)
+      -- Beyond the fence is only grass. Whoever is sent there stays on the map.
+      tap(on_screen(600, 1030))
+      step(30)
+      assert(unit.x > 0 and unit.x < 1200 and unit.y < 1000, unit.x .. "," .. unit.y)
+      unit.x, unit.y = i == 1 and 6 or 1194, 994
+    end
+  end
+end)
+
+test("a tap on the small map, BOX or ZOOM never reaches the land behind", function()
+  start()
+  clear_field()
+  local chosen = smolony.add_unit(PLAYER, "pikeman", 600, 500)
+  local function try(x, y)
+    look_at(600, 500)
+    -- Somebody of ours stands right there, whom a tap on the land would select.
+    local wx, wy = camera.x + x / camera.zoom, camera.y + y / camera.zoom
+    local other = smolony.add_unit(PLAYER, "settler", wx, wy + 8)
+    button(ARMY)
+    assert(#state.selected == 1 and state.selected[1] == chosen.id)
+    look_at(600, 500)
+    tap(x, y)
+    assert(#state.selected == 1 and state.selected[1] == chosen.id and chosen.order == "idle", x .. "," .. y .. " " .. chosen.order)
+    other.x, other.y = 100, 100
+    state.boxing, state.view.zoom = false, 1
+    step(60)
+  end
+  for _, x in ipairs({ 3, 30, 60, 96 }) do
+    for _, y in ipairs({ 224, 260, 303 }) do try(x, y) end
+  end
+  for _, x in ipairs({ 589, 614, 639 }) do
+    for _, y in ipairs({ 249, 261, 275, 289, 303, 305 }) do try(x, y) end
+  end
+end)
+
+local function has_sign(unit)
+  for name in pairs(entities) do if name == "j" .. unit.id then return true end end
+  return false
+end
+
+test("units behind any building are shown in front of it, and a tap there selects them", function()
+  start()
+  clear_field()
+  for i, kind in ipairs({ "house", "barracks", "farm", "town" }) do
+    local building = kind == "town" and smolony.town_of(PLAYER) or smolony.add_building(PLAYER, kind, 40 + i * 14, 50, true)
+    local signs = 0
+    for dx = -30, 30, 15 do
+      local unit = smolony.add_unit(PLAYER, "pikeman", building.x + dx, building.y - building.rows * 5 - 6)
+      step(9)
+      if has_sign(unit) then signs = signs + 1 end
+      assert(unit.y < building.y, kind)
+      press(building.x, building.y)
+      press_unit(unit)
+      assert(#state.selected == 1 and state.selected[1] == unit.id, kind .. " " .. dx)
+      unit.health, state.anyone_died = 0, true
+      step(2)
+      assert(not has_sign(unit), "its sign goes with it")
+    end
+    assert(signs > 0, "nobody was hidden by a " .. kind)
+  end
+end)
+
+test("only the newest of the fallen stay, and not for long", function()
+  start()
+  for i = 1, 20 do smolony.add_unit(PLAYER, "pikeman", 500 + i * 13, 500).health = 0 end
+  state.anyone_died = true
+  step(5)
+  assert(#state.remains == 10, #state.remains)
+  step(240)
+  assert(#state.remains == 0, #state.remains)
 end)

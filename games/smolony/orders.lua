@@ -6,25 +6,27 @@ local Looks = require("looks")
 local Colony = require("colony")
 local abs, floor, max, min, sqrt = math.abs, math.floor, math.max, math.min, math.sqrt
 local BUILDINGS, UNITS = Rules.BUILDINGS, Rules.UNITS
-local BOTTOM_EDGE, CELL, CELLS, HALF, LEFT_EDGE, OPEN =
-  Map.BOTTOM_EDGE, Map.CELL, Map.CELLS, Map.HALF, Map.LEFT_EDGE, Map.OPEN
-local RIGHT_EDGE, STRIDE, TOP, TOP_EDGE, cell_at, cell_center =
-  Map.RIGHT_EDGE, Map.STRIDE, Map.TOP, Map.TOP_EDGE, Map.cell_at, Map.cell_center
+local BOTTOM_EDGE, CELL, HALF, LEFT_EDGE, OPEN =
+  Map.BOTTOM_EDGE, Map.CELL, Map.HALF, Map.LEFT_EDGE, Map.OPEN
+local RIGHT_EDGE, STRIDE, TOP_EDGE, cell_at, cell_center =
+  Map.RIGHT_EDGE, Map.STRIDE, Map.TOP_EDGE, Map.cell_at, Map.cell_center
 local clear_line, field_to, ground, has_field, open_cell_near =
   Map.clear_line, Map.field_to, Map.ground, Map.has_field, Map.open_cell_near
 local show_unit = Looks.show_unit
 local town_of = Colony.town_of
 
--- Cells for `count` units around a cell, nearest first, all connected to it.
+-- Cells for `count` units around a cell, nearest first, all connected to it. It takes every
+-- second cell, like the black fields of a chessboard, so that everyone has room.
 local function places_around(cell, count)
-  local places, seen = { cell }, { [cell] = true }
+  local places, cells, depth = { cell }, { cell }, { [cell] = 0 }
   local i = 1
-  while i <= #places and #places < count do
+  while i <= #cells and #places < count do
     for _, step in ipairs({ -1, 1, -STRIDE, STRIDE }) do
-      local other = places[i] + step
-      if not seen[other] and ground[other] == OPEN and #places < count then
-        seen[other] = true
-        places[#places + 1] = other
+      local other = cells[i] + step
+      if not depth[other] and ground[other] == OPEN and #places < count then
+        depth[other] = depth[cells[i]] + 1
+        cells[#cells + 1] = other
+        if depth[other] % 2 == 0 then places[#places + 1] = other end
       end
     end
     i = i + 1
@@ -105,7 +107,7 @@ end
 local function retreat(units)
   if #units == 0 then return end
   local town = town_of(units[1].team)
-  if town then send(units, "retreat", town.x + (town.x < screen.w / 2 and 40 or -40), town.y) end
+  if town then send(units, "retreat", town.x + (town.x < Map.WIDTH / 2 and 70 or -70), town.y) end
 end
 
 -- Movement.
@@ -165,22 +167,26 @@ local function walk_to_place(unit, speed)
     unit.nearest, unit.patience = distance, 0
   else
     unit.patience = unit.patience + 1
-    if unit.patience > (distance < 60 and 90 or 900) then return true end
+    if unit.patience > (distance < 84 and 90 or 900) then return true end
   end
-  if distance < 60 then unit.goal = unit.place end
+  if distance < 84 then unit.goal = unit.place end
   return not head_for(unit, unit.goal, unit.to_x, unit.to_y, speed)
 end
 
-local SPACE = 9          -- units closer than this push each other apart
+local SPACE = 13         -- units closer than this push each other apart
+local CROWD = 14         -- the cells of the grid that finds who is near
+local CROWD_STRIDE = Map.WIDTH // CROWD + 3
 local crowd, crowd_cells, next_in_cell = {}, {}, {}
-for cell = 1, CELLS do crowd[cell] = 0 end
+for cell = 1, CROWD_STRIDE * (Map.HEIGHT // CROWD + 3) do crowd[cell] = 0 end
+
+local function crowd_at(x, y) return floor((y // CROWD + 1) * CROWD_STRIDE + x // CROWD + 2) end
 
 -- Which units stand in which cell, as linked lists of positions in state.units.
 local function find_crowds(units)
   for i = 1, #crowd_cells do crowd[crowd_cells[i]] = 0; crowd_cells[i] = nil end
   for i = 1, #units do
     local unit = units[i]
-    local cell = floor(cell_at(unit.x, unit.y))
+    local cell = crowd_at(unit.x, unit.y)
     next_in_cell[i] = crowd[cell]
     crowd[cell] = i
     crowd_cells[#crowd_cells + 1] = cell
@@ -188,12 +194,12 @@ local function find_crowds(units)
 end
 
 local AROUND = {
-  -STRIDE - 1, -STRIDE, -STRIDE + 1, -1, 0, 1, STRIDE - 1, STRIDE, STRIDE + 1,
+  -CROWD_STRIDE - 1, -CROWD_STRIDE, -CROWD_STRIDE + 1, -1, 0, 1, CROWD_STRIDE - 1, CROWD_STRIDE, CROWD_STRIDE + 1,
 }
 
 local function fits(x, y)
   local left, right = (x - HALF) // CELL + 2, (x + HALF) // CELL + 2
-  local up, down = ((y - HALF - TOP) // CELL + 1) * STRIDE, ((y + HALF - TOP) // CELL + 1) * STRIDE
+  local up, down = ((y - HALF) // CELL + 1) * STRIDE, ((y + HALF) // CELL + 1) * STRIDE
   return ground[up + left] == OPEN and ground[up + right] == OPEN
     and ground[down + left] == OPEN and ground[down + right] == OPEN
 end
@@ -204,7 +210,7 @@ local function move_units(units)
     local unit = units[i]
     local x, y, vx, vy = unit.x, unit.y, unit.vx, unit.vy
     local walking = vx ~= 0 or vy ~= 0
-    local cell = floor(cell_at(x, y))
+    local cell = crowd_at(x, y)
     local push_x, push_y = 0, 0
     for k = 1, 9 do
       local j = crowd[cell + AROUND[k]]
