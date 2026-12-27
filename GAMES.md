@@ -38,6 +38,8 @@ For pixel art, `"pixelated": true` next to `image` keeps its pixels sharp.
 A sprite can have its own file: `"image": "people.png"` in the sprite. With `"recolor": true`, what is pure magenta in it, from
 `#ff00ff` to dark, takes the entity's `color`, so all teams share one picture.
 
+Ground, paths and rocks that never move need no entities: `place` puts up to 10,000 pictures below all entities.
+
 ## main.lua: what happens
 
 Create grids and other repeated entities in a loop, not in `game.json`.
@@ -105,7 +107,8 @@ Write `local Units = require("units")` at the top of each file that uses it. Two
 |---|---|
 | `entities.ball.x` | Read or set `x y w h vx vy color visible text layer sprite frame fixed`. A new `sprite` starts at frame 0; `""` is a rectangle again. No fields of your own: use `state.hp[name]`. A name that does not exist is an error: ask `exists("ball")` first |
 | `create(name, { x=, y=, w=, h= })` | Add an entity and return it. Also takes the other fields. Names must be unique; at most 1000 entities |
-| `remove(e)` | Remove an entity now. Using it afterwards is an error, but removing it again is not. Its name is free again |
+| `place("rock", { x=, y=, w=, h= })` | Add a still picture of a sprite below all entities, whatever their layer. Also takes `frame layer color`; in a layer, later ones are on top. Returns a number for `remove`. Nothing else sees it: for what is solid, keep your own table |
+| `remove(e)` | Remove an entity or placed picture now. Using it afterwards is an error, but removing it again is not. Its name is free again |
 | `exists(e)` | Is it there? Takes an entity or a name |
 | `pairs(entities)` | All names and entities, in name order. You may create and remove inside the loop; new ones are not visited |
 | `state.score = 0` | Your own values. Keep all that changes here, for tests and `sim` to see. Holds numbers, strings, booleans, entities and tables. Table keys must be strings or whole numbers, not entities |

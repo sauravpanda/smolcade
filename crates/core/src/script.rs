@@ -2,8 +2,8 @@ use crate::{
     Error,
     suggest::hint,
     world::{
-        BUTTONS, Camera, Entity, Input, Sprite, World, check_color, check_sprite, parse_buttons,
-        random,
+        BUTTONS, Camera, Entity, Input, Picture, Sprite, World, check_color, check_sprite,
+        parse_buttons, random,
     },
 };
 use mlua::{
@@ -15,6 +15,7 @@ use serde_json::Value as Json;
 use std::{
     cell::{Cell, RefCell},
     collections::BTreeMap,
+    fmt::Arguments,
     rc::Rc,
 };
 
@@ -29,12 +30,16 @@ pub type ReadFile = Rc<dyn Fn(&str) -> Result<String, Error>>;
 const FIELDS: [&str; 13] = [
     "x", "y", "w", "h", "vx", "vy", "color", "visible", "text", "sprite", "frame", "layer", "fixed",
 ];
+/// What `place` takes.
+const PICTURE_FIELDS: [&str; 7] = ["x", "y", "w", "h", "frame", "layer", "color"];
 const HOOK_INTERVAL: u32 = 10_000;
 /// Lua instructions allowed per tick, in units of HOOK_INTERVAL.
 pub(crate) const TICK_BUDGET: u32 = 500;
 const MEMORY_LIMIT: usize = 64 * 1024 * 1024;
 /// `create` refuses to go past this many entities, so a leak shows up early.
 const ENTITY_LIMIT: usize = 1000;
+/// `place` refuses to go past this many pictures.
+const PICTURE_LIMIT: usize = 10_000;
 /// Longest name for `require`. Lua cuts the names of files in errors after 59 characters.
 const FILE_NAME_LIMIT: usize = 50;
 /// How deep tables in `state` can go.
@@ -93,7 +98,10 @@ impl UserData for EntityRef {
                 "frame" => Value::Integer(e.frame.into()),
                 "layer" => Value::Number(e.layer),
                 "fixed" => Value::Boolean(e.fixed),
-                _ => return err(unknown_field(&this.name, &key)),
+                _ => {
+                    let label = format_args!("entities.{}", this.name);
+                    return err(unknown_field(label, &key));
+                }
             })
         });
         methods.add_meta_method(
@@ -105,7 +113,8 @@ impl UserData for EntityRef {
                     .entities
                     .get_mut(&this.name)
                     .expect("a handle that is not removed has an entity");
-                set_field(e, &world.sprites, &this.name, &key, &value)
+                let label = format_args!("entities.{}", this.name);
+                set_field(e, &world.sprites, label, &key, &value)
             },
         );
     }
@@ -114,7 +123,7 @@ impl UserData for EntityRef {
 fn set_field(
     e: &mut Entity,
     sprites: &BTreeMap<String, Sprite>,
-    name: &str,
+    label: Arguments,
     key: &str,
     value: &Value,
 ) -> mlua::Result<()> {
@@ -123,7 +132,7 @@ fn set_field(
             Value::Number(n) => n.to_string(),
             v => v.type_name().to_string(),
         };
-        err(format!("entities.{name}.{key} must be {want}, got {got}"))
+        err(format!("{label}.{key} must be {want}, got {got}"))
     };
     let slot = match key {
         "x" => &mut e.x,
@@ -154,9 +163,7 @@ fn set_field(
                 return bad("a whole number from 0");
             };
             if e.sprite.is_empty() {
-                return err(format!(
-                    "entities.{name} has no sprite. Set `sprite` first."
-                ));
+                return err(format!("{label} has no sprite. Set `sprite` first."));
             }
             check_sprite(sprites, &e.sprite, frame).map_err(mlua::Error::runtime)?;
             e.frame = frame;
@@ -194,7 +201,7 @@ fn set_field(
             };
             return Ok(());
         }
-        _ => return err(unknown_field(name, key)),
+        _ => return err(unknown_field(label, key)),
     };
     *slot = match value {
         Value::Integer(i) => *i as f64,
@@ -204,16 +211,14 @@ fn set_field(
     Ok(())
 }
 
-fn unknown_field(entity: &str, key: &str) -> String {
+fn unknown_field(label: Arguments, key: &str) -> String {
     let in_lua = match key {
         "pos" => " In Lua, `pos` is `x` and `y`.".into(),
         "size" => " In Lua, `size` is `w` and `h`.".into(),
         "velocity" => " In Lua, `velocity` is `vx` and `vy`.".into(),
         _ => hint(key, FIELDS),
     };
-    format!(
-        "Unknown field `{key}` on entities.{entity}.{in_lua} Keep your own values in the `state` table."
-    )
+    format!("Unknown field `{key}` on {label}.{in_lua} Keep your own values in the `state` table.")
 }
 
 /// Smallest and largest `camera.zoom`. Beyond these nothing useful would show.
@@ -359,47 +364,99 @@ fn entity(value: &Value) -> Option<UserDataRef<EntityRef>> {
     value.as_userdata()?.borrow::<EntityRef>().ok()
 }
 
+/// The first key in name order that is not one of `known`. Lua's own order is not
+/// repeatable, so always report the same one.
+fn unknown_key(fields: &Table, known: &[&str]) -> mlua::Result<Option<String>> {
+    let mut unknown = vec![];
+    for pair in fields.pairs::<Value, Value>() {
+        match pair?.0 {
+            Value::String(key) if known.iter().any(|f| key == *f) => {}
+            Value::String(key) => unknown.push(key.to_string_lossy()),
+            Value::Integer(i) => unknown.push(i.to_string()),
+            key => unknown.push(key.type_name().to_string()),
+        }
+    }
+    Ok(unknown.into_iter().min())
+}
+
+/// Sets the fields of `e` that the script gave. For errors, `call` is what it called,
+/// `label` stands before the name of a field, and `what` is what it makes.
+fn set_fields(
+    e: &mut Entity,
+    sprites: &BTreeMap<String, Sprite>,
+    [call, label, what]: [Arguments; 3],
+    known: &[&str],
+    fields: &Table,
+) -> mlua::Result<()> {
+    for key in known {
+        match fields.raw_get::<Value>(*key)? {
+            Value::Nil if ["x", "y", "w", "h"].contains(key) => {
+                return err(format!("{call} needs `{key}`. {what} needs x, y, w and h."));
+            }
+            Value::Nil => {}
+            value => set_field(e, sprites, label, key, &value)?,
+        }
+    }
+    if e.w < 0.0 || e.h < 0.0 {
+        return err(format!(
+            "{call}: `w` and `h` cannot be negative, got {} and {}",
+            e.w, e.h
+        ));
+    }
+    Ok(())
+}
+
 /// The entity described by `create(name, fields)`.
 fn new_entity(
     sprites: &BTreeMap<String, Sprite>,
     name: &str,
     fields: &Table,
 ) -> mlua::Result<Entity> {
-    let mut unknown = vec![];
-    for pair in fields.pairs::<Value, Value>() {
-        match pair?.0 {
-            Value::String(key) if FIELDS.iter().any(|f| key == *f) => {}
-            Value::String(key) => unknown.push(key.to_string_lossy()),
-            Value::Integer(i) => unknown.push(i.to_string()),
-            key => unknown.push(key.type_name().to_string()),
-        }
-    }
-    // Lua's own order is not repeatable, so always report the same one.
-    if let Some(key) = unknown.iter().min() {
-        return err(unknown_field(name, key));
+    let label = format_args!("entities.{name}");
+    if let Some(key) = unknown_key(fields, &FIELDS)? {
+        return err(unknown_field(label, &key));
     }
     let mut e = Entity::default();
-    for key in FIELDS {
-        match fields.raw_get::<Value>(key)? {
-            Value::Nil if ["x", "y", "w", "h"].contains(&key) => {
-                return err(format!(
-                    "create(\"{name}\", ...) needs `{key}`. An entity needs x, y, w and h."
-                ));
-            }
-            Value::Nil => {}
-            value => set_field(&mut e, sprites, name, key, &value)?,
-        }
-    }
-    if e.w < 0.0 || e.h < 0.0 {
-        return err(format!(
-            "create(\"{name}\", ...): `w` and `h` cannot be negative, got {} and {}",
-            e.w, e.h
-        ));
-    }
+    let call = format_args!("create(\"{name}\", ...)");
+    let texts = [call, label, format_args!("An entity")];
+    set_fields(&mut e, sprites, texts, &FIELDS, fields)?;
     Ok(e)
 }
 
-/// Adds `entities`, `create`, `remove`, `move` and `exists`. Everything is ordered by
+/// The picture described by `place(sprite, fields)`.
+fn new_picture(
+    sprites: &BTreeMap<String, Sprite>,
+    sprite: &str,
+    fields: &Table,
+) -> mlua::Result<Picture> {
+    let call = format_args!("place(\"{sprite}\", ...)");
+    check_sprite(sprites, sprite, 0).map_err(mlua::Error::runtime)?;
+    if let Some(key) = unknown_key(fields, &PICTURE_FIELDS)? {
+        return err(format!(
+            "Unknown field `{key}` in {call}.{} What moves, changes or has a text must be an entity.",
+            hint(&key, PICTURE_FIELDS)
+        ));
+    }
+    let mut e = Entity {
+        sprite: sprite.to_string(),
+        ..Entity::default()
+    };
+    let texts = [call, call, format_args!("A picture")];
+    set_fields(&mut e, sprites, texts, &PICTURE_FIELDS, fields)?;
+    Ok(Picture {
+        sprite: e.sprite,
+        frame: e.frame,
+        x: e.x,
+        y: e.y,
+        w: e.w,
+        h: e.h,
+        color: e.color,
+        // Adding 0 turns -0, which would have an order of its own, into 0.
+        layer: e.layer + 0.0,
+    })
+}
+
+/// Adds `entities`, `create`, `place`, `remove`, `move` and `exists`. Everything is ordered by
 /// name, so the order in which entities were created never matters.
 fn add_entity_api(lua: &Lua, world: &Shared) -> mlua::Result<()> {
     let globals = lua.globals();
@@ -450,10 +507,49 @@ fn add_entity_api(lua: &Lua, world: &Shared) -> mlua::Result<()> {
         })?,
     )?;
 
+    let w = world.clone();
+    globals.raw_set(
+        "place",
+        lua.create_function(move |_, (sprite, fields): (Value, Value)| {
+            let (Value::String(sprite), Value::Table(fields)) = (&sprite, &fields) else {
+                return err(format!(
+                    "place(sprite, fields) needs the name of a sprite and a table, like \
+                     place(\"tree\", {{ x = 10, y = 20, w = 16, h = 16 }}), got a {} and a {}",
+                    sprite.type_name(),
+                    fields.type_name()
+                ));
+            };
+            let mut world = w.borrow_mut();
+            if world.landscape.len() >= PICTURE_LIMIT {
+                return err(format!(
+                    "Cannot place another picture: there are already {PICTURE_LIMIT}, which is \
+                     the limit. Use larger pictures, or a sprite with `tile` for the ground."
+                ));
+            }
+            let picture = new_picture(&world.sprites, &sprite.to_str()?, fields)?;
+            Ok(world.landscape.place(picture))
+        })?,
+    )?;
+
     let list = new_list();
     globals.raw_set(
         "remove",
         lua.create_function(move |_, value: Value| {
+            let number = match value {
+                Value::Integer(i) => Some(i as f64),
+                Value::Number(n) => Some(n),
+                _ => None,
+            };
+            if let Some(number) = number {
+                let landscape = &mut list.world.borrow_mut().landscape;
+                // Too large, negative or broken numbers stay different from any that exists.
+                if f64::from(number as u32) == number && landscape.remove(number as u32) {
+                    return Ok(());
+                }
+                return err(format!(
+                    "remove({number}): place() never returned this number."
+                ));
+            }
             let Some(e) = entity(&value) else {
                 return err(format!(
                     "remove(entity) needs an entity, like remove(entities.shot1), got a {}",
@@ -985,10 +1081,10 @@ pub(crate) fn setup(
     strict.raw_set(
         "__index",
         lua.create_function(|_, (_, name): (Value, String)| -> mlua::Result<()> {
-            const API: [&str; 18] = [
+            const API: [&str; 19] = [
                 "entities", "create", "remove", "exists", "move", "state", "input", "screen",
                 "hit", "emit", "print", "math", "string", "table", "pairs", "ipairs", "require",
-                "camera",
+                "camera", "place",
             ];
             err(format!(
                 "Unknown global `{name}`.{} Declare your own with `local`, or keep it in `state`.",

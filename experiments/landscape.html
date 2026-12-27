@@ -1,0 +1,144 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Landscape: how long still pictures take</title>
+<pre id="out"></pre>
+<div id="canvas"></div>
+<!--
+Measures a map of 1600 by 1440 with 5,000 still pictures and 90 people, and the same with
+fewer pictures as entities, as far as their limit allows. Needs the browser build:
+
+    WASI_SDK_PATH=/path/to/wasi-sdk crates/web/build.sh
+
+Serve the root of the repository and open experiments/landscape.html. With ?2d it draws without WebGL.
+-->
+<script type="module">
+  import { loadGame } from "../crates/web/smolcade.js";
+  import { draw, loadArt } from "../crates/web/player.js";
+
+  const lines = [];
+  const say = (line) => {
+    lines.push(line);
+    out.textContent = lines.join("\n");
+  };
+  const LOOK = "smolony/look/";
+  const text = async (file) => (await fetch(LOOK + file)).text();
+  const wasm = await (await fetch("../target/wasm32-unknown-unknown/web/smolcade_web.wasm")).arrayBuffer();
+  const json = await text("game.json");
+
+  // `still` pictures, made by `how`. Sizes are a quarter of the image's, as in the sample scene.
+  const lua = (still, how, zoom) => `
+    local KINDS = { { "dirt", 6 }, { "tuft", 4 }, { "meadow", 4 }, { "oak1", 1 }, { "pebbles", 2 }, { "reeds", 2 } }
+    local SIZES = { dirt = { 26, 14 }, tuft = { 14, 10 }, meadow = { 90, 50 }, oak1 = { 44, 44 }, pebbles = { 18, 10 }, reeds = { 18, 18 } }
+    local random, made = math.random, 0
+    local first
+    local function put(sprite, fields)
+      made = made + 1
+      ${how === "place" ? "local p = place(sprite, fields)" : "fields.sprite = sprite local p = create(string.format('still%05d', made), fields)"}
+      first = first or p
+    end
+    local function one(i)
+      local kind = KINDS[i % #KINDS + 1]
+      local size = SIZES[kind[1]]
+      put(kind[1], { x = random(0, 1600) - size[1] / 2, y = random(0, 1440) - size[2] / 2, w = size[1], h = size[2], frame = random(0, kind[2] - 1), layer = i % #KINDS - 10 })
+    end
+    put("grass", { x = 0, y = 0, w = 1600, h = 1440, layer = -100 })
+    for i = 2, ${still} do one(i) end
+    local people = {}
+    for i = 1, 90 do
+      people[i] = create("man" .. i, { x = random(0, 1500), y = random(0, 1400), w = 44, h = 34, sprite = "SPRITE", color = i % 2 == 0 and "#3b79f8" or "#f04026" })
+    end
+    local tick = 0
+    camera.zoom = ${zoom}
+    function update()
+      tick = tick + 1
+      for i, e in ipairs(people) do
+        e.x = e.x + (i % 3 - 1) * 0.5
+        e.layer = e.y
+      end
+      camera.x = ${zoom < 1 ? 0 : "300 + 300 * math.sin(tick / 100)"}
+      camera.y = ${zoom < 1 ? 0 : "300 + 300 * math.cos(tick / 130)"}
+      if input.pressed("a") then remove(first) first = nil one(7) end
+    end`;
+
+  const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
+  const timed = (work) => {
+    const before = performance.now();
+    work();
+    return performance.now() - before;
+  };
+  // Many at once, because clocks in browsers are coarse.
+  const each = (times, work) => median(Array.from({ length: 9 }, () => timed(() => {
+    for (let i = 0; i < times; i++) work();
+  }) / times));
+  const nextPicture = () => new Promise(requestAnimationFrame);
+  const ms = (value) => `${value.toFixed(value < 0.1 ? 3 : 2)} ms`;
+
+  const loaded = {};
+  async function artFor(webgl) {
+    loaded[webgl] = await loadArt(JSON.parse(json), (file) => LOOK + file);
+    loaded[webgl].webgl &&= webgl;
+    return loaded[webgl];
+  }
+
+  async function measure(name, still, how, zoom, webgl) {
+    const man = Object.entries(JSON.parse(json).sprites).find(([, s]) => s.recolor && s.image === "settlers.png")[0];
+    const start = performance.now();
+    const game = await loadGame(wasm, json, lua(still, how, zoom).replace("SPRITE", man), 1n);
+    const loading = performance.now() - start;
+    game.tick();
+    const first = timed(() => game.scene());
+    const tick = each(100, () => game.tick());
+    const scene = each(20, () => game.scene());
+    const hash = each(5, () => game.hash());
+    // Afterwards one picture is removed and another placed.
+    const change = median(Array.from({ length: 9 }, () => {
+      game.tick(0);
+      game.tick(16);
+      return timed(() => game.scene());
+    }));
+    const now = game.scene();
+    say(`${name}: loading ${ms(loading)}, tick ${ms(tick)}, listing ${ms(scene)} (first ${ms(first)}, after a change ${ms(change)}), hash ${ms(hash)}, ${now.entities.length} entities on screen`);
+    for (const width of [1280, 3840]) {
+      canvas.replaceChildren(document.createElement("canvas"));
+      const target = canvas.firstChild;
+      [target.width, target.height] = [width, (width * 9) / 16];
+      const art = await artFor(webgl);
+      const [work, gaps] = [[], []];
+      let last = null;
+      for (let t = 0; t < 200; t++) {
+        const at = await nextPicture();
+        if (last !== null) gaps.push(at - last);
+        last = at;
+        game.tick();
+        const s = game.scene();
+        work.push(timed(() => draw(target, art, s)));
+      }
+      let whole = "";
+      if (art.webgl) {
+        const gl = target.getContext("webgl2");
+        const s = game.scene();
+        const pixel = new Uint8Array(4);
+        whole = `, until the chip is done ${ms(median(Array.from({ length: 60 }, () => timed(() => {
+          draw(target, art, s);
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        }))))}`;
+      }
+      say(`    ${width} wide: drawing ${ms(median(work.slice(20)))} of script${whole}, ${ms(median(gaps.slice(20)))} between pictures`);
+    }
+  }
+
+  try {
+    const webgl = !location.search.includes("2d");
+    for (const zoom of [1, 0.4]) {
+      say(zoom === 1 ? "The screen shows 640 by 360 of the map" : "The screen shows all of the map's width");
+      await measure("  No landscape", 1, "place", zoom, webgl);
+      await measure("  900 as entities", 900, "create", zoom, webgl);
+      await measure("  900 placed", 900, "place", zoom, webgl);
+      await measure("  5,000 placed", 5000, "place", zoom, webgl);
+    }
+    say("done");
+  } catch (error) {
+    say(`error: ${error.stack ?? error}`);
+  }
+  window.results = lines;
+</script>

@@ -43,6 +43,24 @@ async function compare(folder, ticks) {
   if (different > 0) process.exitCode = 1;
 }
 
+// A page that draws often gets the still pictures in small changes. In the end it must have
+// the same as one that draws for the first time.
+async function compareLandscape(folder, ticks) {
+  if (process.argv.length > 2 && !process.argv.includes(folder)) return;
+  const [json, lua] = ["game.json", "main.lua"].map((file) => readFileSync(`${root}${folder}/${file}`, "utf8"));
+  const [often, once] = [await loadGame(wasm, json, lua), await loadGame(wasm, json, lua)];
+  const start = JSON.stringify(often.scene().landscape);
+  for (let t = 0; t < ticks; t++) {
+    const held = BITS[["right", "down", "left", "up"][Math.floor(t / 90) % 4]];
+    for (const game of [often, once]) game.tick(held);
+    if (t % 3 === 0) often.scene();
+  }
+  const [a, b] = [often, once].map((game) => JSON.stringify(game.scene().landscape));
+  const ok = a === b && a !== start;
+  console.log(`${folder}: the landscape after ${ticks} ticks is ${ok ? "the same" : "WRONG"} when read in changes`);
+  if (!ok) process.exitCode = 1;
+}
+
 await compare("games/lawn", 600);
 await compare("games/platformer", 600);
 await compare("games/shooter", 600);
@@ -54,3 +72,5 @@ await compare("crates/core/tests/sprites", 100);
 await compare("crates/core/tests/files", 100);
 await compare("crates/core/tests/camera", 600);
 await compare("crates/core/tests/team", 600);
+await compare("crates/core/tests/landscape", 600);
+await compareLandscape("crates/core/tests/landscape", 1500);

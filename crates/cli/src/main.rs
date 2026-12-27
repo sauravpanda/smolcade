@@ -360,6 +360,9 @@ fn sim(dir: &str, options: &[&str]) -> Result<(), Error> {
         if world.camera != Camera::default() {
             report["camera"] = serde_json::json!(world.camera);
         }
+        if !world.landscape.is_empty() {
+            report["placed"] = world.landscape.len().into();
+        }
         if player.is_some() || random.is_some() {
             let steps: Vec<String> = played.iter().map(|(i, n)| format!("{i}:{n}")).collect();
             report["input"] = steps.join(",").into();

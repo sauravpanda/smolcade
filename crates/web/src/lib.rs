@@ -4,7 +4,11 @@
 
 use serde_json::json;
 use smolcade_core::{Error, Game, Input};
-use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, BTreeSet},
+    rc::Rc,
+};
 
 #[cfg(target_os = "unknown")]
 mod allocator;
@@ -17,6 +21,8 @@ struct Player {
     files: Rc<RefCell<BTreeMap<String, String>>>,
     /// The first file that the last `load` asked for and did not have.
     missing: Rc<RefCell<Option<String>>>,
+    /// The numbers of the still pictures that the page knows.
+    pictures: BTreeSet<u32>,
 }
 
 impl Player {
@@ -42,11 +48,12 @@ fn run(action: impl FnOnce(&mut Player) -> Result<String, Error>) -> bool {
     })
 }
 
+fn no_game() -> Error {
+    Error("No game is loaded.".into())
+}
+
 fn loaded(player: &mut Player) -> Result<&mut Game, Error> {
-    player
-        .game
-        .as_mut()
-        .ok_or_else(|| Error("No game is loaded.".into()))
+    player.game.as_mut().ok_or_else(no_game)
 }
 
 /// Sets up the C library. The page calls this once, before anything else.
@@ -95,6 +102,7 @@ pub extern "C" fn missing_file() -> bool {
 pub extern "C" fn load(json_len: usize, seed: u64) -> bool {
     run(|player| {
         player.game = None;
+        player.pictures.clear();
         player.missing.take();
         let (files, missing) = (player.files.clone(), player.missing.clone());
         let read = move |file: &str| {
@@ -125,7 +133,8 @@ pub extern "C" fn tick(buttons: u8, pointing: bool, x: f64, y: f64) -> bool {
 
 /// Leaves what to draw in the text buffer, as JSON. Entities are an array of those
 /// on the screen, in the order in which to draw them: first those in the world, at world
-/// positions, then those that are `fixed`, at screen positions.
+/// positions, then those that are `fixed`, at screen positions. `landscape` is a number that
+/// changes whenever there is something new for `landscape()` to return.
 #[unsafe(no_mangle)]
 pub extern "C" fn scene() -> bool {
     run(|player| {
@@ -136,9 +145,28 @@ pub extern "C" fn scene() -> bool {
             "size": world.size,
             "background": world.background,
             "camera": world.camera,
+            "landscape": world.landscape.revision(),
             "entities": entities,
         });
         Ok(scene.to_string())
+    })
+}
+
+/// Leaves in the text buffer what changed about the still pictures since the last call, as
+/// JSON: the numbers of those `removed`, and those `placed` as pairs of number and picture.
+/// They are below all entities, a higher `layer` above a lower one, and in a layer a higher
+/// number above a lower one. Also those that are not on the screen.
+#[unsafe(no_mangle)]
+pub extern "C" fn landscape() -> bool {
+    run(|player| {
+        let world = player.game.as_ref().ok_or_else(no_game)?.world();
+        let now = world.landscape.pictures();
+        let known = &mut player.pictures;
+        let removed: Vec<_> = known.iter().filter(|n| !now.contains_key(n)).collect();
+        let placed: Vec<_> = now.iter().filter(|(n, _)| !known.contains(n)).collect();
+        let changes = json!({ "removed": removed, "placed": placed }).to_string();
+        *known = now.keys().copied().collect();
+        Ok(changes)
     })
 }
 
@@ -200,6 +228,32 @@ mod tests {
         assert!(missing_file());
         assert_eq!(text(), "");
         assert!(tick(0, false, 0.0, 0.0), "{}", text());
+    }
+
+    #[test]
+    fn the_landscape_comes_as_changes() {
+        let json = r#"{"name": "t", "size": [9, 9], "entities": {}, "image": "a.png",
+            "sprites": {"a": {"at": [0, 0], "size": [8, 8]}}}"#;
+        let lua = "local function put(x) return place('a', { x = x, y = 0, w = 1, h = 1 }) end
+            local a, b = put(1), put(2) remove(a)
+            function update() remove(b) put(3) end";
+        let changes = || {
+            assert!(landscape());
+            serde_json::from_str::<serde_json::Value>(&text()).unwrap()
+        };
+        for _ in 0..2 {
+            PLAYER.with_borrow_mut(|player| player.text = [json, lua].concat().into_bytes());
+            assert!(load(json.len(), 1), "{}", text());
+            let first = changes();
+            assert_eq!(first["removed"], json!([]));
+            assert_eq!(first["placed"][0][0], 2);
+            assert_eq!(first["placed"][0][1]["x"], 2.0);
+            assert_eq!(changes(), json!({ "removed": [], "placed": [] }));
+            assert!(tick(0, false, 0.0, 0.0));
+            let second = changes();
+            assert_eq!(second["removed"], json!([2]));
+            assert_eq!(second["placed"][0][0], 3);
+        }
     }
 
     #[test]

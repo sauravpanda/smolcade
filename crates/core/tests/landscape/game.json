@@ -1,0 +1,16 @@
+{
+  "name": "Woodcutter",
+  "size": [160, 90],
+  "background": "#4c783c",
+  "pixelated": true,
+  "image": "land.png",
+  "sprites": {
+    "grass": { "at": [0, 0], "size": [16, 16], "tile": [16, 16] },
+    "tree": { "at": [16, 0], "size": [16, 16] },
+    "man": { "image": "people.png", "at": [0, 0], "size": [10, 11], "frames": 4, "recolor": true },
+    "flag": { "image": "people.png", "at": [0, 11], "size": [10, 11], "frames": 2, "recolor": true }
+  },
+  "entities": {
+    "man": { "pos": [315, 175], "size": [10, 11], "sprite": "man", "color": "#2f5fd0" }
+  }
+}
