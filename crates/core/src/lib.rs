@@ -1,12 +1,14 @@
 //! Deterministic simulation core. No file system, clock or OS access: callers
 //! pass sources in as strings and drive the game one tick at a time.
 
+mod landscape;
 mod player;
 mod random;
 mod script;
 mod suggest;
 mod world;
 
+pub use landscape::{Landscape, Picture};
 pub use player::Player;
 pub use random::RandomInput;
 pub use script::{Game, ReadFile, TestResult};

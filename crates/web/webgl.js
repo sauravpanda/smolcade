@@ -261,9 +261,10 @@ export function createRenderer(canvas, { font, pixelated }, takeSheets) {
     add(PICTURE, [left, top, ...box.full], [0, 0, 0], texts.texture, box.source);
   }
 
+  // `pictures` are entities and what the landscape has, in the order in which to draw them.
   // `world` and `screen` are { scale, left, top }: how the canvas shows the world, and what is
   // fixed. `source` returns where a frame of a sprite is in its image.
-  function draw({ background, entities }, sprites, source, { world, screen, nudge }) {
+  function draw(background, pictures, sprites, source, { world, screen, nudge }) {
     if (!ready) return;
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform2f(uniforms.size, canvas.width, canvas.height);
@@ -271,7 +272,7 @@ export function createRenderer(canvas, { font, pixelated }, takeSheets) {
     gl.uniform1f(uniforms.nudge, nudge);
     gl.clearColor(...toRgb(background), 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    for (const e of entities) {
+    for (const e of pictures) {
       const { scale, left, top } = e.fixed ? screen : world;
       const place = [e.x * scale[0] - left, e.y * scale[1] - top, e.w * scale[0], e.h * scale[1]];
       if (e.text) {

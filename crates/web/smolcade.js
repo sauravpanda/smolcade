@@ -68,6 +68,9 @@ export async function loadGame(wasm, gameJson, mainLua, seed = 1n, readFile = ()
     check(core.add_file(write(name, source)));
   }
 
+  // The still pictures in the order in which to draw them. Never changed in place.
+  let landscape = [];
+  let revision = 0;
   return {
     // `buttons` has one bit per button. `pointer` is [x, y] in game pixels, or null.
     tick(buttons = 0, pointer = null) {
@@ -76,7 +79,19 @@ export async function loadGame(wasm, gameJson, mainLua, seed = 1n, readFile = ()
     },
     scene() {
       check(core.scene());
-      return JSON.parse(text());
+      const scene = JSON.parse(text());
+      // It can be long and rarely changes, so only the changes are read.
+      if (scene.landscape !== revision) {
+        revision = scene.landscape;
+        check(core.landscape());
+        const { removed, placed } = JSON.parse(text());
+        const gone = new Set(removed);
+        landscape = landscape
+          .filter(({ number }) => !gone.has(number))
+          .concat(placed.map(([number, picture]) => ({ ...picture, number })))
+          .sort((a, b) => a.layer - b.layer || a.number - b.number);
+      }
+      return { ...scene, landscape };
     },
     hash() {
       check(core.hash());

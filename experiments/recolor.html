@@ -207,6 +207,7 @@
     await checkFormula(false);
     for (const width of [640, 1000, 1280]) await checkScene("crates/core/tests/team", 100, width);
     await checkMany();
+    await checkScene("crates/core/tests/landscape", 100, 1280);
     await checkScene("crates/core/tests/camera", 100, 1280);
     await checkScene("games/pong", 100, 1280);
     await checkScene("games/smolony", 100, 1280);

@@ -1,4 +1,5 @@
-use crate::{Error, suggest::hint};
+pub(crate) use crate::landscape::Picture;
+use crate::{Error, landscape::Landscape, suggest::hint};
 use serde::{Deserialize, Serialize};
 use std::{
     cmp::Ordering,
@@ -157,6 +158,14 @@ pub struct Camera {
     pub zoom: f64,
 }
 
+impl Camera {
+    /// Where the screen shows a box of the world.
+    fn shows(&self, [x, y, w, h]: [f64; 4]) -> [f64; 4] {
+        let zoom = self.zoom;
+        [(x - self.x) * zoom, (y - self.y) * zoom, w * zoom, h * zoom]
+    }
+}
+
 impl Default for Camera {
     /// With this, positions in the world and on the screen are the same.
     fn default() -> Camera {
@@ -219,6 +228,7 @@ pub struct World {
     pub events: Vec<(u64, String)>,
     pub log: Vec<String>,
     pub camera: Camera,
+    pub landscape: Landscape,
     /// The camera of the last picture, which is what the player points at.
     pub(crate) seen: Camera,
     pub(crate) input: Input,
@@ -315,6 +325,7 @@ impl World {
             events: vec![],
             log: vec![],
             camera: Camera::default(),
+            landscape: Landscape::default(),
             seen: Camera::default(),
             input: Input::default(),
             previous_buttons: 0,
@@ -414,6 +425,7 @@ impl World {
                 add(&v.to_bits().to_le_bytes());
             }
         }
+        self.landscape.hash(&mut add);
         for (tick, name) in &self.events {
             add(&tick.to_le_bytes());
             add(name.as_bytes());
@@ -427,8 +439,7 @@ impl World {
         if e.fixed {
             return [e.x, e.y, e.w, e.h];
         }
-        let Camera { x, y, zoom } = self.camera;
-        [(e.x - x) * zoom, (e.y - y) * zoom, e.w * zoom, e.h * zoom]
+        self.camera.shows([e.x, e.y, e.w, e.h])
     }
 
     /// Whether any of it can show on the screen. Letters may reach a little out of their
@@ -465,12 +476,11 @@ impl World {
         let cell_h = cell_w * 2.0;
         let rows = (self.size[1] / cell_h).ceil() as usize;
         let mut grid = vec![vec!['.'; columns]; rows];
-        for (name, e) in self.drawn() {
-            let [left, top, w, h] = self.on_screen(e);
-            if !e.text.is_empty() {
+        let mut fill = |name: &str, [left, top, w, h]: [f64; 4], text: &str| {
+            if !text.is_empty() {
                 let middle = [left + w / 2.0, top + h / 2.0];
-                write_text(&mut grid, &e.text, middle, [cell_w, cell_h]);
-                continue;
+                write_text(&mut grid, text, middle, [cell_w, cell_h]);
+                return;
             }
             let mark = name.chars().next().unwrap_or('?');
             for (r, row) in grid.iter_mut().enumerate() {
@@ -481,6 +491,12 @@ impl World {
                     }
                 }
             }
+        };
+        for p in self.landscape.drawn() {
+            fill(&p.sprite, self.camera.shows([p.x, p.y, p.w, p.h]), "");
+        }
+        for (name, e) in self.drawn() {
+            fill(name, self.on_screen(e), &e.text);
         }
         grid.into_iter()
             .map(|r| r.into_iter().collect::<String>() + "\n")

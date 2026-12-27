@@ -78,8 +78,15 @@ function toPixels(scale, { x, y, w, h }) {
   return [x, y, w, h].map((value) => Math.round(value * scale) / scale);
 }
 
-export function draw(canvas, art, scene) {
-  const { size, background, camera, entities } = scene;
+// The still pictures of which any part can show. The engine does this for entities. Drawing on
+// whole pixels may move an edge by up to one.
+function onScreenNow(landscape, { x, y, zoom }, [w, h]) {
+  const [left, top, right, bottom] = [x - 1 / zoom, y - 1 / zoom, x + (w + 1) / zoom, y + (h + 1) / zoom];
+  return landscape.filter((p) => p.x < right && p.x + p.w > left && p.y < bottom && p.y + p.h > top);
+}
+
+export function draw(canvas, art, { size, background, camera, entities, landscape = [] }) {
+  const pictures = onScreenNow(landscape, camera, size).concat(entities);
   const scale = [canvas.width / size[0], canvas.height / size[1]];
   const onScreen = () => context.setTransform(scale[0], 0, 0, scale[1], 0, 0);
   // The world moves by whole screen pixels if the art is sharp, all of it by the same
@@ -99,7 +106,7 @@ export function draw(canvas, art, scene) {
     });
     const world = { scale: zoomed, left, top };
     const screen = { scale, left: 0, top: 0 };
-    if (art.renderer) return art.renderer.draw(scene, art.sprites, source, { world, screen, nudge });
+    if (art.renderer) return art.renderer.draw(background, pictures, art.sprites, source, { world, screen, nudge });
     art.webgl = false;
   }
   const context = canvas.getContext("2d");
@@ -108,11 +115,12 @@ export function draw(canvas, art, scene) {
   context.imageSmoothingEnabled = !art.pixelated;
   context.fillStyle = background;
   context.fillRect(0, 0, ...size);
-  // They come in the order in which they cover each other: the world, then what is fixed.
+  // They come in the order in which they cover each other: the landscape, the world, then
+  // what is fixed.
   context.setTransform(zoomed[0], 0, 0, zoomed[1], -left, -top);
   let pixels = zoomed[0];
   let inWorld = true;
-  for (const e of entities) {
+  for (const e of pictures) {
     if (inWorld && e.fixed) {
       inWorld = false;
       onScreen();
