@@ -1,7 +1,8 @@
 # The new look for Smolony: all pictures
 
 Every unit, action, building and button of Smolony, drawn from our own 3D models. Nothing was
-downloaded or copied. The real game in `games/smolony` is unchanged: moving it to these pictures comes next.
+downloaded or copied. `games/smolony` has its own copies of the images, `art.lua`, `land.lua` and `pictures.lua`.
+This scene stays, to look at every picture and action in one place.
 
 ![A town](shots/town.jpg)
 ![A battle](shots/battle.jpg)

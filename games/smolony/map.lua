@@ -5,12 +5,13 @@ local abs, floor, max, min, sqrt = math.abs, math.floor, math.max, math.min, mat
 -- The map is a grid of cells with a solid border. A cell is one number, so that
 -- its neighbours are cell - 1, cell + 1, cell - STRIDE and cell + STRIDE.
 
-local CELL, COLS, ROWS, TOP = 10, 64, 29, 16
+local CELL, COLS, ROWS = 10, 120, 100
+local WIDTH, HEIGHT = COLS * CELL, ROWS * CELL
 local STRIDE = COLS + 2
 local CELLS = STRIDE * (ROWS + 2)
 local OPEN, SOLID = 1000000, 2000000
-local LEFT_EDGE, RIGHT_EDGE = 4, COLS * CELL - 4
-local TOP_EDGE, BOTTOM_EDGE = TOP + 4, TOP + ROWS * CELL - 4
+local LEFT_EDGE, RIGHT_EDGE = 4, WIDTH - 4
+local TOP_EDGE, BOTTOM_EDGE = 4, HEIGHT - 4
 
 local ground = {}        -- OPEN or SOLID for each cell
 local map_version = 0    -- goes up when `ground` changes, so that old paths are redone
@@ -18,12 +19,12 @@ local map_version = 0    -- goes up when `ground` changes, so that old paths are
 local function cell_of(column, row) return row * STRIDE + column + 1 end
 
 local function cell_at(x, y)
-  return ((y - TOP) // CELL + 1) * STRIDE + x // CELL + 2
+  return (y // CELL + 1) * STRIDE + x // CELL + 2
 end
 
 local function cell_center(cell)
   cell = cell - 1
-  return (cell % STRIDE - 1) * CELL + CELL / 2, TOP + (cell // STRIDE - 1) * CELL + CELL / 2
+  return (cell % STRIDE - 1) * CELL + CELL / 2, (cell // STRIDE - 1) * CELL + CELL / 2
 end
 
 local function clear_ground()
@@ -159,7 +160,7 @@ local function field_to(goal)
   return field.steps
 end
 
-local SIGHT_LINE = 160   -- longer straight lines are not looked for
+local SIGHT_LINE = 220   -- longer straight lines are not looked for
 local HALF = 3.5         -- half the width of a unit, for walls
 
 -- Can a unit walk straight from one position to near another?
@@ -201,7 +202,7 @@ local function read_state()
 end
 
 return {
-  CELL = CELL, COLS = COLS, ROWS = ROWS, TOP = TOP, STRIDE = STRIDE, CELLS = CELLS, OPEN = OPEN,
+  CELL = CELL, COLS = COLS, ROWS = ROWS, WIDTH = WIDTH, HEIGHT = HEIGHT, STRIDE = STRIDE, CELLS = CELLS, OPEN = OPEN,
   SOLID = SOLID, LEFT_EDGE = LEFT_EDGE, RIGHT_EDGE = RIGHT_EDGE, TOP_EDGE = TOP_EDGE,
   BOTTOM_EDGE = BOTTOM_EDGE, ground = ground, cell_at = cell_at, cell_center = cell_center,
   clear_ground = clear_ground, set_ground = set_ground, box_is_open = box_is_open,

@@ -7,15 +7,17 @@ local Colony = require("colony")
 local Orders = require("orders")
 local Buildings = require("buildings")
 local Shipments = require("shipments")
+local View = require("view")
 local abs, floor, max, min = math.abs, math.floor, math.max, math.min
 local BUILDINGS, CARDS, CHARTERS, CHARTER_ORDER, COVER, GIVE_UP =
   Rules.BUILDINGS, Rules.CARDS, Rules.CHARTERS, Rules.CHARTER_ORDER, Rules.COVER, Rules.GIVE_UP
-local GOODS, MOST_PEOPLE, PLAYER, RIVAL, SECOND, TEAM_NAMES =
-  Rules.GOODS, Rules.MOST_PEOPLE, Rules.PLAYER, Rules.RIVAL, Rules.SECOND, Rules.TEAM_NAMES
+local GOODS, MOST_PEOPLE, PLAYER, RIVAL, SECOND, TEAM_COLORS =
+  Rules.GOODS, Rules.MOST_PEOPLE, Rules.PLAYER, Rules.RIVAL, Rules.SECOND, Rules.TEAM_COLORS
 local TOWNSHIP, UNITS, UNIT_ORDER = Rules.TOWNSHIP, Rules.UNITS, Rules.UNIT_ORDER
-local CELL, COLS, ROWS, TOP, thing_by_id = Map.CELL, Map.COLS, Map.ROWS, Map.TOP, Map.thing_by_id
-local GROUND, OVER_MAP, PICTURES, RINGS, looks =
-  Looks.GROUND, Looks.OVER_MAP, Looks.PICTURES, Looks.RINGS, Looks.looks
+local BAR, BAR_TOP, BUTTON_H, BUTTON_W, BUTTON_Y =
+  Rules.BAR, Rules.BAR_TOP, Rules.BUTTON_H, Rules.BUTTON_W, Rules.BUTTON_Y
+local CELL, COLS, ROWS, thing_by_id = Map.CELL, Map.COLS, Map.ROWS, Map.thing_by_id
+local OVER_MAP, RINGS, art, looks = Looks.OVER_MAP, Looks.RINGS, require("art"), Looks.looks
 local can_pay, nearest, population, say = Colony.can_pay, Colony.nearest, Colony.population, Colony.say
 local give, go_to, retreat, workers_of = Orders.give, Orders.go_to, Orders.retreat, Orders.workers_of
 local advance, can_advance, can_build, can_place, start_building, train =
@@ -23,41 +25,38 @@ local advance, can_advance, can_build, can_place, start_building, train =
 local points_needed, take_card = Shipments.points_needed, Shipments.take_card
 
 -- The bar on top shows the stock. Below the map are a line of text and ten buttons.
--- A press that starts on the map selects, orders or places, on release. There is no
--- hover and no right-click, so everything is a tap or a drag.
+-- A press that starts on the map selects, orders or places, on release. A drag moves the
+-- view, or draws a box once BOX was tapped. There is no hover and no right-click, so
+-- everything is a tap or a drag.
 
-local BAR = TOP + ROWS * CELL            -- where the lower bar starts
-local BUTTON_Y, BUTTON_W, BUTTON_H = BAR + 16, 64, 36
 local DRAG = 7                           -- a press that moves further is a drag
-local TAP_REACH = 10                     -- how far off a unit a tap may be
 local DOUBLE_TAP = 24
 local BUILD_ORDER = { "house", "barracks", "farm" }
 
-local PANEL = 1000                       -- the layer of the bars. What is on them goes above
+local PANEL = 2000                       -- the layer of the bars. What is on them goes above
 local INK, FAINT, PAPER_INK = "#f7eed6", "#a89c82", "#3a2614"
 
 local function label(name, x, y, w, h, color, layer)
-  return create(name, { x = x, y = y, w = w, h = h, color = color, text = " ", layer = layer or PANEL + 4 })
+  return create(name, { x = x, y = y, w = w, h = h, color = color, text = " ", layer = layer or PANEL + 4, fixed = true })
 end
 local function picture(name, sprite, x, y, w, h, layer)
-  return create(name, { x = x, y = y, w = w, h = h, sprite = sprite, layer = layer })
+  return create(name, { x = x, y = y, w = w, h = h, sprite = sprite, layer = layer, fixed = true })
 end
 
-picture("a_ground", "grass", 0, 0, screen.w, screen.h, GROUND)
-picture("a_top", "board", 0, 0, screen.w, TOP, PANEL)
+picture("a_top", "board", 0, 0, screen.w, BAR_TOP, PANEL)
 picture("a_low", "board", 0, BAR, screen.w, screen.h - BAR, PANEL)
-for i, y in ipairs({ TOP - 1, BAR }) do
-  create("a_line" .. i, { x = 0, y = y, w = screen.w, h = 1, color = "#c79a4b", layer = PANEL + 1 })
+for i, y in ipairs({ BAR_TOP - 1, BAR }) do
+  create("a_line" .. i, { x = 0, y = y, w = screen.w, h = 1, color = "#c79a4b", layer = PANEL + 1, fixed = true })
 end
-create("h_barback", { x = 510, y = 4, w = 122, h = 8, color = "#1a120b", layer = PANEL + 1 })
-create("h_bar", { x = 511, y = 5, w = 0, h = 6, color = "#5f9be8", layer = PANEL + 2 })
+create("h_barback", { x = 510, y = 4, w = 122, h = 8, color = "#1a120b", layer = PANEL + 1, fixed = true })
+create("h_bar", { x = 511, y = 5, w = 0, h = 6, color = "#5f9be8", layer = PANEL + 2, fixed = true })
 local box_edges = {}
 for i = 1, 4 do
-  box_edges[i] = create("h_box" .. i, { x = 0, y = 0, w = 0, h = 0, color = "#ffffff", visible = false, layer = OVER_MAP + 1 })
+  box_edges[i] = create("h_box" .. i, { x = 0, y = 0, w = 0, h = 0, color = "#ffffff", visible = false, layer = OVER_MAP + 1, fixed = true })
 end
 local plot = create("h_plot", { x = 0, y = 0, w = 0, h = 0, sprite = "plot", visible = false, layer = OVER_MAP })
-local ghost = create("h_ghost", { x = 0, y = 0, w = 0, h = 0, sprite = "house_blue", visible = false, layer = OVER_MAP + 1 })
-local mark = create("h_mark", { x = 0, y = 0, w = 16, h = 8, sprite = "ring", visible = false, layer = RINGS })
+local ghost = create("h_ghost", { x = 0, y = 0, w = 0, h = 0, sprite = "house", visible = false, layer = OVER_MAP + 1, color = TEAM_COLORS[PLAYER] })
+local mark = create("h_mark", { x = 0, y = 0, w = art.ring.w, h = art.ring.h, sprite = "ring", visible = false, layer = RINGS })
 local top_labels = {
   food = label("u_food", 20, 3, 44, 10, INK),
   wood = label("u_wood", 86, 3, 44, 10, INK),
@@ -67,15 +66,19 @@ local top_labels = {
   points = label("u_points", 416, 3, 90, 9, "#a9cbff"),
 }
 for i, name in ipairs({ "food", "wood", "gold", "people" }) do
-  picture("u_good" .. i, "good_" .. name, i * 66 - 62, 0, 16, 16, PANEL + 2)
+  if name == "people" then
+    picture("u_good" .. i, "icon_settler", i * 66 - 61, 0, 13.3, 16, PANEL + 2).color = TEAM_COLORS[PLAYER]
+  else
+    picture("u_good" .. i, "good_" .. name, i * 66 - 62, 0, 16, 16, PANEL + 2)
+  end
 end
-local countdown_back = picture("h_countdown", "board", 150, TOP + 4, 340, 16, PANEL)
-local countdown = label("u_countdown", 156, TOP + 7, 328, 10, "#ffd977")
+local countdown_back = picture("h_countdown", "board", 150, BAR_TOP + 4, 340, 16, PANEL)
+local countdown = label("u_countdown", 156, BAR_TOP + 7, 328, 10, "#ffd977")
 local message = label("u_message", 4, BAR + 3, screen.w - 8, 10, INK)
-local paper = picture("y_paper", "scroll", 110, 66, 420, 200, PANEL + 10)
-local big = label("z_big", 150, 82, 340, 42, PAPER_INK, PANEL + 11)
+local paper = picture("y_paper", "scroll", 110, 66, 420, 200, PANEL + 30)
+local big = label("z_big", 150, 82, 340, 42, PAPER_INK, PANEL + 31)
 local lines = {}
-for i = 1, 4 do lines[i] = label("z_line" .. i, 136, 118 + i * 24, 368, 13, PAPER_INK, PANEL + 11) end
+for i = 1, 4 do lines[i] = label("z_line" .. i, 136, 118 + i * 24, 368, 13, PAPER_INK, PANEL + 31) end
 
 local buttons = {}
 for i = 1, 10 do
@@ -86,6 +89,20 @@ for i = 1, 10 do
     title = label("u_title" .. i, x + 3, BUTTON_Y + 26, BUTTON_W - 10, 8, INK),
     note = label("u_note" .. i, x + 24, BUTTON_Y + 5, 33, 8, FAINT),
     more = label("u_more" .. i, x + 24, BUTTON_Y + 14, 33, 8, FAINT),
+  }
+end
+
+for _, button in ipairs(buttons) do button.icon.color = TEAM_COLORS[PLAYER] end
+
+-- Two small buttons at the right edge of the map. BOX makes the next drag a box around units.
+local side_buttons = {}
+for i, name in ipairs({ "box", "zoom" }) do
+  local y = BAR - 2 - (3 - i) * 28
+  side_buttons[name] = {
+    x = 592, y = y, w = 44, h = 26,
+    back = picture("n_button" .. i, "button", 592, y, 44, 26, PANEL + 2),
+    title = label("u_side" .. i, 594, y + 5, 40, 8, INK),
+    note = label("u_sidenote" .. i, 594, y + 14, 40, 7, FAINT),
   }
 end
 
@@ -118,7 +135,9 @@ local function draw_selection()
       for _, id in ipairs(state.selected) do wanted = wanted or id == unit.id end
     end
     if wanted and not look.ring then
-      look.ring = picture("d" .. unit.id, "ring", unit.x - 8, unit.y - 5, 16, 8, RINGS)
+      look.ring = create("d" .. unit.id, {
+        x = unit.x - art.ring.x, y = unit.y - art.ring.y, w = art.ring.w, h = art.ring.h, sprite = "ring", layer = RINGS,
+      })
     elseif look.ring and not wanted then
       remove(look.ring)
       look.ring = nil
@@ -127,8 +146,8 @@ local function draw_selection()
   for _, building in ipairs(state.buildings) do
     local look, wanted = looks[building.id], building.id == state.building
     if wanted and not look.ring then
-      local size = building.columns * CELL + 20
-      look.ring = picture("d" .. building.id, "plot", building.x - size / 2, building.y - size / 2, size, size, RINGS)
+      local w, h = building.columns * CELL + 20, building.rows * CELL + 20
+      look.ring = create("d" .. building.id, { x = building.x - w / 2, y = building.y - h / 2, w = w, h = h, sprite = "plot", layer = RINGS })
     elseif look.ring and not wanted then
       remove(look.ring)
       look.ring = nil
@@ -152,25 +171,31 @@ local function select_kind(accept)
 end
 
 local function show_mark(x, y, danger)
-  mark.x, mark.y, mark.frame, mark.visible = x - 8, y - 4, danger and 1 or 0, true
+  mark.x, mark.y, mark.frame, mark.visible = x - art.ring.x, y - art.ring.y, danger and 1 or 0, true
   state.mark_until = state.tick + 20
 end
 
--- What is at x, y: things that contain it first, then units near it.
+-- What is at x, y. People stand in front of buildings and trees, and all of them are higher
+-- than the ground they stand on. Of a unit and a thing it takes the one whose middle is
+-- closer, then what is near, and at last what looks as if it were there.
+local SPRITES = { wood = "woods", food = "berries" }
+local BODY = 8           -- the middle of a unit is this far above its feet
 local function thing_at(x, y)
-  local function inside(margin)
+  local function inside(margin, up)
     for _, list in ipairs({ state.buildings, state.nodes }) do
       for _, thing in ipairs(list) do
-        if abs(x - thing.x) <= thing.columns * CELL / 2 + margin
-          and abs(y - thing.y) <= thing.rows * CELL / 2 + margin then return thing end
+        if abs(x - thing.x) <= thing.columns * CELL / 2 + margin and y <= thing.y + thing.rows * CELL / 2 + margin
+          and y >= thing.y - thing.rows * CELL / 2 - margin - (up and art[SPRITES[thing.kind] or thing.kind].y * 0.6 or 0) then return thing end
       end
     end
   end
-  local thing = inside(0)
-  if thing then return thing end
-  local unit = nearest(state.units, x, y, function() return true end)
-  if unit and abs(unit.x - x) <= TAP_REACH and abs(unit.y - y) <= TAP_REACH then return unit end
-  return inside(4)
+  local thing = inside(-4)
+  local unit = nearest(state.units, x, y + BODY, function() return true end)
+  if thing and (not unit or abs(unit.x - x) > 7 or (thing.x - x) ^ 2 + (thing.y - y) ^ 2 <= (unit.x - x) ^ 2 + (unit.y - BODY - y) ^ 2) then
+    return thing
+  end
+  if unit and abs(unit.x - x) <= 10 and abs(unit.y - BODY - y) <= 12 then return unit end
+  return inside(4) or inside(0, true)
 end
 
 local function tap_map(x, y)
@@ -227,7 +252,7 @@ end
 local function drag_box(x1, y1, x2, y2)
   local left, right, up, down = min(x1, x2), max(x1, x2), min(y1, y2), max(y1, y2)
   local function inside(unit)
-    return unit.x > left - 4 and unit.x < right + 4 and unit.y > up - 4 and unit.y < down + 4
+    return unit.x > left - 4 and unit.x < right + 4 and unit.y - BODY > up - 8 and unit.y - BODY < down + 8
   end
   -- An army is what one usually wants. Settlers are chosen only if they are alone.
   if select_kind(function(unit) return unit.kind ~= "settler" and inside(unit) end) == 0 then
@@ -237,10 +262,10 @@ end
 
 -- The box of a building held at x, y.
 local function box_under(kind, x, y)
-  local size = BUILDINGS[kind].size
-  local column = floor((x - size * CELL / 2) / CELL + 0.5) + 1
-  local row = floor((y - TOP - size * CELL / 2) / CELL + 0.5) + 1
-  return max(1, min(COLS - size + 1, column)), max(1, min(ROWS - size + 1, row))
+  local columns, rows = BUILDINGS[kind].columns, BUILDINGS[kind].rows
+  local column = floor((x - columns * CELL / 2) / CELL + 0.5) + 1
+  local row = floor((y - rows * CELL / 2) / CELL + 0.5) + 1
+  return max(1, min(COLS - columns + 1, column)), max(1, min(ROWS - rows + 1, row))
 end
 
 local function place_at(x, y)
@@ -284,14 +309,25 @@ local function start_placing(kind)
   if ok then state.placing = kind else say(why) end
 end
 
+-- Selects them. If they are selected already, the view goes there.
+local function select_or_find(accept)
+  local before = table.concat(state.selected, " ")
+  local count = select_kind(accept)
+  if count > 0 and table.concat(state.selected, " ") == before then
+    local first = thing_by_id[state.selected[1]]
+    View.look_at(first.x, first.y)
+  end
+  return count
+end
+
 local function select_army()
   state.placing = nil
-  if select_kind(function(unit) return unit.kind ~= "settler" end) == 0 then say("You have no soldiers yet.") end
+  if select_or_find(function(unit) return unit.kind ~= "settler" end) == 0 then say("You have no soldiers yet.") end
 end
 
 local function select_idle()
   state.placing = nil
-  if select_kind(function(unit) return unit.kind == "settler" and unit.order == "idle" end) == 0 then
+  if select_or_find(function(unit) return unit.kind == "settler" and unit.order == "idle" end) == 0 then
     say("Every settler is busy.")
   end
 end
@@ -441,8 +477,9 @@ local function describe_selection()
     return "A Township has room for " .. MOST_PEOPLE .. " people and can build farms. It costs " .. TOWNSHIP.cost.food .. " food, "
       .. TOWNSHIP.cost.gold .. " gold and " .. TOWNSHIP.time // SECOND .. " s without new settlers."
   end
+  if state.boxing then return "Drag a box around units to select them." end
   if state.placing then
-    return "Press on the map to aim, and let go to build the " .. BUILDINGS[state.placing].name .. "."
+    return "Press on the land to aim, and let go to build the " .. BUILDINGS[state.placing].name .. "."
   end
   local building = state.building and thing_by_id[state.building]
   if building then
@@ -469,7 +506,7 @@ local function describe_selection()
       end
     end
     if idle > 0 then return "Settlers with nothing to do: " .. idle .. ". Tap one, or IDLE, then tap berries, trees or gold." end
-    return "Tap or drag a box around units to select them."
+    return "Tap a unit to select it, or BOX for many. Drag the land to look around."
   end
   local text = table.concat(parts, ", "):gsub("pikemans", "pikemen")
   return text .. (count.settler and ": tap berries, trees or gold to gather." or ": tap where to march or whom to attack.")
@@ -536,34 +573,35 @@ local function draw()
     set(button.note, "text", item and item.note ~= "" and item.note or " ")
     set(button.more, "text", item and item.more or " ")
   end
-  for _, building in ipairs(state.buildings) do
-    local look = looks[building.id]
-    for i = 1, 3 do
-      if look["fire" .. i] then look["fire" .. i].frame = (state.tick // 6 + i * 2) % 6 end
-    end
+  set(side_buttons.box.back, "frame", state.boxing and 1 or 0)
+  set(side_buttons.box.title, "text", state.boxing and "CANCEL" or "BOX")
+  set(side_buttons.box.note, "text", "select")
+  set(side_buttons.zoom.title, "text", "ZOOM")
+  set(side_buttons.zoom.note, "text", ({ "middle", "near", "far" })[state.view.zoom])
+end
+
+-- x, y is on the screen.
+local function draw_box(x, y)
+  local press = state.press
+  local left, up, w, h = min(x, press.x), min(y, press.y), abs(x - press.x), abs(y - press.y)
+  for i, edge in ipairs(box_edges) do
+    edge.visible = true
+    edge.x, edge.y = i == 2 and left + w or left, i == 4 and up + h or up
+    edge.w, edge.h = i <= 2 and 1 or w, i <= 2 and h or 1
   end
 end
 
-local function draw_drag(x, y)
-  local press = state.press
-  for _, edge in ipairs(box_edges) do edge.visible = press.dragged == true and not state.placing end
-  if state.placing then
-    local size = BUILDINGS[state.placing].size
-    local column, row = box_under(state.placing, x, y)
-    local picture = PICTURES[state.placing]
-    local left, up = (column - 1) * CELL, TOP + (row - 1) * CELL
-    plot.x, plot.y, plot.w, plot.h, plot.visible = left, up, size * CELL, size * CELL, true
-    plot.frame = can_place(state.placing, column, row) and 0 or 1
-    ghost.sprite, ghost.frame = state.placing .. "_" .. TEAM_NAMES[PLAYER], 2
-    ghost.x, ghost.y, ghost.visible = left - picture.left, up - picture.up, plot.frame == 0
-    ghost.w, ghost.h = picture.w, picture.h
-  elseif press.dragged then
-    local left, up, w, h = min(x, press.x), min(y, press.y), abs(x - press.x), abs(y - press.y)
-    for i, edge in ipairs(box_edges) do
-      edge.x, edge.y = i == 2 and left + w or left, i == 4 and up + h or up
-      edge.w, edge.h = i <= 2 and 1 or w, i <= 2 and h or 1
-    end
-  end
+-- The building that is aimed, at a place on the map.
+local function draw_ghost(x, y)
+  local kind = state.placing
+  local column, row = box_under(kind, x, y)
+  local rule, a = BUILDINGS[kind], art[kind]
+  local left, up = (column - 1) * CELL, (row - 1) * CELL
+  plot.x, plot.y, plot.w, plot.h, plot.visible = left, up, rule.columns * CELL, rule.rows * CELL, true
+  plot.frame = can_place(kind, column, row) and 0 or 1
+  ghost.sprite, ghost.frame = kind, 2
+  ghost.x, ghost.y = left + rule.columns * CELL / 2 - a.x, up + rule.rows * CELL / 2 - a.y
+  ghost.w, ghost.h, ghost.visible = a.w, a.h, plot.frame == 0
 end
 
 local function hide_drag()
@@ -571,38 +609,85 @@ local function hide_drag()
   ghost.visible, plot.visible = false, false
 end
 
--- Follows the finger or the mouse. All that counts happens when it lets go.
+local function side_button_at(x, y)
+  for name, button in pairs(side_buttons) do
+    -- The gaps around them belong to them too.
+    if x >= button.x - 4 and y >= button.y - 2 and y < button.y + button.h then return name end
+  end
+end
+
+-- What a press at x, y is on.
+local function area_at(x, y)
+  if y >= BAR then return y >= BUTTON_Y - 4 and "buttons" or "message" end
+  if y < BAR_TOP then return "top" end
+  if View.on_small_map(x, y) then return "small map" end
+  return side_button_at(x, y) or x >= side_buttons.zoom.x - 4 and y >= side_buttons.zoom.y and "gap" or "map"
+end
+
+-- While it is held.
+local function hold(press, x, y)
+  if abs(x - press.x) > DRAG or abs(y - press.y) > DRAG then press.dragged = true end
+  if press.area == "small map" then
+    View.look_at(View.from_small_map(x, y))
+  elseif press.area == "map" and state.placing then
+    View.follow_edge(x, y)
+    draw_ghost(View.to_map(x, y))
+  elseif press.area == "map" and state.boxing then
+    if press.dragged then draw_box(x, y) end
+  elseif press.area == "map" and press.dragged then
+    View.shift(press.last_x - x, press.last_y - y)
+  end
+  press.last_x, press.last_y = x, y
+end
+
+-- All that counts happens when the finger or the mouse button goes up.
+local function let_go(press)
+  local x, y = press.last_x, press.last_y
+  if press.area == "map" then
+    if state.placing then
+      place_at(View.to_map(x, y))
+    elseif state.boxing and press.dragged then
+      local x1, y1 = View.to_map(press.x, press.y)
+      local x2, y2 = View.to_map(x, y)
+      drag_box(x1, y1, x2, y2)
+      state.boxing = nil
+    elseif not press.dragged then
+      tap_map(press.map_x, press.map_y)
+    end
+  elseif press.area == "message" then
+    local place = state.tick < state.message_until and state.message_place
+    if place and y >= BAR then View.look_at(place.x, place.y) end
+  elseif press.area == "buttons" and y >= BAR then
+    local list = menu()
+    local button = button_at(list, x)
+    if button and button == button_at(list, press.x) then
+      state.boxing = nil
+      button.run()
+    end
+  elseif press.area == "box" and side_button_at(x, y) == "box" then
+    state.boxing, state.placing = not state.boxing or nil, nil
+  elseif press.area == "zoom" and side_button_at(x, y) == "zoom" then
+    View.change_zoom()
+  end
+end
+
 local function read_pointer()
   local x, y = input.pointer()
   local press = state.press
   if x then
     if not press then
-      press = { x = x, y = y, on_map = y >= TOP and y < BAR }
+      press = { x = x, y = y, last_x = x, last_y = y, area = area_at(x, y) }
+      press.map_x, press.map_y = View.to_map(x, y)
       state.press = press
     end
-    y = press.on_map and max(TOP, min(BAR - 1, y)) or y
-    press.last_x, press.last_y = max(0, min(screen.w - 1, x)), y
-    if abs(x - press.x) > DRAG or abs(y - press.y) > DRAG then press.dragged = true end
-    if press.on_map then draw_drag(press.last_x, y) end
-    return
+    if press.area == "map" then y = max(BAR_TOP, min(BAR - 1, y)) end
+    hold(press, max(0, min(screen.w - 1, x)), y)
+  elseif press then
+    state.press = nil
+    hide_drag()
+    let_go(press)
+    draw()
   end
-  if not press then return end
-  state.press = nil
-  hide_drag()
-  if press.on_map then
-    if state.placing then
-      place_at(press.last_x, press.last_y)
-    elseif press.dragged then
-      drag_box(press.x, press.y, press.last_x, press.last_y)
-    else
-      tap_map(press.x, press.y)
-    end
-  elseif press.y >= BUTTON_Y - 4 and press.last_y >= BAR then
-    local list = menu()
-    local button = button_at(list, press.last_x)
-    if button and button == button_at(list, press.x) then button.run() end
-  end
-  draw()
 end
 
 local function show_words(title, ...)
@@ -616,7 +701,6 @@ local function show_words(title, ...)
 end
 
 return {
-  BUTTON_Y = BUTTON_Y, BUTTON_W = BUTTON_W, BUTTON_H = BUTTON_H, mark = mark,
-  select_army = select_army, select_idle = select_idle, clock = clock, draw = draw, hide_drag = hide_drag,
+  mark = mark,  select_army = select_army, select_idle = select_idle, clock = clock, draw = draw, hide_drag = hide_drag,
   read_pointer = read_pointer, show_words = show_words,
 }

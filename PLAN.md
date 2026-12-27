@@ -96,22 +96,20 @@ engine was not changed for it. Speed is not the problem: 60 units crossing the m
 3. **Text is above every rectangle,** so no panel can cover the map.
 4. **No pathfinding, and nothing keeps units apart.** This took about 250 lines of Lua and
    hid the worst bug.
-5. **Only rectangles, and no groups.** Units differ by a letter, and each is 2 to 4
-   entities moved by hand.
+5. Done: pictures. People, buildings and land are drawn from our own 3D models.
 6. The browser always starts with seed 1.
 7. No hover or right-click.
 8. The tools do not show time or work per tick.
 9. A failed test shows only the first 1,000 characters of `state`.
 10. No sound.
-11. No camera. One screen was enough so far.
+11. Done: a camera. The map is now 1200 by 1000, about six screens when zoomed out, with a small map in a corner.
 
 The first two come first for the next version, because everything else builds on them.
 The benchmark pilot does not hold them up: it runs in its own checkout, with the engine
 pinned there. A benchmark run on `main` would refuse to start once the engine changes.
 
-**Next, on the way to a deeper game:** sprites, draw layers and tiled ground, then Smolony
-redrawn with them. After that games in several files, a simulated player in the tools, a
-camera with a larger map, and sound. The deeper rules are designed separately.
+**Next, on the way to a deeper game:** a river, and sound. The deeper rules are designed
+separately.
 
 How the game was measured: [experiments/smolony](experiments/smolony/README.md).
 
