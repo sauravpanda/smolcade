@@ -1,0 +1,110 @@
+-- All numbers of the rules. What changes during play is in `state`.
+
+-- Times are in ticks, 60 per second. Speeds are in pixels per tick.
+
+local PLAYER, RIVAL = 1, 2
+local SECOND = 60
+local GOODS = { "food", "wood", "gold" }
+local START = { food = 200, wood = 150, gold = 50 }
+local START_SETTLERS = 5
+local LANDING_PEOPLE, MOST_PEOPLE = 22, 30 -- before and after the charter, however many houses there are
+
+-- `strong` multiplies the damage against a kind of unit, or against any building.
+local UNITS = {
+  settler = {
+    name = "settler", cost = { food = 50 }, time = 16 * SECOND,
+    health = 60, speed = 0.6, damage = 4, reload = 90, range = 11, sight = 0, strong = {},
+  },
+  musketeer = {
+    name = "musketeer", cost = { food = 50, gold = 30 }, time = 20 * SECOND,
+    health = 100, speed = 0.6, damage = 12, reload = 90, range = 62, sight = 90,
+    strong = { pikeman = 2, building = 0.8 },
+  },
+  pikeman = {
+    name = "pikeman", cost = { food = 45, wood = 30 }, time = 18 * SECOND,
+    health = 120, speed = 0.65, damage = 12, reload = 60, range = 13, sight = 80,
+    strong = { cavalry = 2.5, building = 1.6 },
+  },
+  cavalry = {
+    name = "cavalry", cost = { food = 70, gold = 50 }, time = 26 * SECOND,
+    health = 170, speed = 1.1, damage = 16, reload = 60, range = 13, sight = 90,
+    strong = { musketeer = 1.8, settler = 1.5, building = 0.8 },
+  },
+}
+local UNIT_ORDER = { "settler", "musketeer", "pikeman", "cavalry" }
+local SOLDIERS = { "musketeer", "pikeman", "cavalry" }
+
+-- `houses` is how many people a building makes room for. `size` is in cells.
+-- `gives` is what up to `workers` settlers get from it, one piece each in `pace` ticks.
+-- `most` is how many a colony may have, and `charter` that it must be a Township first.
+local BUILDINGS = {
+  town = { name = "town center", size = 4, health = 6500, houses = 10, trains = { "settler" } },
+  house = { name = "house", size = 2, health = 600, houses = 5, cost = { wood = 60 }, time = 15 * SECOND, trains = {} },
+  barracks = { name = "barracks", size = 3, health = 1400, houses = 0, cost = { wood = 120 }, time = 25 * SECOND, trains = SOLDIERS },
+  farm = {
+    name = "farm", size = 3, health = 500, houses = 0, cost = { wood = 80 }, time = 20 * SECOND, trains = {},
+    gives = "food", workers = 3, pace = 140, most = 3, charter = true,
+  },
+}
+local LONGEST_QUEUE = 5
+-- Until SIEGE_TIME units do only this share of their damage to buildings. From then on they
+-- do all of it, and SIEGE_GROWTH times as much again with every minute.
+local EARLY_SHARE, SIEGE_TIME, SIEGE_GROWTH = 0.5, 9 * 60 * SECOND, 4
+-- Settlers within `home` of their town center take cover when an enemy soldier is within
+-- `danger`, until none is within `clear`. They cannot be hurt and do not work, and each
+-- makes the town center shoot faster by `gun`.
+local COVER = { home = 160, danger = 80, clear = 120, gun = 0.15, ends = 9 * 60 * SECOND }
+-- A colony gives up when it has had fewer than `share` of the other's people for `time`.
+local GIVE_UP = {
+  time = 45 * SECOND,
+  { from = 9 * 60 * SECOND + 15 * SECOND, share = 1 / 3 },
+  { from = 12 * 60 * SECOND, share = 1 / 2 },
+}
+-- Becoming a Township costs this, and for `time` the town center trains nothing. It brings
+-- farms, more people, and one of two advantages for good.
+local TOWNSHIP = { cost = { food = 350, gold = 150 }, time = 45 * SECOND }
+local CHARTERS = {
+  growers = { name = "GROWERS", text = "settlers gather 20% faster", lines = { "settlers gather", "20% faster" }, gathering = 1.2 },
+  militia = { name = "MILITIA", text = "soldiers have 8% more health", lines = { "soldiers have", "8% more health" }, health = 1.08 },
+}
+local CHARTER_ORDER = { "growers", "militia" }
+local GUN = { range = 105, damage = 20, reload = 45 } -- the town center shoots
+
+-- `pace` is how long a settler takes for one piece. Resources away from the towns hold `far`.
+local NODES = {
+  food = { name = "berries", pace = 110, amount = 450, far = 1400 },
+  wood = { name = "trees", pace = 110, amount = 700, far = 1400 },
+  gold = { name = "gold", pace = 130, amount = 700, far = 1400 },
+}
+local FORAGE_EVERY = 2 * SECOND -- each town center finds one food this often, so nobody is stuck for ever
+
+-- Experience: one point for each piece gathered, plus this share of the cost of
+-- what a colony builds, destroys or loses, in points per piece.
+local BUILD_POINTS, FIGHT_POINTS = 1, 1
+local FIRST_SHIPMENT, NEXT_SHIPMENT = 500, 250  -- points for the first, and more for each next one
+local SHIP_TIME = 8 * SECOND
+local CARDS = {
+  { name = "300 FOOD", goods = { food = 300 } },
+  { name = "300 WOOD", goods = { wood = 300 } },
+  { name = "250 GOLD", goods = { gold = 250 } },
+  { name = "3 SETTLERS", units = { "settler", "settler", "settler" }, last = 4 },
+  { name = "3 MUSKETEERS", units = { "musketeer", "musketeer", "musketeer" } },
+  { name = "3 PIKEMEN", units = { "pikeman", "pikeman", "pikeman" } },
+  { name = "2 CAVALRY", units = { "cavalry", "cavalry" } },
+  { name = "500 FOOD, 200 GOLD", goods = { food = 500, gold = 200 }, first = 4 },
+  { name = "5 PIKEMEN", units = { "pikeman", "pikeman", "pikeman", "pikeman", "pikeman" }, first = 4 },
+  { name = "4 CAVALRY", units = { "cavalry", "cavalry", "cavalry", "cavalry" }, first = 5 },
+}
+
+local TEAM_NAMES = { "blue", "red" } -- as the pictures are called
+
+return {
+  PLAYER = PLAYER, RIVAL = RIVAL, SECOND = SECOND, GOODS = GOODS, START = START,
+  START_SETTLERS = START_SETTLERS, LANDING_PEOPLE = LANDING_PEOPLE, MOST_PEOPLE = MOST_PEOPLE,
+  UNITS = UNITS, UNIT_ORDER = UNIT_ORDER, SOLDIERS = SOLDIERS, BUILDINGS = BUILDINGS,
+  LONGEST_QUEUE = LONGEST_QUEUE, EARLY_SHARE = EARLY_SHARE, SIEGE_TIME = SIEGE_TIME,
+  SIEGE_GROWTH = SIEGE_GROWTH, COVER = COVER, GIVE_UP = GIVE_UP, TOWNSHIP = TOWNSHIP, CHARTERS = CHARTERS,
+  CHARTER_ORDER = CHARTER_ORDER, GUN = GUN, NODES = NODES, FORAGE_EVERY = FORAGE_EVERY,
+  BUILD_POINTS = BUILD_POINTS, FIGHT_POINTS = FIGHT_POINTS, FIRST_SHIPMENT = FIRST_SHIPMENT,
+  NEXT_SHIPMENT = NEXT_SHIPMENT, SHIP_TIME = SHIP_TIME, CARDS = CARDS, TEAM_NAMES = TEAM_NAMES,
+}

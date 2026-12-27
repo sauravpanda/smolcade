@@ -90,10 +90,9 @@ If neither holds, change the design before adding features.
 engine was not changed for it. Speed is not the problem: 60 units crossing the map take
 0.4 ms of a 16.7 ms tick in the browser. These gaps hurt, worst first:
 
-1. **A game is one file, and Lua allows 200 local names in it.** Smolony hit that limit.
-   A deeper version needs several files.
-2. **No simulated player in the tools.** `sim --input` is fixed beforehand and `test`
-   always uses seed 1, so balance needed a script of its own.
+1. Done: a game can have several files. Smolony hit the limit of 200 local names in one,
+   and now has twelve.
+2. Done: `sim --player` lets a script play. Balance is measured with it.
 3. **Text is above every rectangle,** so no panel can cover the map.
 4. **No pathfinding, and nothing keeps units apart.** This took about 250 lines of Lua and
    hid the worst bug.

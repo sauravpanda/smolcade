@@ -48,16 +48,18 @@ soldiers, so its side of the charter numbers also shows who was ahead.
 A simulated player shows length, balance and errors. It cannot show whether the game is
 fun or easy to understand.
 
-`matches.mjs` runs 3 matches at once, and leaves a game folder for each player in
-`target/smolony/`.
+`matches.mjs` runs 3 matches at once. Each is `smolcade sim games/smolony --player player.lua --skill
+quick`, and the first lines of `player.lua` show how to play one alone.
 
 The pictures in `games/smolony/art.png` come from two free packs, named in `games/smolony/ART.md`.
 With both in one folder, this puts them in one image and lists them in `game.json`:
 
     python3 experiments/smolony/art/pack.py <folder>
 
-To time these, or `crowd.lua` (60 units crossing the map):
+To time a match:
 
-    cargo run --release --manifest-path experiments/smolony/ticktime/Cargo.toml -- target/smolony/average 20000 1
+    cargo run --release --manifest-path experiments/smolony/ticktime/Cargo.toml -- games/smolony 40000 1 experiments/smolony/player.lua average
+
+`crowd.lua` lets 60 units cross the map for ever. It says how to make a game folder of it, to time that instead.
 
 `ticktime.html` does the same in a browser. Its comment says how to open it.

@@ -5,19 +5,10 @@
 //
 // Players: idle, beginner, average, quick. --minutes shows each match minute by minute.
 import { execFile } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-// `gap` is the ticks between two actions, `wave` the soldiers before an attack, and
-// `looks` whether it compares the armies before it attacks or retreats, and `barracks`
-// how many it builds when it has wood to spare.
-const PLAYERS = {
-  idle: { gap: 1e9, wave: 99, looks: false, barracks: 2 },
-  beginner: { gap: 240, wave: 8, looks: false, barracks: 2 },
-  average: { gap: 90, wave: 11, looks: true, barracks: 2 },
-  quick: { gap: 30, wave: 12, looks: true, barracks: 3 },
-};
+const PLAYERS = ["idle", "beginner", "average", "quick"]; // the skills in player.lua
 const LONGEST = 30 * 60 * 60; // half an hour. A match that lasts longer is a stalemate.
 const AT_ONCE = 3;
 
@@ -26,26 +17,33 @@ const words = process.argv.slice(2);
 const minutes = words.includes("--minutes");
 const from = words.includes("--from") ? Number(words.splice(words.indexOf("--from"), 2)[1]) : 1;
 const seeds = Number(words.find((word) => /^\d+$/.test(word)) ?? 12);
-const chosen = words.filter((word) => word in PLAYERS);
+const chosen = words.filter((word) => PLAYERS.includes(word));
 const run = promisify(execFile);
 
-const main = readFileSync(`${root}games/smolony/main.lua`, "utf8");
-const player = readFileSync(`${root}experiments/smolony/player.lua`, "utf8");
-
 async function play(name, seed) {
-  const folder = `${root}target/smolony/${name}`;
-  const args = ["sim", folder, "--ticks", LONGEST, "--seed", seed, "--json"];
+  const player = ["--player", `${root}experiments/smolony/player.lua`, "--skill", name];
+  const args = ["sim", `${root}games/smolony`, ...player, "--ticks", LONGEST, "--seed", seed, "--json"];
   try {
     const { stdout, stderr } = await run(`${root}target/release/smolcade`, args.map(String), {
       maxBuffer: 1 << 28,
     });
     const { state, events, entities } = JSON.parse(stdout);
+    const record = { at_random: false, people: [], charter_at: [null, null], farms: [0, 0] };
+    for (const line of stderr.split("\n")) {
+      const [, what, ...rest] = line.match(/player: (charter|minute) (\S+) (\S+) ?(\S*) ?(\S*) ?(\S*)/) ?? [];
+      if (what === "charter") record.charter_at[rest[0] - 1] = Number(rest[1]);
+      if (what === "minute") {
+        record.people.push(rest.slice(0, 2).map(Number));
+        record.farms = rest.slice(2, 4).map(Number);
+        record.at_random = rest[4] === "random";
+      }
+    }
     const times = (event) => events.filter(([, name]) => name === event).length;
     return {
       name, seed, log: stderr, ticks: state.tick,
       result: state.phase !== "over" ? "STALEMATE" : state.winner === 1 ? "win" : "loss",
       kills: times("kill"), waves: times("wave"), entities: Object.keys(entities).length,
-      gaveUp: times("give up") > 0, record: state.record, charters: state.sides.map((side) => side.charter),
+      gaveUp: times("give up") > 0, record, charters: state.sides.map((side) => side.charter),
       ships: state.sides.map((side) => side.shipments).join("/"),
     };
   } catch (error) {
@@ -54,12 +52,7 @@ async function play(name, seed) {
 }
 
 const jobs = [];
-for (const name of chosen.length ? chosen : Object.keys(PLAYERS)) {
-  const folder = `${root}target/smolony/${name}`;
-  mkdirSync(folder, { recursive: true });
-  writeFileSync(`${folder}/game.json`, readFileSync(`${root}games/smolony/game.json`));
-  const { gap, wave, looks, barracks } = PLAYERS[name];
-  writeFileSync(`${folder}/main.lua`, `${main}\nlocal PLAYER_GAP, PLAYER_WAVE, PLAYER_LOOKS = ${gap}, ${wave}, ${looks}\nlocal PLAYER_BARRACKS = ${barracks}\n${player}`);
+for (const name of chosen.length ? chosen : PLAYERS) {
   for (let seed = from; seed < from + seeds; seed++) jobs.push([name, seed]);
 }
 const results = [];
@@ -79,7 +72,7 @@ for (const r of results) {
     `${r.name.padEnd(9)} seed ${String(r.seed).padStart(2)}  ${r.result.padEnd(5)} ${clock(r.ticks).padStart(5)}` +
       `  kills ${r.kills}, enemy waves ${r.waves}, shipments ${r.ships}` +
       (r.record ? `, ${r.gaveUp ? "gave up" : "town fell"}, ${r.charters.map((c) => c ?? "none").join("/")}` +
-        ` at ${r.record.charter_at.map?.((t) => (t ? clock(t) : "-")).join("/") ?? "-"}` +
+        ` at ${r.record.charter_at.map((t) => (t ? clock(t) : "-")).join("/")}` +
         `${r.record.at_random ? " (at random)" : ""}, farms ${r.record.farms.join("/")}` : ""),
   );
   if (minutes) console.log(r.log);
@@ -122,7 +115,7 @@ for (const [limit, name] of [[1 / 2, "half"], [1 / 3, "a third of"]]) {
   let fell = 0, back = 0;
   for (const r of played) {
     for (const team of [0, 1]) {
-      if (!r.record.people.some((now, i) => i >= 4 && now[team][0] < now[1 - team][0] * limit)) continue;
+      if (!r.record.people.some((now, i) => i >= 4 && now[team] < now[1 - team] * limit)) continue;
       fell++;
       back += winner(r) === team;
     }
