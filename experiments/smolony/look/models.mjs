@@ -1,139 +1,13 @@
-// The things of Smolony, built from shapes. People look along +x and are 17 units tall.
-// Buildings look along +y, towards the viewer, before they are turned.
-import { ball, box, cone, gable, hash, placed, rod, sheet, spire } from "./render.mjs";
+// The things of Smolony, built from shapes. Buildings look along +y, towards the viewer, before they are turned.
+import { ball, box, cone, damaged, DOWN, gable, hash, noise, placed, rod, sheet, spire } from "./render.mjs";
 import * as M from "./materials.mjs";
 
 const between = (seed, i, low, high) => low + (high - low) * hash(seed, i, 77);
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k);
 const TAU = Math.PI * 2;
-
-// ---- People
-
-const shirt = M.plain("#ece2c8"), hair = M.plain("#5a3820"), black = M.plain("#2a2422", 0.1), linen = M.plain("#d9cba8");
-const breeches = M.plain("#e2d8bd"), brown = M.plain("#75543a"), stocking = M.plain("#cfc3a6"), hatFelt = M.plain("#26211f", 0.05), red = M.plain("#b02c2c");
-const eye = M.plain("#2b1d15");
-
-// The joint between two bones of length `l`, bent towards `way`.
-function joint(a, b, l, way) {
-  const d = b.map((v, i) => v - a[i]), dd = d.reduce((s, v) => s + v * v, 0) || 1e-6;
-  const k = way.reduce((s, v, i) => s + v * d[i], 0) / dd, side = way.map((v, i) => v - d[i] * k), n = Math.hypot(...side) || 1;
-  const h = Math.sqrt(Math.max(0.02, l * l - dd / 4));
-  return a.map((v, i) => v + d[i] / 2 + (side[i] / n) * h);
-}
-export const WALK = 8, STRIDE = 2.5; // steps of the walk, and how far a foot goes forward
-function foot(phase) {
-  phase -= Math.floor(phase);
-  if (phase < 0.5) return [STRIDE * (1 - 4 * phase), Math.max(0, phase - 0.36) * 4];
-  const t = (phase - 0.5) * 2;
-  return [STRIDE * (2 * t * t * (3 - 2 * t) - 1), 0.55 + 1.5 * Math.sin(Math.PI * t) - 0.55 * t];
-}
-// `feet`: [x, lift] of the left and right foot.
-const legs = (feet, high, thigh, shin, shoe) => [1, -1].flatMap((side, i) => {
-  const [x, lift] = feet[i], hip = [0, side * 0.95, high], heel = [x, side * 1.1, 1.0 + lift];
-  const knee = joint(hip, heel, 3.35, [1, side * 0.1, 0]), toe = [heel[0] + 1.5, heel[1] + side * 0.2, 0.55 + lift * (x < 0 ? 0.35 : 1)];
-  return [rod(hip, knee, 1.2, 0.95, thigh), rod(knee, heel, 0.9, 0.62, shin), rod(add(heel, [-0.2, 0, -0.35]), toe, 0.72, 0.58, shoe)];
-});
-const arm = (side, hand, sleeve, cuff, high = 0) => {
-  const shoulder = [0, side * 2.0, 11.4 + high], elbow = joint(shoulder, hand, 2.75, [-0.8, side * 0.7, -0.6]);
-  return [rod(shoulder, elbow, 0.86, 0.74, sleeve, { melt: 0.5 }), rod(elbow, hand, 0.74, 0.62, sleeve, { melt: 0.5 }), rod(add(hand, add(elbow, hand, -1), 0.3), add(hand, add(elbow, hand, -1), 0.12), 0.86, 0.86, cuff), ball(hand, 0.74, M.skin)];
-};
-const head = (locks = hair) => [
-  ball([0.25, 0, 14.1], [1.55, 1.42, 1.72], M.skin), ball([-0.32, 0, 14.4], [1.55, 1.58, 1.6], locks), rod([0, 0, 11.6], [0.1, 0, 13.2], 0.8, 0.8, M.skin),
-  ball([1.78, 0, 13.95], [0.32, 0.26, 0.36], M.skin), ball([1.6, 0.52, 14.3], 0.2, eye), ball([1.6, -0.52, 14.3], 0.2, eye),
-];
-const raised = (shapes, z) => (z ? placed(shapes, [0, 0, z]) : shapes);
-const STAND = { feet: [[0.4, 0], [-0.4, 0]], swing: 0, bob: 0 };
-// The picture after the steps stands still.
-const walking = (k) => (k === WALK ? STAND : { feet: [foot(k / WALK), foot(k / WALK + 0.5)], swing: Math.cos((k / WALK) * TAU), bob: -0.3 * Math.cos((k / WALK) * 2 * TAU) - 0.1 });
-
-const lace = M.plain("#cdb886");
-function tricorne() {
-  const corner = (k, r, z) => [Math.cos(k * TAU / 3) * r + 0.1, Math.sin(k * TAU / 3) * r, z];
-  return [
-    ball([0.05, 0, 15.9], [1.6, 1.5, 1.15], hatFelt), ball([0.1, 0, 15.45], [2.2, 2.0, 0.35], hatFelt),
-    ...range(3).flatMap((k) => [rod(corner(k, 2.55, 15.55), corner(k + 1, 2.55, 15.55), 0.5, 0.5, hatFelt), rod(corner(k, 2.5, 15.95), corner(k + 1, 2.5, 15.95), 0.42, 0.42, hatFelt), rod(corner(k, 2.5, 16.35), corner(k + 1, 2.5, 16.35), 0.11, 0.11, lace)]),
-    ball([1.2, 1.75, 16.2], 0.5, M.cloth), rod([1.2, 1.75, 16.3], [0.5, 1.9, 17.9], 0.22, 0.4, shirt),
-  ];
-}
-// A musket from the butt towards the muzzle.
-function musket(butt, way, length = 11.5) {
-  const l = Math.hypot(...way), d = way.map((v) => v / l), at = (t) => add(butt, d, t);
-  return [rod(at(0), at(2.6), 0.66, 0.42, M.wood), rod(at(2.4), at(8.4), 0.4, 0.34, M.wood), rod(add(at(2.8), [0, 0, 0.24]), add(at(length - 1.4), [0, 0, 0.24]), 0.25, 0.21, M.steel), rod(add(at(length - 1.6), [0, 0, 0.1]), add(at(length + 1.6), [0, 0, 0.1]), 0.18, 0.05, M.steel), ball(add(at(3), [0, 0, 0.3]), 0.36, M.brass)];
-}
-
-export const FIRE = 6, FALL = 7;
-function soldier({ feet, bob }, hands, gun, lean = 0) {
-  const top = [
-    ball([0.05, 0, 9.7], [1.65, 2.2, 2.9], M.coat, { melt: 0.5 }), cone([-0.1, 0, 6.5], [2.35, 1.75, 1.35], M.cloth, { melt: 0.5, round: 0.15 }),
-    cone([0, 0, 7.75], [1.98, 1.98, 0.26], M.leather), ball([1.9, 0, 7.75], [0.2, 0.42, 0.42], M.brass),
-    rod([-1.0, 0.8, 6.3], [-1.9, 0.95, 4.2], 0.85, 0.7, M.cloth, { melt: 0.5 }), rod([-1.0, -0.8, 6.3], [-1.9, -0.95, 4.2], 0.85, 0.7, M.cloth, { melt: 0.5 }),
-    ball([1.15, 0, 11.7], [0.72, 0.62, 0.8], shirt), ball([0, 2.15, 11.7], [0.95, 0.8, 0.4], M.brass), ball([0, -2.15, 11.7], [0.95, 0.8, 0.4], M.brass),
-    box([-2.05, 0, 9.8], [0.75, 1.45, 1.5], M.leather, { round: 0.25 }), rod([-2.1, -1.5, 11.7], [-2.1, 1.5, 11.7], 0.72, 0.72, linen), box([-0.6, -2.35, 6.9], [0.75, 0.35, 0.7], black, { round: 0.12 }),
-    ...head(M.plain("#e4dcc8")), rod([-1.6, 0, 13.8], [-2.3, 0, 12], 0.5, 0.25, M.plain("#e4dcc8")), ...tricorne(),
-    ...hands.flatMap((hand, i) => arm(i ? -1 : 1, hand, M.cloth, shirt)), ...gun,
-  ];
-  return [...legs(feet, 6.9 + bob, breeches, black, black), ...(lean ? placed(top, [Math.sin(-lean) * 6.5, 0, bob + 6.5 * (1 - Math.cos(lean))], [0, lean, 0]) : raised(top, bob))];
-}
-export const musketeer = {
-  walk: (k) => { const w = walking(k), s = w.swing; return soldier(w, [[2.2, 2.5, 8.2], [0.6 + s * 2.3, -2.5, 7.4 + Math.abs(s) * 0.5]], musket([2.5, 2.6, 7.0], [-1.0, 0.6, 9.4]), 0.04); },
-  // Lifts the musket, aims, shoots, and loads it again.
-  fire: (k) => {
-    const stance = { feet: [[2.0, 0], [-1.8, 0.1]], bob: -0.35 };
-    return [
-      () => soldier(stance, [[1.5, 1.6, 9.2], [2.6, -0.2, 11]], musket([0.4, 1.8, 7.6], [6, -2.4, 7])),
-      () => soldier(stance, [[1.9, 1.5, 11.3], [4.0, 0.3, 11.4]], musket([-0.3, 1.5, 11.6], [10, -0.6, 0.35])),
-      () => soldier(stance, [[1.2, 1.7, 11.5], [3.2, 0.3, 11.8]], musket([-1.1, 1.6, 11.6], [10, -0.6, 1.2]), -0.12),
-      () => soldier(stance, [[1.6, 1.5, 9.6], [3.0, -0.4, 10.2]], musket([0.2, 1.7, 8.4], [8, -1.6, 5])),
-      () => soldier(stance, [[2.3, 0.9, 8.6], [2.4, -0.5, 13.4]], [...musket([2.4, 0.7, 0.9], [0.8, -0.6, 11]), rod([2.8, -0.2, 11.8], [2.6, -0.4, 16.5], 0.14, 0.14, M.steel)]),
-      () => soldier(stance, [[2.3, 0.9, 8.6], [2.6, -0.3, 11.2]], [...musket([2.4, 0.7, 0.9], [0.8, -0.6, 11]), rod([2.8, -0.2, 10.8], [2.7, -0.3, 13.6], 0.14, 0.14, M.steel)]),
-    ][k]();
-  },
-  // Falls on the back. The last pictures fade away.
-  fall: (k) => {
-    const t = [0.12, 0.38, 0.8, 1.25, 1.47, 1.47, 1.47][k], down = Math.min(1, t / 1.47);
-    const body = soldier({ feet: [[0.8 + down * 1.4, down * 0.4], [-0.7 + down * 1.8, down * 1.2]], bob: -0.2 }, [[1.6 - down * 1.4, 3.6 + down * 1.4, 11.5 + down * 1.6], [1.8 - down * 1.2, -3.8 - down, 11 + down]], k < 2 ? musket([2.4, 2.6, 8], [4, 2, 6]) : []);
-    const gun = k < 2 ? [] : musket([2 + k * 0.3, 5.5, Math.max(0.6, 4.5 - k * 1.6)], [9, 3, k === 2 ? 4 : 0]);
-    return [...placed(body, [-1.5 * down, 0, 1.3 * down], [0, -t, 0]), ...gun];
-  },
-  fade: (k) => [1, 1, 1, 1, 1, 0.66, 0.33][k],
-};
-
-const strawHat = [cone([0.05, 0, 15.35], [3.35, 2.9, 0.2], M.straw, { round: 0.1 }), ball([0, 0, 15.9], [1.6, 1.55, 1.35], M.straw), cone([0, 0, 15.75], [1.68, 1.62, 0.26], M.cloth)];
-function man({ feet, bob }, hands, tool, lean = 0) {
-  const top = [
-    ball([0.05, 0, 9.7], [1.6, 2.1, 2.9], M.cloth, { melt: 0.5 }), ball([0.7, 0, 9.9], [1.2, 0.85, 2.6], shirt), cone([0, 0, 6.9], [1.9, 1.75, 0.9], brown, { melt: 0.5 }), cone([0, 0, 7.7], [1.92, 1.92, 0.25], M.leather),
-    ...head(), ball([1.0, 0, 13.0], [0.9, 1.0, 0.8], hair), ...strawHat, ball([0.2, 0, 12], [1.3, 1.3, 0.5], red),
-    ...hands.flatMap((hand, i) => arm(i ? -1 : 1, hand, shirt, linen)), ...tool,
-  ];
-  return [...legs(feet, 6.9 + bob, brown, stocking, M.leather), ...(lean ? placed(top, [0, 0, bob], [0, lean, 0]) : raised(top, bob))];
-}
-const axe = (hand, end) => { const d = end.map((v, i) => v - hand[i]), l = Math.hypot(...d), u = d.map((v) => v / l); return [rod(add(hand, u, -1.6), end, 0.27, 0.27, M.paleWood), box(add(end, [u[2] * 0.9, 0, -u[0] * 0.9]), [0.75, 0.18, 1.0], M.steel, { turn: [0, Math.atan2(u[0], u[2]), 0], round: 0.08 })]; };
-export const CHOP = 6;
-export const settler = {
-  walk: (k) => { const w = walking(k), s = w.swing; return man(w, [[1.9, 2.0, 8.9], [0.5 + s * 2.4, -2.5, 7.5 + Math.abs(s) * 0.5]], axe([1.9, 2.0, 8.9], [-2.6, 2.7, 15.2]), 0.04); },
-  chop: (k) => {
-    const a = [1.75, 2.35, 2.0, 0.75, -0.2, 0.35][k], reach = 3.9, hand = [Math.cos(a * 0.75) * reach + 0.3, 0.2, 10.9 + Math.sin(a * 0.75) * reach];
-    const end = add(hand, [Math.cos(a), 0, Math.sin(a)], 5.6);
-    return man({ feet: [[2.0, 0], [-1.7, 0]], bob: k === 4 ? -0.7 : -0.3 }, [add(hand, [0, 0.45, 0]), add(hand, [-Math.cos(a) * 1.2, -0.45, -Math.sin(a) * 1.2])], axe(hand, end), [-0.05, -0.12, -0.06, 0.14, 0.26, 0.12][k]);
-  },
-};
-export const woman = {
-  walk: (k) => {
-    const w = walking(k), s = w.swing, blonde = M.plain("#a8743a");
-    return [
-      ...legs(w.feet, 6.4 + w.bob, stocking, stocking, black),
-      ...placed([
-        cone([-0.1 + s * 0.12, s * 0.15, 4.7], [3.2, 1.45, 3.4], M.cloth, { melt: 0.6, round: 0.2 }), cone([0.75, 0, 4.9], [2.65, 1.2, 3.0], shirt, { round: 0.1 }),
-        ball([0, 0, 9.8], [1.45, 1.85, 2.5], M.cloth, { melt: 0.5 }), ball([0.6, 0, 10.9], [1.15, 1.5, 1.2], shirt), cone([0, 0, 8], [1.6, 1.55, 0.3], shirt),
-        ...head(blonde), ball([-0.75, 0, 15.1], [1.45, 1.5, 1.25], M.white), cone([-0.35, 0, 14.9], [1.75, 1.6, 0.3], M.white, { turn: [0, -0.3, 0] }), ball([-1.75, 0, 13.4], [0.8, 0.9, 1], blonde),
-        ...arm(1, [1.9, 2.3, 8.6], M.darkCloth, shirt), ...arm(-1, [0.5 - s * 2.0, -2.4, 7.5], M.darkCloth, shirt), ball([-0.3, 0, 11.6], [1.35, 2.0, 0.75], red),
-        cone([2.0, 3.0, 7.3], [1.35, 1.75, 0.9], M.straw), rod([2, 1.6, 8.2], [2, 3, 10], 0.16, 0.16, M.leather), rod([2, 3, 10], [2, 4.4, 8.2], 0.16, 0.16, M.leather),
-        ...range(7).map((i) => ball([2 + Math.cos(i * 2.4) * 0.38 * Math.sqrt(i), 3 + Math.sin(i * 2.4) * 0.38 * Math.sqrt(i), 8.35], 0.52, i % 3 ? red : M.plain("#d8902c"))),
-      ], [0, 0, w.bob]),
-    ];
-  },
-};
+const linen = M.plain("#d9cba8");
+const blade = (x, y, high, lean, a, m, r = 0.24) => { const mid = [x + Math.cos(a) * lean * 0.35, y + Math.sin(a) * lean * 0.35, high * 0.6]; return [rod([x, y, 0], mid, r, r * 0.8, m), rod(mid, [x + Math.cos(a) * lean, y + Math.sin(a) * lean, high], r * 0.8, r * 0.2, m)]; };
 
 // ---- Parts of buildings
 
@@ -158,9 +32,53 @@ const roofed = (a, b, z, high, over, m, end) => [gable([0, 0, z - 0.2], [a, b, (
 
 const TURN = 0.45; // how far buildings are turned, so that two of their sides show
 
-export function house() {
+// ---- Buildings from the first stones to the ruin. A frame for each: started, half built,
+// done, damaged, and what is left. `marks` are the places for smoke, fire, a flag and sails.
+
+const beam = (from, to, r = 0.55, m = M.paleWood) => rod(from, to, r, r * 0.94, m);
+// The things that builders leave around.
+const planks = (x, y, turn, n = 4) => placed(range(n).flatMap((k) => range(3).map((i) => box([0.3 * hash(k, i), i * 1.7 - 1.7, 0.35 + k * 0.62], [6.4 - 0.4 * hash(i, k, 2), 0.75, 0.26], M.paleWood))), [x, y], turn);
+const blocks = (x, y) => range(9).map((i) => box([x + (i % 3) * 2.3 + 0.5 * hash(i, 1), y + (Math.floor(i / 3) % 2) * 1.9, 0.8 + (i > 5 ? 1.5 : 0)], [1.0, 0.8, 0.7], M.rock("#aaa191", 0.1), { turn: [hash(i, 4) - 0.5], round: 0.14 }));
+const trestle = (x, y, turn) => placed([beam([-4, 0, 4], [4, 0, 4], 0.5), ...[-3, 3].flatMap((s) => [beam([s, 0, 4], [s, 1.8, 0], 0.34), beam([s, 0, 4], [s, -1.8, 0], 0.34)]), rod([-6, 0.3, 4.9], [5, -0.2, 4.9], 0.62, 0.55, M.bark)], [x, y], turn);
+const ladder = (x, y, high) => [-1, 1].map((s) => beam([x + s * 1.1, y + 3, 0], [x + s * 1.1, y, high], 0.27)).concat(range(Math.floor(high / 2)).map((i) => { const t = (i + 0.6) / Math.floor(high / 2); return beam([x - 1.1, y + 3 * (1 - t), high * t], [x + 1.1, y + 3 * (1 - t), high * t], 0.18); }));
+const started = (a, b, z) => [
+  box([0, 0, 0.8], [a + 0.8, b + 0.8, 0.8], M.stones), box([0, 0, 1.5], [a - 1.2, b - 1.2, 0.3], M.soil), ...range(4).map((i) => beam([-a + 1, -b + 2 + i * (2 * b - 4) / 3, 2], [a - 1, -b + 2 + i * (2 * b - 4) / 3, 2], 0.5)),
+  ...[-1, 1].flatMap((s) => [-1, 1].map((t) => beam([s * (a - 0.4), t * (b - 0.4), 1], [s * (a - 0.4), t * (b - 0.4), z * (0.62 + 0.1 * s * t)], 0.7))), beam([-a + 0.4, -b + 0.4, z * 0.66], [a - 0.4, -b + 0.4, z * 0.5], 0.5), beam([0, -b + 0.4, 1], [0, -b + 0.4, z * 0.58], 0.6), beam([-a + 0.4, -b + 0.4, z * 0.35], [-a + 0.4, b * 0.4, 1.4], 0.4),
+  ...planks(-a * 0.4, b + 5, 0.12), ...blocks(a * 0.35, b + 3.4), ...trestle(a * 0.1, 0, 0.5),
+];
+// A frame of posts. The walls stand up to half of it, and the roof has only its rafters.
+const halfway = (a, b, z, high, wall, spired) => [
+  box([0, 0, 0.9], [a + 0.8, b + 0.8, 0.9], M.stones), box([0, 0, z * 0.24], [a, b, z * 0.24], wall), box([0, 0, z * 0.48 + 0.1], [a - 1, b - 1, 0.12], M.dark),
+  ...range(6).flatMap((i) => [-1, 1].map((t) => beam([-a + 0.4 + i * (a - 0.4) * 0.4, t * (b - 0.4), 1], [-a + 0.4 + i * (a - 0.4) * 0.4, t * (b - 0.4), z], i % 5 ? 0.42 : 0.7))), ...[-1, 1].flatMap((s) => [-0.34, 0.34].map((t) => beam([s * (a - 0.4), t * b, 1], [s * (a - 0.4), t * b, z], 0.42))),
+  ...[-1, 1].flatMap((t) => [beam([-a, t * (b - 0.4), z], [a, t * (b - 0.4), z], 0.6), beam([t * (a - 0.4), -b, z], [t * (a - 0.4), b, z], 0.6), beam([-a + 0.6, t * (b - 0.4), z * 0.5], [-a * 0.6, t * (b - 0.4), z], 0.36), beam([a - 0.6, t * (b - 0.4), z * 0.5], [a * 0.6, t * (b - 0.4), z], 0.36)]),
+  ...(spired ? [...range(5).flatMap((i) => [-1, 1].flatMap((t) => { const u = (i / 2 - 1) * a; return [beam([u, t * b, z], [u * 0.06, 0, z + high], 0.42), beam([t * a, u, z], [0, u * 0.06, z + high], 0.42)]; }))]
+    : [...range(6).flatMap((i) => [-1, 1].map((t) => beam([-a + 0.4 + i * (a - 0.4) * 0.4, t * (b + 1), z - 0.6], [-a + 0.4 + i * (a - 0.4) * 0.4, 0, z + high], 0.42))), beam([-a, 0, z + high], [a, 0, z + high], 0.55)]),
+  // A scaffold on the front.
+  ...[-0.8, 0, 0.8].flatMap((x) => [beam([x * a, b + 4.4, 0], [x * a, b + 4.4, z * 0.95], 0.36, M.wood), beam([x * a, b + 4.4, z * 0.55 - 0.6], [x * a, b, z * 0.55 - 0.6], 0.3, M.wood)]), box([0, b + 2.6, z * 0.55], [a * 0.92, 1.9, 0.26], M.planks), ...ladder(a * 0.45, b + 5.2, z * 0.58),
+  ...planks(-a * 0.5, b + 9, 0.12, 3), ...barrel(a * 0.9, b + 7, 1.5),
+];
+// Black rafters show in the holes of a roof.
+const rafters = (a, b, z, high) => range(9).flatMap((i) => [-1, 1].map((t) => beam([-a + 0.6 + i * (a - 0.6) * 0.25, t * (b + 0.4), z - 1], [-a + 0.6 + i * (a - 0.6) * 0.25, t * 0.2, z + high - 1.6], 0.42, M.char)));
+// The walls up to a ragged height, with burnt beams on them.
+const ruin = (shapes, a, b, z, hits) => [
+  ...damaged(shapes.filter((o) => o.at[2] - o.reach < z * 0.4 && o.at[2] < z * 1.5).map((o) => ({ ...o, below: z * 0.42, ...((o.kind === 1 || o.kind === 3) && o.size[2] > 3 && o.size[0] > 8 && o.size[1] > 8 ? { hollow: 1.3 } : {}) })), hits), box([0, 0, 1.9], [a * 0.95, b * 0.95, 0.5], M.char, { lump: 0.9 }),
+  ...range(11).map((i) => { const x = (hash(i, 1) - 0.5) * 1.7 * a, y = (hash(i, 2) - 0.45) * 1.9 * b, w = hash(i, 3) * 6.28, l = 4 + 6 * hash(i, 4), up = 2.4 + 2 * hash(i, 8); return beam([x - Math.cos(w) * l, y - Math.sin(w) * l, up], [x + Math.cos(w) * l, y + Math.sin(w) * l, up + (i % 3 ? 5 : z * 0.45) * hash(i, 5) + 1.5], 0.6, M.char); }),
+  ...range(22).map((i) => { const x = (hash(i, 11) - 0.5) * 1.6 * a, y = (hash(i, 12) - 0.5) * 1.6 * b, r = 0.8 + 1.3 * hash(i, 13); return box([x, y, 2.2 + r * 0.4], [r, r * 0.8, r * 0.6], i % 3 ? M.rock("#8f8577", 0) : M.char, { turn: [i, 0.4, 0.3], round: 0.15 }); }),
+  ...range(26).map((i) => { const w = i * 2.4, k = 1.02 + 0.32 * hash(i, 6), r = 0.7 + 1.1 * hash(i, 7); return box([Math.cos(w) * a * k, Math.sin(w) * b * k + 1, r * 0.5], [r, r * 0.8, r * 0.6], i % 3 ? M.rock("#8f8577", 0.05) : M.char, { turn: [w, 0.4, 0.3], round: 0.15 }); }),
+];
+// Puts the frames of a building together. `[a, b, z, high]` are half its length and width, its walls and roof.
+function building({ size: [a, b, z, high], done, wall, spired, hits, marks, turn, extra = [], early }) {
+  const all = done();
+  const frames = [
+    () => (early ? early(0) : started(a, b, z)), () => (early ? early(1) : halfway(a, b, z, high, wall, spired)), () => all,
+    () => [...damaged(all, hits), ...(spired ? [] : rafters(a, b, z, high)), ...extra], () => ruin(all, a, b, z, hits.map(([x, y, zz, r]) => [x * 1.1, y * 1.2, z * 0.5, r * 1.1])),
+  ];
+  return { marks: { fire: hits.slice(0, 3).map(([x, y, zz]) => [x, y, zz]), ...marks }, turn, frames: (k) => placed(frames[k](), [0, 0], turn) };
+}
+
+function houseDone() {
   const [a, b, z] = [15, 10.5, 18];
-  return placed([
+  return [
     box([0, 0, 0.9], [a + 0.8, b + 0.8, 0.9], M.stones), box([0, 0, z / 2], [a, b, z / 2], M.clapboard), ...roofed(a, b, z, 14, 2.2, M.roof, M.clapboard),
     ...[-1, 1].flatMap((s) => [-1, 1].map((t) => box([s * a, t * b, z / 2], [0.55, 0.55, z / 2], M.white))),
     ...chimney(17, 0, 0, 38.5, 2.4), box([17, 0, 6], [2.7, 4.2, 6], M.brick), spire([17, 0, 12], [2.7, 4.2, 4], M.brick),
@@ -169,22 +87,22 @@ export function house() {
     ...pane(-10, b, 8.6), ...pane(8.4, b, 8.6), ...[-10, 8.4].flatMap((x) => [box([x, b + 0.9, 4.3], [2.4, 0.8, 0.7], M.wood), ...range(7).map((i) => ball([x - 2 + i * 0.66, b + 1 + 0.4 * hash(i, 3), 5.4 + 0.5 * hash(i, 5)], 0.62, i % 2 ? M.leaves("#4c7a34", "#8bb04a") : M.plain(["#d8482f", "#f0cf57", "#e88aa8"][i % 3])))]),
     ...onEnd([...pane(-6.4, 0, 8.6, 1.4, 2.2), ...pane(6.4, 0, 8.6, 1.4, 2.2)], a, 1),
     ...barrel(-13, b + 3.4, 1.9), ...crate(-9, b + 4.4, 1.5, 0.5), ...sack(7, b + 2.6), ...sack(10, b + 3.4, 1.6),
-  ], [0, 0], TURN);
+  ];
 }
 
-export function cabin() {
+function cabinDone() {
   const [a, b, z] = [14, 9.5, 17];
-  return placed([
+  return [
     box([0, 0, 0.8], [a + 0.6, b + 0.6, 0.8], M.stones), box([0, 0, z / 2], [a, b, z / 2], M.logs), ...roofed(a, b, z, 13, 2, M.shakes, M.barnboard),
     ...[-1, 1].flatMap((s) => [-1, 1].flatMap((t) => range(8).map((i) => rod([s * a, t * (b + 1.7), 1.6 + i * 2.1], [s * a, t * b, 1.6 + i * 2.1], 0.9, 0.9, M.bark)))),
     box([-15.4, -2, 7], [2.6, 4, 7], M.stones), spire([-15.4, -2, 14], [2.6, 4, 4], M.stones), box([-15.4, -2, 25], [1.9, 1.9, 10], M.stones), box([-15.4, -2, 35], [2.3, 2.3, 0.5], M.stones), box([-15.4, -2, 35.6], [1, 1, 0.2], M.dark),
     ...door(3.4, b, 2.5, 6), box([3.4, b + 2, 0.5], [3.8, 2, 0.5], M.stones), ...pane(-6.6, b, 8, 1.8, 2.2), box([10, b + 0.4, 8.5], [1.7, 0.2, 3.6], M.banner),
     ...onEnd([...pane(5.4, 0, 8, 1.4, 1.9)], a, -1),
     ...woodpile(-12, b + 5, 5, 3, 3), ...barrel(12, b + 3, 1.8),
-  ], [0, 0], -TURN);
+  ];
 }
 
-export function town() {
+function townDone() {
   const [a, b, z] = [31, 15, 25], windows = [-24.5, -15, 15, 24.5];
   const corner = (x, y) => range(8).map((i) => box([x, y, 2 + i * 3.1], [i % 2 ? 1.3 : 1.9, i % 2 ? 1.9 : 1.3, 1.35], M.white, { round: 0.08 }));
   const belfry = [
@@ -193,7 +111,7 @@ export function town() {
     ...[-1, 1].flatMap((s) => [-1, 1].map((t) => rod([s * 5.4, t * 5.4, 54], [s * 5.4, t * 5.4, 62], 0.85, 0.75, M.white))), ball([0, 0, 58.4], [2.2, 2.2, 2.4], M.brass), cone([0, 0, 56.3], [2.9, 2.2, 0.7], M.brass),
     box([0, 0, 62.4], [7.2, 7.2, 0.7], M.white), spire([0, 0, 63], [7.6, 7.6, 16], M.roof), rod([0, 0, 78], [0, 0, 84], 0.3, 0.2, M.iron), ball([0, 0, 80], 0.9, M.brass), rod([-2.4, 0, 82.4], [2.4, 0, 82.4], 0.24, 0.24, M.brass),
   ];
-  return placed([
+  return [
     box([0, 0, 1.3], [a + 1, b + 1, 1.3], M.stones), box([0, 0, z / 2], [a, b, z / 2], M.brick), box([0, 0, 13.6], [a + 0.4, b + 0.4, 0.5], M.white), box([0, 0, z - 0.6], [a + 0.9, b + 0.9, 0.7], M.white),
     ...roofed(a, b, z, 15, 3, M.roof, M.brick), ...[-1, 1].flatMap((s) => corner(s * a, b)), ...corner(a, -b), ...belfry,
     // The front with its columns.
@@ -206,34 +124,27 @@ export function town() {
     ...onEnd([-8, 0, 8].flatMap((x) => [...pane(x, 0, 7.6, 1.5, 2.9), ...pane(x, 0, 19, 1.5, 2.6)]), a, 1),
     ...chimney(-23, -6, 30, 44, 2.2), ...chimney(23, -6, 30, 44, 2.2),
     ...barrel(-27, b + 4), ...barrel(-22.6, b + 5.4), ...crate(26, b + 4.6, 2.2, 0.3), ...crate(21.4, b + 5, 1.7, 0.8), ...crate(25.6, b + 4.4, 1.5, 0.7, 4.4),
-  ], [0, 0], TURN);
+  ];
 }
 
-export function blockhouse() {
+function barracksDone() {
   const loops = (y, z, xs) => xs.flatMap((x) => [box([x, y, z], [0.95, 0.4, 1.5], M.wood), box([x, y + 0.2, z], [0.5, 0.4, 1.05], M.dark)]);
-  return placed([
+  return [
     box([0, 0, 7.5], [15, 15, 7.5], M.stones), box([0, 0, 15.4], [18.6, 18.6, 0.7], M.wood), box([0, 0, 22], [18, 18, 6.4], M.logs), spire([0, 0, 28.4], [20, 20, 19], M.roof),
     ...range(6).flatMap((i) => [rod([-15 + i * 6, 14.6, 11.4], [-15 + i * 6, 18.4, 14.8], 0.6, 0.6, M.wood), rod([14.6, -15 + i * 6, 11.4], [18.4, -15 + i * 6, 14.8], 0.6, 0.6, M.wood)]),
     ...[-1, 1].flatMap((s) => [-1, 1].flatMap((t) => range(6).map((i) => rod([s * 18, t * 19.8, 16.8 + i * 2.1], [s * 18, t * 18, 16.8 + i * 2.1], 0.9, 0.9, M.bark)))),
     ...door(0, 15, 3.2, 6.8), box([0, 17.4, 0.6], [4.6, 2.4, 0.6], M.stones), ...loops(15, 8, [-9.6, 9.6]), ...loops(18.6, 22.6, [-12.6, -4.2, 4.2, 12.6]), ...onEnd([...loops(0, 8, [-9, 0, 9]), ...loops(3.6, 22.6, [-12.6, -4.2, 4.2, 12.6])], 15, 1),
     box([0, 18.95, 22], [2.0, 0.2, 5], M.banner), ball([0, 0, 47.6], 0.9, M.brass),
     ...barrel(-11.4, 19.4), ...barrel(-7, 20.4, 1.9), ...range(4).map((i) => rod([9 + i * 1.1, 21.4, 0.3], [8.6 + i * 1.3, 16.4, 11.5], 0.28, 0.2, M.wood)), rod([8, 17, 7], [14.4, 17, 7], 0.35, 0.35, M.wood),
-  ], [0, 0], TURN);
+  ];
 }
 
-// A wall of pointed logs, `long` units to both sides.
-export const palisade = (long, turn) => placed([
-  ...range(Math.round(long)).map((i) => { const x = -long + 1 + i * 2, h = 13 + 1.6 * hash(i, 41); return rod([x, 0, 0], [x + 0.3 * (hash(i, 42) - 0.5), 0, h], 1.08, 1.0, M.bark); }),
-  ...range(Math.round(long)).map((i) => { const x = -long + 1 + i * 2, h = 13 + 1.6 * hash(i, 41); return cone([x + 0.3 * (hash(i, 42) - 0.5), 0, h + 1.4], [1.0, 0.08, 1.5], M.paleWood); }),
-  rod([-long, 1.1, 4], [long, 1.1, 4], 0.45, 0.45, M.wood), rod([-long, 1.1, 10], [long, 1.1, 10], 0.45, 0.45, M.wood),
-], [0, 0], turn);
-
-export function mill() {
-  return placed([
+function millDone() {
+  return [
     cone([0, 0, 1.2], [13.2, 13, 1.2], M.stones), cone([0, 0, 18], [11.8, 8.2, 17], M.tower), cone([0, 0, 35.2], [9, 9, 0.7], M.wood), cone([0, 0, 40.6], [8.8, 1.2, 5.4], M.roof), ball([0, 0, 46.4], 0.9, M.brass),
     ...door(0, 11.6, 2.6, 6.2), box([0, 13.6, 0.5], [3.8, 2.2, 0.5], M.stones), ...pane(0, 9.6, 20, 1.3, 1.9, false), box([0, 7.8, 38.6], [1.7, 1.7, 1.9], M.wood), rod([0, 6, 39], [0, 11, 39], 0.9, 0.8, M.iron),
     ...placed(pane(0, 10, 18, 1.2, 1.7, false), [0, 0], -Math.PI / 2 + 0.3), ...sack(6, 13.4, 2), ...sack(9.4, 11.6, 1.8), ...sack(8, 14.6, 1.7), ...barrel(-8.4, 12.4, 1.9),
-  ], [0, 0], TURN);
+  ];
 }
 export const SAILS = 10;
 export const sails = (k) => placed([
@@ -241,7 +152,53 @@ export const sails = (k) => placed([
   ...range(4).flatMap((i) => placed([
     rod([0, 0, 0], [0, 0, 24], 0.5, 0.36, M.wood), box([2.2, 0.1, 14.4], [2.0, 0.14, 9], M.sail, { round: 0.06 }), ...range(7).map((j) => rod([-0.4, 0.4, 5.6 + j * 2.95], [4.4, 0.4, 5.6 + j * 2.95], 0.17, 0.17, M.wood)), rod([4.4, 0.3, 5.4], [4.4, 0.3, 23.6], 0.2, 0.2, M.wood),
   ], [0, 0], [0, ((i + k / SAILS) * Math.PI) / 2, 0])),
-], [0, 0, 30], TURN); // high enough to turn above the ground
+], [0, 0, 30], TURN, 0.84); // high enough to turn above the ground
+
+
+// The farm: a field with a fence, and a windmill whose sails are a picture of their own.
+const MILL = [-21, -9], MILL_SIZE = 0.84;
+const ROWS = 7;
+function field(k) {
+  const out = [box([11, 0, -0.2], [20.5, 19.5, 0.5], M.soil, { lump: 0.7 }), ...range(ROWS).map((row) => ball([11, -16.2 + row * 5.4, 0], [19.6, 1.7, 0.95], M.soil, { lump: 0.5 }))];
+  for (let row = 0; row < ROWS && k; row++) for (let i = 0; i < (k === 1 ? 19 : 24); i++) {
+    const x = -8 + i * (k === 1 ? 2.05 : 1.6) + 0.9 * hash(i, row), y = -16.2 + row * 5.4 + 1.1 * (hash(i, row, 2) - 0.5), h = 4.2 + 1.5 * hash(i, row, 3);
+    if (k === 1) out.push(...range(3).flatMap((q) => blade(x, y, 2.6 + hash(i, row, q), 1.1, q * 2.1 + i, M.leaves("#5f8d34", "#a5c050"), 0.42)));
+    else if (!(x > 20 && y > 9)) out.push(ball([x, y, h * 0.66], [0.98, 1.25, h * 0.7], k === 2 ? M.wheat : M.char, { lump: 0.55 }));
+  }
+  if (k === 2) for (const [x, y] of [[23.5, 12], [28, 16]]) out.push(cone([x, y, 2.2], [1.9, 0.9, 2.2], M.straw, { lump: 0.3 }), cone([x, y, 5.4], [0.9, 2.1, 1.5], M.straw, { lump: 0.4 }), cone([x, y, 4], [1.05, 1.05, 0.3], M.leather));
+  const post = (x, y) => rod([x, y, 0], [x + 0.2, y, 6.4 + 0.7 * hash(x, y)], 0.7, 0.6, M.wood), rail = (x, y, u, v) => [2.4, 4.9].map((z) => rod([x, y, z], [u, v, z + 0.4 * (hash(x + u, z) - 0.5)], 0.45, 0.4, M.paleWood));
+  if (k) out.push(...range(5).flatMap((i) => [post(-10 + i * 10.6, 21), ...(i < 4 && i !== 1 ? rail(-10 + i * 10.6, 21, 0.6 + i * 10.6, 21) : [])]), ...range(4).flatMap((i) => [post(32.4, -19.5 + i * 13.5), ...(i < 3 ? rail(32.4, -19.5 + i * 13.5, 32.4, -6 + i * 13.5) : [])]));
+  else out.push(...[[-10, 21], [32, 21], [32, -19], [11, 21], [32, 1]].map(([x, y]) => rod([x, y, 0], [x, y, 5], 0.55, 0.45, M.paleWood)));
+  return out;
+}
+const atMill = (shapes) => placed(shapes, MILL, TURN, MILL_SIZE);
+const FIELD_HITS = [[4, 10, 2, 6], [22, -8, 2, 5.5]];
+const millHits = [[3.5, 5, 41, 3.8], [-5, 8, 25, 3.6], [7, 7, 14, 3]];
+const toFarm = ([x, y, z]) => [MILL[0] + (x * Math.cos(TURN) - y * Math.sin(TURN)) * MILL_SIZE, MILL[1] + (x * Math.sin(TURN) + y * Math.cos(TURN)) * MILL_SIZE, z * MILL_SIZE];
+export function farm() {
+  const base = cone([0, 0, 1.2], [13.2, 13, 1.2], M.stones), ring = (z, r) => range(8).map((i) => beam([Math.cos(i * TAU / 8) * r, Math.sin(i * TAU / 8) * r, z], [Math.cos((i + 1) * TAU / 8) * r, Math.sin((i + 1) * TAU / 8) * r, z], 0.42));
+  const post = (from, to, r1, r2) => range(8).map((i) => beam([Math.cos(i * TAU / 8) * r1, Math.sin(i * TAU / 8) * r1, from], [Math.cos(i * TAU / 8) * r2, Math.sin(i * TAU / 8) * r2, to], 0.46));
+  const frames = [
+    () => [...atMill([base, cone([0, 0, 2.3], [11, 11, 0.25], M.soil), ...post(1, 11, 11.4, 10.6), ...planks(0, 17, 0.1, 3)]), ...field(0), ...blocks(-28, 12)],
+    () => [...atMill([base, cone([0, 0, 9], [11.8, 10, 8], M.tower), cone([0, 0, 17.1], [8.6, 8.6, 0.2], M.dark), ...post(1, 35, 11.2, 8.2), ...ring(26, 9.1), ...ring(35, 8.2), ...ladder(3, 12.5, 18), ...planks(-7, 19, 0.2, 3)]), ...field(1)],
+    () => [...atMill(millDone()), ...field(2)],
+    () => [...damaged(atMill(millDone()), millHits.map((h) => [...toFarm(h), h[3] * MILL_SIZE])), ...field(2).flatMap((o) => (o.m === M.wheat ? damaged([o], FIELD_HITS) : [o]))],
+    () => [...atMill(ruin(millDone(), 9.5, 9.5, 24, [[5, 8, 14, 5], [-8, 3, 15, 4]])), ...field(3).map((o) => ({ ...o, below: 3.2 }))],
+  ];
+  return { marks: { fire: [toFarm(millHits[0]), ...FIELD_HITS.map((h) => h.slice(0, 3))], sails: [toFarm([0, 10.6, 39])] }, turn: 0, frames: (k) => frames[k]() };
+}
+
+export const house = () => building({ size: [15, 10.5, 18, 14], done: houseDone, wall: M.clapboard, turn: TURN, hits: [[-7, 6.5, 24.5, 4.6], [9, 5.5, 25.5, 4.2], [-13, 9.5, 9, 3.4]], marks: { smoke: [[17, 0, 40]] } });
+export const cabin = () => building({ size: [14, 9.5, 17, 13], done: cabinDone, wall: M.logs, turn: -TURN, hits: [[-5, 6, 23, 4.4], [8, 5, 24, 4], [12, 8.5, 8, 3]], marks: { smoke: [[-15.4, -2, 36]] } });
+export const town = () => building({ size: [31, 15, 25, 15], done: townDone, wall: M.brick, turn: TURN, hits: [[-18, 9, 33, 6], [18, 8, 34, 5.4], [5.5, 6, 49, 4], [-6, 24, 29, 4], [27, 14, 11, 4]], marks: { smoke: [[-23, -6, 46], [23, -6, 46]], flag: [[-20, 34, 0], [27, 34, 0]] } });
+export const barracks = () => building({ size: [15, 15, 24, 19], done: barracksDone, wall: M.stones, spired: true, turn: TURN, hits: [[-6, 11.5, 36, 5.2], [13, 1, 35, 4.6], [9, 17, 21, 3.8]], marks: { flag: [[-23, 20, 0]] } });
+
+// A wall of pointed logs, `long` units to both sides.
+export const palisade = (long, turn) => placed([
+  ...range(Math.round(long)).map((i) => { const x = -long + 1 + i * 2, h = 13 + 1.6 * hash(i, 41); return rod([x, 0, 0], [x + 0.3 * (hash(i, 42) - 0.5), 0, h], 1.08, 1.0, M.bark); }),
+  ...range(Math.round(long)).map((i) => { const x = -long + 1 + i * 2, h = 13 + 1.6 * hash(i, 41); return cone([x + 0.3 * (hash(i, 42) - 0.5), 0, h + 1.4], [1.0, 0.08, 1.5], M.paleWood); }),
+  rod([-long, 1.1, 4], [long, 1.1, 4], 0.45, 0.45, M.wood), rod([-long, 1.1, 10], [long, 1.1, 10], 0.45, 0.45, M.wood),
+], [0, 0], turn);
 
 // The pole stands on 0, 0. The cloth has a wave that comes back after FLAGS pictures.
 export const FLAGS = 8;
@@ -277,17 +234,6 @@ export const pile = () => placed(woodpile(-6, 0, 6, 4, 6.5), [0, 0], 0.35);
 export const stump = () => [cone([0, 0, 1.7], [2.5, 2.0, 1.7], M.bark, { lump: 0.4 }), cone([0, 0, 3.5], [1.85, 1.85, 0.14], M.endGrain), ...range(5).map((i) => rod([Math.cos(i * 1.3) * 1.6, Math.sin(i * 1.3) * 1.6, 1.1], [Math.cos(i * 1.3) * 3.6, Math.sin(i * 1.3) * 3.6, 0], 0.7, 0.3, M.bark))];
 export const fence = () => placed([...[-9, 0, 9].map((x, i) => rod([x, 0, 0], [x + 0.2, 0, 7 + 0.7 * hash(i, 6)], 0.75, 0.65, M.wood)), ...[2.6, 5.4].flatMap((z, i) => [rod([-10, 0.6 * (i ? 1 : -1), z], [0.6, 0.5, z + 0.3], 0.5, 0.42, M.paleWood), rod([-0.6, -0.5, z + 0.1], [10, 0.6, z - 0.2], 0.48, 0.42, M.paleWood)])], [0, 0], 0);
 export const fenceSide = () => placed(fence(), [0, 0], Math.PI / 2);
-// Wheat in rows, with a cut corner and sheaves.
-export const field = () => {
-  const out = [];
-  for (let row = 0; row < 9; row++) for (let i = 0; i < 34; i++) {
-    const x = -33 + i * 2 + 1.2 * hash(i, row), y = -24 + row * 6 + 1.1 * (hash(i, row, 2) - 0.5), h = 4 + 1.4 * hash(i, row, 3);
-    if (x > 12 && y > 10) continue;
-    out.push(ball([x, y, h * 0.7], [1.0, 0.95, h * 0.72], M.wheat, { lump: 0.55 }));
-  }
-  const sheaf = (x, y) => [cone([x, y, 2.2], [1.9, 0.9, 2.2], M.straw, { lump: 0.3 }), cone([x, y, 5.4], [0.9, 2.1, 1.5], M.straw, { lump: 0.4 }), cone([x, y, 4], [1.05, 1.05, 0.3], M.leather)];
-  return [...out, ...sheaf(17, 14), ...sheaf(24, 17), ...sheaf(30, 12), ...sheaf(21, 23)];
-};
 // Cabbages, carrots and beans on poles.
 export const garden = () => range(4).flatMap((row) => { const y = -9 + row * 6; return [
   ball([0, y, -0.2], [15, 1.9, 1.0], M.plain("#5d4128"), { lump: 0.3 }),
@@ -309,30 +255,31 @@ export const boat = () => {
 
 // ---- Plants and rocks
 
-// Leaves on the outside of a few round clumps.
-function crown(clumps, per, size, material, seed) {
-  return clumps.flatMap(([x, y, z, r], c) => [
-    ball([x, y, z], [r * 0.8, r * 0.8, r * 0.7], M.leaves("#26401c", "#26401c")),
-    ...range(Math.round(per * r * r)).map((i) => {
-      const n = Math.round(per * r * r), h = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996 + c, k = Math.sqrt(1 - h * h), s = size * (0.75 + 0.6 * hash(seed + c, i));
-      const out = r * (0.86 + 0.2 * hash(seed + c, i, 2));
-      return ball([x + Math.cos(a) * k * out, y + Math.sin(a) * k * out, z + h * out * 0.84], [s, s, s * 0.62], material, { lump: size * 0.42, turn: [a, k * 0.9, 0] });
-    }),
-  ]);
-}
 const trunk = (high, r, seed, m = M.bark) => [
   rod([0, 0, 0], [0.8 * (hash(seed, 1) - 0.5), 0, high], r, r * 0.62, m, { lump: 0.35 }), ...range(5).map((i) => rod([0, 0, 1], [Math.cos(i * 1.3 + seed) * r * 1.9, Math.sin(i * 1.3 + seed) * r * 1.9, -0.2], r * 0.55, r * 0.25, m, { lump: 0.2 })),
 ];
-export function oak(seed, [color, tip]) {
-  const clumps = range(11).map((i) => {
-    const a = i * 2.4 + seed * 1.9, low = i > 6, far = i ? (low ? 9.5 : 5.5) + 3 * hash(seed, i, 4) : 0;
-    return [Math.cos(a) * far, Math.sin(a) * far, i ? (low ? 17 : 24) + 6 * hash(seed, i, 5) : 32, i ? (low ? 3.4 : 5) + 2 * hash(seed, i, 6) : 6];
+// Single leaves that lie on uneven clumps, so that the tree has no round balls.
+function foliage(clumps, per, size, material, seed) {
+  return clumps.flatMap(([x, y, z, r], c) => {
+    const n = Math.round(per * r * r);
+    return [ball([x, y, z - r * 0.1], [r * 0.72, r * 0.72, r * 0.6], M.leaves("#2b4320", "#36521f"), { lump: r * 0.3 }), ...range(n).map((i) => {
+      const h = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996 + c, k = Math.sqrt(1 - h * h), d = [Math.cos(a) * k, Math.sin(a) * k, h], s = size * (0.7 + 0.7 * hash(seed + c, i));
+      // Bays and tufts: how far out the leaves are changes slowly around the clump.
+      const out = r * (0.62 + 0.72 * noise(d[0] * 1.7 + x, d[1] * 1.7 + y, d[2] * 1.7 + z) + 0.16 * (hash(seed + c, i, 2) - 0.5));
+      return ball([x + d[0] * out, y + d[1] * out, z + d[2] * out * 0.8], [s, s * 0.66, s * 0.3], material, { lump: s * 0.25, turn: [a + 1.4 * (hash(i, seed, 3) - 0.5), k * 0.9 + 1.1 * (hash(i, seed, 4) - 0.5), 1.2 * (hash(i, seed, 5) - 0.5)] });
+    })];
   });
-  return [...trunk(17, 1.9, seed), ...clumps.slice(1, 6).map(([x, y, z]) => rod([0, 0, 13], [x * 0.7, y * 0.7, z - 2], 0.95, 0.5, M.bark, { lump: 0.2 })), ...crown(clumps, 2.0, 1.12, M.leaves(color, tip, 0.6), seed)];
+}
+export function oak(seed, [color, tip]) {
+  const clumps = range(13).map((i) => {
+    const a = i * 2.4 + seed * 1.9, ring = i < 1 ? 0 : i < 5 ? 1 : 2, far = [0, 5.2, 10][ring] + 2.6 * hash(seed, i, 4);
+    return [Math.cos(a) * far, Math.sin(a) * far * 0.95, [31, 26.5, 18.5][ring] + 5 * hash(seed, i, 5), [6.4, 6, 4.4][ring] + 1.8 * hash(seed, i, 6)];
+  });
+  return [...trunk(18, 2.0, seed), ...clumps.slice(1, 9).map(([x, y, z]) => rod([0, 0, 12 + (z > 24 ? 3 : 0)], [x * 0.75, y * 0.75, z - 1.5], 1.0, 0.45, M.bark, { lump: 0.2 })), ...foliage(clumps, 3.1, 1.25, M.leaves(color, tip, 0.6), seed)];
 }
 export function birch(seed) {
   const clumps = range(7).map((i) => { const a = i * 2.2 + seed, far = i % 3 ? 3.6 : 1; return [Math.cos(a) * far, Math.sin(a) * far, 18 + i * 3, 4.6 - i * 0.24]; });
-  return [...trunk(24, 1.05, seed, M.birch), ...clumps.slice(0, 5).map(([x, y, z]) => rod([0, 0, z - 6], [x, y, z], 0.45, 0.25, M.birch)), ...crown(clumps, 1.2, 1.15, M.leaves("#7f9a3a", "#d4cf62"), seed)];
+  return [...trunk(24, 1.05, seed, M.birch), ...clumps.slice(0, 5).map(([x, y, z]) => rod([0, 0, z - 6], [x, y, z], 0.45, 0.25, M.birch)), ...foliage(clumps, 3.2, 0.95, M.leaves("#7f9a3a", "#d4cf62"), seed)];
 }
 export function pine(seed, high) {
   const green = M.leaves(["#33582f", "#3c6236"][seed % 2], "#7f9c4c", 0.5), out = [...trunk(high * 0.92, 1.35, seed)];
@@ -348,7 +295,7 @@ export function pine(seed, high) {
 }
 export function bush(seed, fruit) {
   const clumps = range(5).map((i) => [Math.cos(i * 1.5 + seed) * (i ? 3.6 : 0), Math.sin(i * 1.5 + seed) * (i ? 3 : 0), 2.8 + (i ? 0 : 2), 3.1 + 0.8 * hash(seed, i)]);
-  const out = crown(clumps, 1.5, 1.0, M.leaves("#48702f", "#93b04c"), seed);
+  const out = foliage(clumps, 4.2, 0.95, M.leaves("#48702f", "#93b04c"), seed);
   return fruit ? [...out, ...range(34).map((i) => { const [x, y, z, r] = clumps[i % 5], a = i * 2.4, h = 0.1 + 0.85 * hash(i, seed, 8), k = Math.sqrt(1 - h * h); return ball([x + Math.cos(a) * k * r * 1.12, y + Math.sin(a) * k * r * 1.12, z + h * r * 0.95], 0.55, M.plain(fruit, 0.35)); })] : out;
 }
 export function rocks(seed, count, size, moss) {
@@ -360,11 +307,22 @@ export function rocks(seed, count, size, moss) {
       [s * 0.44, s * 0.36, s * (0.5 - 0.09 * k)], M.rock(["#a8a194", "#9a9284", "#b0a797"][k], moss), { turn: [i * 1.7 + k * 1.1 + seed, 0.5 * (hash(seed + i, k, 5) - 0.5) * 2, 0.5 * (hash(seed + i, k, 6) - 0.5) * 2], round: s * 0.13, melt: s * 0.06 }));
   });
 }
+// Rocks that cover `columns` by `rows` cells of the map, 10 units each on the screen.
+export function boulders(columns, rows) {
+  const w = columns * 5, h = (rows * 5) / DOWN, seed = columns * 7 + rows, across = Math.max(2, Math.round(columns * 0.8)), down = Math.max(2, Math.round(rows * 0.95)), out = [];
+  for (let j = 0; j < down; j++) for (let i = 0; i < across; i++) {
+    const u = ((i + 0.5) / across) * 2 - 1, v = ((j + 0.5) / down) * 2 - 1, edge = Math.max(Math.abs(u), Math.abs(v)), s = 7.4 + 3.4 * (1 - edge) + 2.4 * hash(i, j, seed);
+    const x = u * (w - 0.5) + 1.6 * (hash(i, j, seed + 1) - 0.5), y = v * (h - 0.5) + 2 * (hash(i, j, seed + 2) - 0.5);
+    out.push(...placed(rocks(seed * 3 + i * 5 + j * 11, 1, s, 0.75), [x * (1 - 3.4 / w), y * (1 - 3.6 / h)]));
+  }
+  // Small stones and grass in the gaps.
+  for (let i = 0; i < columns * rows; i++) { const x = (hash(i, seed, 1) * 2 - 1) * w * 0.95, y = (hash(i, seed, 2) * 2 - 1) * h * 0.95; out.push(...placed(i % 3 ? rocks(seed + i, 1, 2.6 + 2 * hash(i, 5), 0.5) : tuft(i % 2 ? 0 : 4), [x, y])); }
+  return out;
+}
 export const gold = () => {
   const stone = rocks(5, 5, 6.4, 0.2);
   return [...stone, ...range(46).map((i) => { const o = stone[(i * 3) % stone.length], h = 0.15 + 0.8 * hash(i, 6), a = i * 2.4, k = Math.sqrt(1 - h * h), r = Math.max(...o.size) + o.round; return box([o.at[0] + Math.cos(a) * k * r, o.at[1] + Math.sin(a) * k * r, o.at[2] + h * r * 0.9], [0.62, 0.5, 0.55].map((v) => v * (0.7 + 0.8 * hash(i, 9))), M.nugget, { turn: [i, i * 0.7, 0], round: 0.12 }); })];
 };
-const blade = (x, y, high, lean, a, m, r = 0.24) => { const mid = [x + Math.cos(a) * lean * 0.35, y + Math.sin(a) * lean * 0.35, high * 0.6]; return [rod([x, y, 0], mid, r, r * 0.8, m), rod(mid, [x + Math.cos(a) * lean, y + Math.sin(a) * lean, high], r * 0.8, r * 0.2, m)]; };
 export function tuft(seed) {
   const m = M.leaves(["#6c8a35", "#7f9440", "#5c7d30", "#8f9648"][seed % 4], "#c3c86a", 0.4), petals = [null, "#f3efe2", "#f2cb45", "#d9647c", null, "#8f7fd0"][seed];
   return [...range(16).flatMap((i) => { const a = i * 2.4, r = 0.42 * Math.sqrt(i); return blade(Math.cos(a) * r, Math.sin(a) * r, 2.1 + 1.9 * hash(seed, i), 0.7 + 1.2 * hash(seed, i, 2), a, m); }),
@@ -372,3 +330,15 @@ export function tuft(seed) {
 }
 export const reeds = (seed) => range(20).flatMap((i) => { const a = i * 2.4 + seed, r = 0.8 * Math.sqrt(i), h = 7 + 5 * hash(seed, i), at = [Math.cos(a) * r * 1.4, Math.sin(a) * r * 0.8]; return [...blade(at[0], at[1], h, 1.6, a, M.leaves("#6b8238", "#bcc06a"), 0.28), ...(i % 4 ? [] : [rod([at[0], at[1], h * 0.9], [at[0], at[1], h * 0.9 + 2.4], 0.52, 0.45, M.plain("#6b4124"))])]; });
 export const pebbles = (seed) => range(7).map((i) => ball([Math.cos(i * 2.4 + seed) * 1.5 * Math.sqrt(i), Math.sin(i * 2.4 + seed) * 1.5 * Math.sqrt(i), 0.15], [0.9, 0.75, 0.55].map((v) => v * (0.5 + 0.8 * hash(seed, i))), M.rock("#a89f8e", 0.2), { turn: [i] }));
+
+// ---- What settlers gather. Each covers 2 by 2 cells of the map.
+
+export const LEAVES = [["#4a7030", "#a9bc52"], ["#5a7d32", "#b8bf58"], ["#a85a24", "#e8a83e"]];
+export const grove = (k) => [
+  () => [...placed(oak(1, LEAVES[0]), [-5, -6], 0, 0.86), ...placed(pine(1, 42), [6.5, 1], 0, 0.9), ...placed(bush(3), [-3, 10], 0, 0.8)],
+  () => [...placed(pine(2, 44), [-6, -7], 0, 0.92), ...placed(pine(3, 36), [5.5, -2], 1, 0.92), ...placed(pine(4, 30), [-2, 9], 2, 0.9)],
+  () => [...placed(oak(2, LEAVES[1]), [5, -7], 0, 0.84), ...placed(birch(3), [-6.5, 4], 0, 0.86), ...placed(bush(5), [6, 9], 0, 0.75)],
+  () => [...placed(oak(3, LEAVES[2]), [-4.5, -8], 0, 0.8), ...placed(oak(4, LEAVES[0]), [5.5, 5], 0, 0.72), ...placed(pebbles(1), [-7, 9])],
+][k]();
+export const berries = (k) => [[-5.5, -7, 1.0], [5.5, -5, 0.95], [-4.5, 7, 0.9], [6, 8, 1.0]].flatMap(([x, y, size], i) => placed(bush(2 + i + k * 4, "#c62548"), [x, y], i, size * 0.92));
+export const ore = () => [...placed(gold(), [-1, -3], 0, 0.82), ...placed(gold(), [2, 8], 2.4, 0.6)];

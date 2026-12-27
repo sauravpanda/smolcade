@@ -1,13 +1,14 @@
-# A new look for Smolony: one sample scene
+# The new look for Smolony: all pictures
 
-One settlement, drawn from our own 3D models, to decide on the style before the whole game is
-redrawn. Nothing was downloaded or copied. The real game in `games/smolony` is unchanged.
+Every unit, action, building and button of Smolony, drawn from our own 3D models. Nothing was
+downloaded or copied. The real game in `games/smolony` is unchanged: moving it to these pictures comes next.
 
-![The town](shots/town.jpg)
-![The skirmish](shots/skirmish.jpg)
+![A town](shots/town.jpg)
+![A battle](shots/battle.jpg)
 
-More: [river](shots/river.jpg), [farm](shots/farm.jpg), [closest zoom on a sharp screen](shots/close.jpg),
-and [all three looks at the same screen size](shots/comparison.jpg).
+More: [people](shots/people.jpg), [buildings and their stages](shots/buildings.jpg), [river](shots/river.jpg),
+[buttons](shots/buttons.jpg), [closest zoom on a sharp screen](shots/close.jpg),
+and [both colors, enlarged](shots/colors.jpg).
 
 ## See it move
 
@@ -15,88 +16,80 @@ Build the engine for the browser (see the main README), then from the repository
 
     python3 -m http.server 8000 --bind 127.0.0.1
 
-Open http://127.0.0.1:8000/experiments/smolony/look/play.html. The camera moves by itself. Drag to
-look around, and press Space or Z to change the zoom. `?at=5300` starts in the skirmish, `?fps` shows the speed.
+Open http://127.0.0.1:8000/experiments/smolony/look/play.html. The camera moves by itself. Drag to look
+around, press Space for the zoom and X for the buttons. `?at=1700` starts in the battle, `?at=5300` at the rows
+with every action, and `?fps` shows the speed.
 
-    node experiments/smolony/look/make.mjs                     # draws everything again, in about a minute
-    node experiments/smolony/look/make.mjs town,oak1 out.png   # only these
+    node experiments/smolony/look/make.mjs                      # draws everything again, in about 5 minutes
+    node experiments/smolony/look/make.mjs 'town,oak*' out.png  # only these, in both colors
     target/release/smolcade test experiments/smolony/look
 
-The same models always give the same `art.png`, byte for byte (checked on one Mac with Node 25).
+The same models always give the same files, byte for byte: checked with two full runs on one Mac with
+Node 25, with 8 and with 5 threads.
 
-## What changed from the first rendered look
+## What there is
 
-- The camera has a true angle, so people are no longer stretched. Buildings are turned and show two sides.
-- One sun from the left, with soft shadows and darker corners, for every picture.
-- Shingles, bricks, logs and boards stand out of the walls instead of being painted on.
-- People have joints, faces, hats and belts, and 8 steps in 8 directions. Their feet do not slide.
-- Grass is made of single blades. Paths and the river are blots laid along a line by the game, so
-  a random map can have them too.
-- People are about 55 to 60 pixels tall in a window 1280 wide. They were about 30 before.
+| | |
+|---|---|
+| Settler | walk, chop (also the fight), mine, build, forage, farm, fall |
+| Musketeer | walk, shoot, fall |
+| Pikeman | walk, stab, fall |
+| Cavalry | walk, strike, fall |
+| Buildings | town center, house, barracks, farm: started, half built, done, damaged, ruin. The town center is never built, so it has the last three |
+| On buildings | flags, mill sails, chimney smoke, fire, black smoke |
+| Land | grass, paths, river, trees, woods, berries, gold, rocks of 2 to 4 by 2 to 5 cells, and small things such as a well, carts and fences |
+| Screen | 16 icons, 4 goods, buttons, bars, paper, rings, places to build, cover |
+
+All people and their actions are drawn in 8 directions. The list was checked against `games/smolony` on main
+and against the first step of the deeper rules (`feat/smolony-charter`, not merged).
+
+## Files
+
+- `make.mjs` draws, `sprites.mjs` lists what to draw, `render.mjs` is the renderer, `pack.mjs` fills the images.
+- `people.mjs`, `models.mjs`, `icons.mjs`, `effects.mjs`, `ground.mjs` and `materials.mjs` are the models.
+- `art.lua` and the sprites in `game.json` are written by `pack.mjs`. Do not change them by hand.
+- `main.lua` and the other Lua files are the scene.
+
+**Team colors.** Cloth, flags and roofs are painted in magenta, and the engine puts the entity's `color` there.
+The scene uses `#3b79f8` and `#f04026`. Magenta cannot be mixed with yellow or skin without a pink rim. So where cloth
+meets something else, the pixels on the edge are stored as neutral grey of the same brightness. All other pixels of
+colored pictures are kept free of magenta, so that bricks, barrels and red scarves do not change.
+
+**Sprites.** A direction is part of the name: `settler_walk_0` looks right, `_2` down, `_4` left, `_6` up. For
+each sprite `art.lua` gives its size `w`, `h` in game units and the place of the feet `x`, `y`. Buildings also have `foot`
+(the ground they cover) and the places of `flag`, `smoke`, `fire` and `sails`. `pictures.lua` shows how to use this.
 
 ## Measured
 
 | | |
 |---|---|
-| Image | 4096 by 3690, 9.7 MB as a file, about 60 MB in memory |
-| Pictures | 57 sprites, 478 frames |
-| Entities | 738 at most, of 1000 allowed. Up to about 305 are on the screen |
-| Work per tick | 0.21 ms in Chromium, plus 0.6 ms to list what to draw |
-| Speed | 60 fps in headless Chromium on an M1 Max, at 1280, 1920, 2560 and 3840 pixels wide |
+| Pictures | 215 sprites, 995 frames |
+| In memory | 92 MB for both colonies (the target was about 90) |
+| To load | 14.3 MB (the target was 16) |
+| Largest image | 4096 by 1053 |
+| Entities | 948 at most, of 1000 allowed. Up to about 230 are on the screen |
+| Work per tick | 0.37 ms in Chromium, plus 0.18 ms to list what to draw |
+| Drawing | 1.3 ms at 1280 pixels wide, 3.4 ms at 2560 |
+| Speed | 60 fps in headless Chromium on an M1 Max with its graphics chip (Metal), at 1280, 2560 and 3840 pixels wide. The slowest of 600 frames took 16.8 ms |
 
-One of the first runs gave 33 fps for its first 18 seconds. Later runs, also in the same order, did not
-repeat it, and the cause is unknown. Without a graphics chip, drawing takes about 31 ms at 1280
-pixels wide, so about 30 fps. Phones, Safari and Firefox were not tested.
+`settlers.png` is 1280 by 3477 and 2.0 MB, `soldiers.png` 3328 by 3079 and 4.4 MB, `buildings.png` 2304 by 1414 and
+2.1 MB, `land.png` 4096 by 1053 and 5.3 MB, and `screen.png` 1536 by 554 and 0.5 MB.
 
-## The whole game in this style
+**Not tested:** phones, Safari, Firefox, computers without a graphics chip, and the art program on other systems.
 
-These are estimates from the sizes of the pictures here. Today's sample has 3 kinds of people, with
-shots, falls and wood cutting only to the left and right.
+## What moving the game needs
 
-| For both colonies | Frames | Million pixels |
-|---|---|---|
-| Settler: walk, 3 kinds of work, fall | 512 | 14 |
-| Musketeer: walk, shoot, fall | 320 | 9 |
-| Pikeman: walk, stab, fall | 320 | 9 |
-| Cavalry: walk, strike, fall | 320 | 18 |
-| Buildings, 6 kinds with 2 stages of building | 36 | 3 |
-| Land, trees, rocks, smoke, buttons | about 150 | 5 |
-| Total | about 1,650 | about 58 |
-
-That is about 230 MB in memory and 40 MB to load: **too much**. What brings it down:
-
-1. Tint in the engine, so that both colonies share pictures: about 32 million pixels.
-2. People at 4 image pixels per unit instead of 5: about 22 million pixels, 90 MB in memory, 16 MB to load.
-   They get a little softer on sharp screens at the closest zoom.
-3. Several images for one game. One image of that size may be too large for phones.
-
-Without engine changes, a smaller set also works: 4 kinds of work and attacks in 4 directions, and no fading.
-
-The work, in order: tint and several images in the engine; pikeman, cavalry and the other kinds of
-work as models; building stages, damage and fire; the remaining buildings; rocks in the shapes of
-the map; buttons and icons in the same style; then the change of `games/smolony` itself, with a
-larger world, a moving camera and sorting by the feet. The last step is the largest, because the map
-of today fits one screen and buildings there stand straight on square cells, while these are turned.
-
-## What the engine lacks
-
-Ordered by how much each would help. The scene works without them.
-
-1. **Tint or team colors.** Half the pictures of people and buildings would do.
-2. **Several images**, loaded when needed. Now one file holds everything.
-3. **Opacity.** Here the fading of the dead, smoke and shadows is drawn into extra frames. It would also allow
-   fog of war, and trees that turn clear when somebody stands behind them.
-4. **Shadows that do not add up.** Where two shadows meet it gets too dark, and a shadow falls flat over
-   whoever stands behind. A way to draw all shadows together below the people would fix both.
-5. **Still pictures drawn once.** Grass, paths and river take several hundred entities, which are
-   drawn again in every frame. A larger map would pass the limit of 1000.
-6. **Multiply and add** as ways to draw, for warmer light, water glints and flashes.
-7. **Rotation and mirroring**, for shots, debris and mill sails. Not for people: mirrored light comes from the wrong side.
-8. **Zoom with the mouse wheel or two fingers.** Now it needs a button.
+- **Room.** Buildings are turned and cover more ground than the cells of today, where a cell is 10 units.
+  `foot` in `art.lua` tells how much. The map must be larger, with a camera that moves.
+- **Order.** Everything must be drawn by its feet: `layer = y`.
+- **Entities.** Grass, paths and the river take several hundred here. The game must use fewer, or the engine
+  must draw still pictures once.
+- **The map has no river and no paths yet.** Both are blots laid along a line (`land.lua`), so a random map can have them.
 
 ## Known weak points
 
-- Soldiers' hats are dark and busy at the farthest zoom.
-- Oaks look a little like cauliflower up close.
-- The marching soldiers overlap for a moment when they turn around, since nothing keeps people apart here.
-- Dead raiders lie still for 7 seconds and then fade in two steps, not smoothly.
+- Shadows add up where two meet, and fall flat over whoever stands behind.
+- The dead vanish at once after 7 seconds, since the engine has no opacity to let them fade.
+- People get a little soft at the closest zoom on a sharp screen: they have 4 image pixels per unit, to save memory.
+- Two of the fires on the damaged house nearly touch.
+- `woman` in `people.mjs` can only walk, and is left out of the images.
