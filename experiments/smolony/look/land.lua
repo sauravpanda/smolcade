@@ -10,7 +10,8 @@
 --   })
 --
 -- A thing's x, y is its middle, and columns and rows count cells of 10. Its kind is wood, food,
--- gold, rock (2 to 4 by 2 to 5 cells), tree (one tree), or a sprite such as "well".
+-- gold, rock (2 to 4 by 2 to 5 cells), tree (one tree), or a sprite such as "well". Wood with
+-- `single` is one tree too.
 -- What people can walk behind becomes an entity. All else is placed and costs none.
 -- Looks come from the map's seed, never from math.random, so a match does not depend on them.
 local P = require("pictures")
@@ -105,7 +106,7 @@ end
 
 -- Adds a thing, also during play.
 function L.add(thing)
-  local sprite, frame, scale = thing.kind, thing.frame, 1
+  local sprite, frame, scale = thing.single and "tree" or thing.kind, thing.frame, 1
   if sprite == "wood" then sprite, frame = "woods", frame or pick(0, 3)
   elseif sprite == "food" then sprite, frame = "berries", frame or pick(0, 1)
   elseif sprite == "rock" then sprite = "rocks" .. thing.columns .. "x" .. thing.rows
@@ -141,7 +142,7 @@ function L.used_up(thing)
   mark(thing, -1)
   local left = ({ wood = "stump", tree = "stump", food = "tuft", gold = "pebbles" })[thing.kind]
   if not left then return end
-  for i = 1, thing.kind == "tree" and 1 or 3 do
+  for i = 1, (thing.kind == "tree" or thing.single) and 1 or 3 do
     local a = i * 2.1 + rnd()
     scatter(left, thing.x + cos(a) * 7, thing.y + sin(a) * 4 + 2, { frame = left == "tuft" and 4 * (i % 2) or 0, scale = 0.8 + 0.3 * rnd() })
   end
@@ -466,6 +467,13 @@ function L.clear()
   bare = {}
   stands, tufts, blocked, roads, looks, standing, yards, pictures, water = {}, {}, {}, {}, {}, {}, {}, {}, {}
   ripples, L.trodden, L.lines = { spots = {}, idle = {}, count = 0, tick = 0 }, {}, {}
+end
+
+-- The part of the picture of a thing that is not shadow or air: left, top, right and bottom.
+function L.picture_of(thing)
+  local look = looks[thing]
+  local a = look and art[look.sprite]
+  if a then return thing.x - 9 * look.scale, thing.y - a.y * 0.85 * look.scale, thing.x + 9 * look.scale, thing.y + 4 end
 end
 
 function L.start(new)

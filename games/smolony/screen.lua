@@ -18,6 +18,7 @@ local TOWNSHIP, UNITS, UNIT_ORDER = Rules.TOWNSHIP, Rules.UNITS, Rules.UNIT_ORDE
 local BAR, BAR_TOP, BUTTON_H, BUTTON_W, BUTTON_Y =
   Rules.BAR, Rules.BAR_TOP, Rules.BUTTON_H, Rules.BUTTON_W, Rules.BUTTON_Y
 local CELL, COLS, ROWS, thing_by_id = Map.CELL, Map.COLS, Map.ROWS, Map.thing_by_id
+local Land = require("land")
 local OVER_MAP, RINGS, art, looks = Looks.OVER_MAP, Looks.RINGS, require("art"), Looks.looks
 local can_pay, nearest, population, say = Colony.can_pay, Colony.nearest, Colony.population, Colony.say
 local give, go_to, retreat, workers_of = Orders.give, Orders.go_to, Orders.retreat, Orders.workers_of
@@ -180,18 +181,25 @@ end
 -- What is at x, y. People stand in front of buildings and trees, and all of them are higher
 -- than the ground they stand on. Of a unit and a thing it takes the one whose middle is
 -- closer, then what is near, and at last what looks as if it were there.
-local SPRITES = { wood = "woods", food = "berries" }
+-- A single tree is only one cell wide, but its whole picture counts, before what stands behind it.
+local SPRITES = { wood = "woods", food = "berries", rock = "rocks3x3" }
 local BODY = 8           -- the middle of a unit is this far above its feet
 local function thing_at(x, y)
   local function inside(margin, up)
-    for _, list in ipairs({ state.buildings, state.nodes }) do
+    for _, list in ipairs({ state.buildings, state.nodes, state.rocks }) do
       for _, thing in ipairs(list) do
-        if abs(x - thing.x) <= thing.columns * CELL / 2 + margin and y <= thing.y + thing.rows * CELL / 2 + margin
+        if not thing.single and abs(x - thing.x) <= thing.columns * CELL / 2 + margin and y <= thing.y + thing.rows * CELL / 2 + margin
           and y >= thing.y - thing.rows * CELL / 2 - margin - (up and art[SPRITES[thing.kind] or thing.kind].y * 0.6 or 0) then return thing end
       end
     end
   end
   local thing = inside(-4)
+  for _, tree in ipairs(state.nodes) do
+    if tree.single and (not thing or tree.y > thing.y) then
+      local left, top, right, bottom = Land.picture_of(tree)
+      if x >= left and x <= right and y >= top and y <= bottom then thing = tree end
+    end
+  end
   local unit = nearest(state.units, x, y + BODY, function() return true end)
   if thing and (not unit or abs(unit.x - x) > 7 or (thing.x - x) ^ 2 + (thing.y - y) ^ 2 <= (unit.x - x) ^ 2 + (unit.y - BODY - y) ^ 2) then
     return thing
@@ -238,14 +246,16 @@ local function tap_map(x, y)
       state.building = thing.id
       draw_selection()
     end
-  elseif thing and #settlers > 0 then
+  elseif thing and thing.rock and #units == #settlers and not building then
+    say("Rocks give nothing. Tap berries, trees or gold.")
+  elseif thing and not thing.rock and #settlers > 0 then
     give(settlers, "gather", thing)
     show_mark(x, y)
   elseif #units > 0 then
     go_to(units, x, y)
     show_mark(x, y)
   elseif building then
-    building.rally = { x = x, y = y, node = thing and thing.id, kind = thing and thing.kind }
+    building.rally = { x = x, y = y, node = thing and not thing.rock and thing.id or nil, kind = thing and not thing.rock and thing.kind or nil }
     show_mark(x, y)
     say("New units from here will go there.")
   end

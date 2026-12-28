@@ -60,12 +60,10 @@ local function add_nodes(kind, amount)
   return function(box) add_node(kind, box, amount) end
 end
 
--- Rocks, and trees that nobody can cut.
-local function add_solid(kind)
-  return function(box)
-    state.rocks[#state.rocks + 1] = add_box({ kind = kind, rock = true }, box)
-  end
-end
+-- Every tree can be cut. One that stands alone holds less.
+local function add_tree(box) add_node("wood", box, Rules.SINGLE_TREE).single = true end
+
+local function add_rock(box) state.rocks[#state.rocks + 1] = add_box({ kind = "rock", rock = true }, box) end
 
 local function draw_land()
   local roads, seed = {}, 1
@@ -74,7 +72,7 @@ local function draw_land()
   roads[1] = towns
   for _, town in ipairs(towns) do
     for _, kind in ipairs({ "gold", "wood", "food" }) do
-      local node = nearest(state.nodes, town.x, town.y, function(other) return other.kind == kind end)
+      local node = nearest(state.nodes, town.x, town.y, function(other) return other.kind == kind and not other.single end)
       roads[#roads + 1] = { town, { x = node.x, y = node.y + 20 } }
     end
   end
@@ -107,11 +105,11 @@ local function make_map()
     local column, row = random(4, COLS // 2 - 6), random(4, ROWS - 6)
     if (column - x) ^ 2 + (row - y) ^ 2 > 27 ^ 2 then
       around(4, column, row, 0, 7, 0, pi, TWO, 1, add_nodes("wood", NODES.wood.amount))
-      around(4, column, row, 4, 10, 0, pi, TREE, 1, add_solid("tree"))
+      around(4, column, row, 4, 10, 0, pi, TREE, 1, add_tree)
     end
   end
-  anywhere(12, town, 24, 2, nil, add_solid("rock"))
-  anywhere(10, town, 12, 1, TREE, add_solid("tree"))
+  anywhere(12, town, 24, 2, nil, add_rock)
+  anywhere(10, town, 12, 1, TREE, add_tree)
   draw_land()
 end
 

@@ -158,6 +158,41 @@ test("a settler goes on to the next trees when these are used up", function()
   assert(settler.order == "gather" and smolony.thing(settler.target).kind == "wood")
 end)
 
+test("every tree can be cut, also one that stands alone, before berries behind it", function()
+  start()
+  clear_field()
+  for _, rock in ipairs(state.rocks) do assert(rock.kind == "rock") end
+  local trees = {}
+  for _, other in ipairs(state.nodes) do if other.single then trees[#trees + 1] = other end end
+  assert(#trees >= 10, #trees)
+  local tree = trees[1]
+  -- Berries right behind it: a tap on the crown means the tree.
+  for _, other in ipairs(state.nodes) do
+    if other.kind == "food" then other.x, other.y = tree.x, tree.y - 20 break end
+  end
+  local settler = own("settler")[1]
+  settler.x, settler.y = tree.x, tree.y + 25
+  for _, up in ipairs({ 0, 14, 22 }) do
+    press_unit(settler)
+    settler.order = "idle"
+    press(tree.x, tree.y - up)
+    assert(settler.order == "gather" and settler.target == tree.id, "tap " .. up .. " above its foot: " .. settler.order)
+  end
+  tree.amount = 1
+  step(1200)
+  assert(smolony.thing(tree.id) == nil and event_count("used up") >= 1)
+end)
+
+test("a tap on rocks says that they give nothing, and changes no order", function()
+  start()
+  local settler, rock = own("settler")[1], state.rocks[1]
+  press_unit(settler)
+  local order = settler.order
+  press(rock.x, rock.y)
+  assert(settler.order == order and settler.target == nil)
+  assert(state.message:find("Rocks give nothing"), state.message)
+end)
+
 test("a house costs wood, takes a settler's time and makes room", function()
   start()
   local side = state.sides[PLAYER]
