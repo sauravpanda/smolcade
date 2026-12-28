@@ -65,7 +65,7 @@ The numbers are small, and part of the 8% may have been luck.
 
 ## What a play-test changed
 
-A person played seed 1 and lost at 11:23. Before is version 1 (main) and step 2 as it was first, on seeds 1 to 40 with three
+Claude played seed 1 by taps, with time stopped while it thought, and lost at 11:23. Before is version 1 (main) and step 2 as it was first, on seeds 1 to 40 with three
 players. After is on the same seeds.
 
 | | main | step 2 before | after |
@@ -92,7 +92,7 @@ players. After is on the same seeds.
   attack with fewer than 0.7 times the enemy's soldiers. Without this the players won too often after the changes below.
 - **Same for both sides:** idle soldiers near home answer an attack on their town. A group waits for its slowest. Settlers go on to the
   next unfinished building, and repair for 1 wood per 10 health once nobody has hit the building for 10 seconds.
-- **Unused goods did not become fewer.** The simulated players never pile up as much as the person did, who had 1,700 food and
+- **Unused goods did not become fewer.** The simulated players never pile up as much as Claude did in that match, with 1,700 food and
   1,280 wood. Nothing in the game takes goods from a colony that has all its people.
 
 ## Foundry, ranger and blockhouse

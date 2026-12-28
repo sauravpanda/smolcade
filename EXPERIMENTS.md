@@ -10,7 +10,7 @@ Measured from 24 December 2026 on, on one Apple M1 Max running macOS 27.0.1.
 | Did the random spin fix endless rallies? | Yes | Stuck games fell from 98.3% to 0% |
 | Do error messages help fix typos? | Mostly | All 1,000 typos caught; 75.6% got the right suggestion |
 | Does the browser build match the native version? | Yes, after fixing the maths | Pong: 0 of 200 differed. All-maths script: 100 of 100 differed before the fix, 0 of 100 after |
-| Is the strategy game Smolony balanced? | Yes, for simulated players | 420 matches, all three levels inside their targets. No person has played yet |
+| Is the strategy game Smolony balanced? | Yes, for simulated players | 420 matches with today's rules, all three levels inside their targets. Whether it is fun is not tested |
 | Do agents do better with Smolcade than Phaser? | **No sign of it so far** | Four pilots, no full run. In the latest, success was about equal, and Smolcade used 20% more tokens |
 
 Rerun experiments 1 to 4 in about a minute:
@@ -351,7 +351,7 @@ which did not touch movement.
 **What this cannot show:** whether the game is fun. No person has played a match yet. To repeat it:
 `node experiments/smolony/matches.mjs 20 --from 301`, and `15 --from 1501`.
 
-These are the numbers of the first version. Those of the game today are in experiment 16.
+These are the numbers of the first version. Those of the game today are in experiment 17.
 
 ## 15. Fourth pilot: 14 new and longer games
 
@@ -429,6 +429,44 @@ near the upper end, so the game may be a little easy.
 **What this cannot show:** whether the game is fun. No person has played a match yet, and no phone has run it. To repeat
 the second round: `node experiments/smolony/matches.mjs 100 average --from 7001`, and `40 beginner` and `40 quick` from
 the same seed.
+
+## 17. Smolony with three new things to build, and a new ending
+
+**Why it matters.** A Township can now build a foundry, which trains rangers, and blockhouses, which shoot at enemies.
+Claude also played one whole match of the version before, by taps only. It lost, because its town center
+fell within about a minute, almost without warning. So the rules for the end of a match changed too.
+
+**What we did.** The rules were tuned on seeds 1 to 120. Then the author played 100 new seeds for each player, and the
+reviewer 40 others. The rules were not changed after that.
+
+| Player | Author | Reviewer | Together (95% range) | Target |
+|---|---|---|---|---|
+| beginner | 43 of 100 | 20 of 40 | 63 of 140, 45% (37% to 53%) | 25 to 50% |
+| average | 57 of 100 | 22 of 40 | 79 of 140, 56% (48% to 64%) | 50 to 70% |
+| quick | 79 of 100 | 31 of 40 | 110 of 140, 79% (71% to 85%) | 70 to 90% |
+
+Doing nothing lost all 40 matches.
+
+| How matches end | Author | Reviewer | Target |
+|---|---|---|---|
+| Took 10 to 15 minutes | 250 of 300 | 108 of 120 | 75% |
+| Town centers that fell with nobody attacking | 0 of 275 | 0 of 112 | 0 |
+| Shortest last attack on a town center | 20 s | 20 s | 20 s |
+| Stopped at the limit of 20 minutes | 1 of 300 | 1 of 120 | under 3% |
+
+**In plain words.** Better players still win more often, and all three levels are inside their targets. A town center now
+falls only to an attack that lasts 20 seconds or more, and matches still end in time.
+
+**Weak spots.**
+
+- **Comebacks are rare.** Whoever fell under half the other's people won 2 of 123 times. We do not know why.
+- **Militia may be too strong.** Where the player chose the charter at random and the two sides differed, Militia won 72 of
+  116 (62%, 53% to 70%). The target is 40 to 60%.
+- **Goods still pile up.** At 10:00 the middle player had about 550 to 1,100 unused, depending on the level.
+
+**What this cannot show:** whether the game is fun, or whether the new ending feels fair. No person has played these
+rules in a test. To repeat the reviewer's part: `node experiments/smolony/matches.mjs 40 average --from 30001`, and the same
+with `beginner` and `quick`. More details: [experiments/smolony](experiments/smolony/README.md).
 
 ## Not proven yet
 
