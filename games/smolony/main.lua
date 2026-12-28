@@ -129,6 +129,7 @@ local function run_match()
   end
   if state.rival_awake and state.tick % Rival.THINK_EVERY == 0 then Rival.think(RIVAL) end
   for _, building in ipairs(state.buildings) do run_building(building) end
+  Orders.keep_together()
   for _, unit in ipairs(state.units) do act(unit) end
   move_units(state.units)
   clear_old_shots()

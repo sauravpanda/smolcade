@@ -462,6 +462,43 @@ test("soldiers fight on the march, but not on a retreat", function()
   assert(event_count("kill") == 1)
 end)
 
+-- How far the first of some units is ahead of the last, on the way to x.
+local function spread(units, x)
+  local first, last = math.huge, 0
+  for _, unit in ipairs(units) do
+    local left = math.abs(x - unit.x)
+    first, last = math.min(first, left), math.max(last, left)
+  end
+  return last - first
+end
+
+test("a group sent together arrives together, also when the cavalry starts far ahead", function()
+  for _, team in ipairs({ PLAYER, RIVAL }) do -- the same rule for both
+    for _, order in ipairs({ "march", "attack" }) do
+      start()
+      clear_field()
+      for _, settler in ipairs(state.units) do settler.health = 0 end
+      state.anyone_died = true
+      step(1)
+      local goal, back = smolony.town_of(3 - team), team == PLAYER and -1 or 1
+      local all = {}
+      for i = 1, 9 do
+        local kind = ({ "cavalry", "musketeer", "pikeman" })[i % 3 + 1]
+        all[i] = smolony.add_unit(team, kind, 600 + back * (kind == "cavalry" and 20 or 200), 440 + i * 13)
+      end
+      local before = spread(all, goal.x)
+      local orders = require("orders")
+      if order == "march" then orders.go_to(all, 600 - back * 210, 500) else orders.give(all, "attack", goal) end
+      for _ = 1, 40 do
+        if (600 - all[2].x) * back > 60 then break end
+        step(15)
+      end
+      assert(before > 150 and spread(all, goal.x) < 75, team .. " " .. order .. ": " .. before .. " and then " .. spread(all, goal.x))
+      state.phase = "title"
+    end
+  end
+end)
+
 test("nobody gets stuck where a building goes up", function()
   start()
   clear_field()

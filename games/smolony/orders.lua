@@ -12,6 +12,7 @@ local RIGHT_EDGE, STRIDE, TOP_EDGE, cell_at, cell_center =
   Map.RIGHT_EDGE, Map.STRIDE, Map.TOP_EDGE, Map.cell_at, Map.cell_center
 local clear_line, field_to, ground, has_field, open_cell_near =
   Map.clear_line, Map.field_to, Map.ground, Map.has_field, Map.open_cell_near
+local thing_by_id = Map.thing_by_id
 local show_unit = Looks.show_unit
 local town_of = Colony.town_of
 
@@ -41,10 +42,52 @@ local function slowest(units)
   return pace
 end
 
+local function new_group()
+  state.last_group = (state.last_group or 0) + 1
+  return state.last_group
+end
+
+-- Whoever is ahead of a group, because it started closer or chased somebody on the way, walks
+-- slowly until the others are there, and those behind hurry. Nobody waits for one who is more
+-- than FAR_BEHIND behind the first. In a fight everyone has his own speed.
+local WAIT_EVERY, TOGETHER, FAR_BEHIND = 15, 40, 300
+local function keep_together()
+  if state.tick % WAIT_EVERY ~= 0 then return end
+  local groups = {}
+  for _, unit in ipairs(state.units) do
+    if unit.group and (unit.order == "march" or unit.order == "attack") then
+      local to = unit.order == "attack" and thing_by_id[unit.target]
+      local x, y = to and to.x or unit.to_x, to and to.y or unit.to_y
+      if x and (not unit.foe or unit.foe == unit.target) then
+        local group = groups[unit.group] or { first = math.huge }
+        groups[unit.group] = group
+        group[#group + 1] = { unit = unit, left = sqrt((unit.x - x) ^ 2 + (unit.y - y) ^ 2) }
+        group.first = min(group.first, group[#group].left)
+      end
+    end
+  end
+  for _, group in pairs(groups) do
+    local last = 0
+    for _, one in ipairs(group) do
+      if one.left <= group.first + FAR_BEHIND then last = max(last, one.left) end
+    end
+    for _, one in ipairs(group) do
+      local unit, ahead = one.unit, last - one.left
+      if ahead > TOGETHER then
+        unit.pace = unit.group_pace * max(0.3, 1 - (ahead - TOGETHER) / 100)
+      elseif last - group.first > TOGETHER then
+        unit.pace = UNITS[unit.kind].speed
+      else
+        unit.pace = unit.group_pace
+      end
+    end
+  end
+end
+
 -- Sends units to a position. They share one path and each gets its own place there.
 local function send(units, order, x, y)
   local goal, pace = open_cell_near(x, y), slowest(units)
-  local waiting = {}
+  local waiting, group = {}, order == "march" and #units > 1 and new_group() or nil
   for i, unit in ipairs(units) do waiting[i] = unit end
   for _, place in ipairs(places_around(goal, #units)) do
     local px, py = cell_center(place)
@@ -58,7 +101,7 @@ local function send(units, order, x, y)
     unit.order, unit.goal, unit.place = order, goal, place
     unit.to_x, unit.to_y = px, py
     unit.nearest, unit.patience = 100000, 0
-    unit.target, unit.foe, unit.pace = nil, nil, pace
+    unit.target, unit.foe, unit.pace, unit.group, unit.group_pace = nil, nil, pace, group, pace
   end
 end
 
@@ -80,13 +123,13 @@ end
 -- `order` is "gather", "build" or "attack". Returns how many found no room: a farm takes
 -- only so many, and the others go on with what they did.
 local function give(units, order, target)
-  local pace, refused = slowest(units), 0
+  local pace, refused, group = slowest(units), 0, order == "attack" and #units > 1 and new_group() or nil
   for _, unit in ipairs(units) do
     if order == "gather" and target.columns and target.team and unit.target ~= target.id
       and not takes_worker(target, unit) then
       refused = refused + 1
     else
-      unit.order, unit.target, unit.foe, unit.pace = order, target.id, nil, pace
+      unit.order, unit.target, unit.foe, unit.pace, unit.group, unit.group_pace = order, target.id, nil, pace, group, pace
       if order == "gather" then unit.job = target.team and BUILDINGS[target.kind].gives or target.kind end
     end
   end
@@ -271,5 +314,5 @@ end
 
 return {
   send = send, workers_of = workers_of, takes_worker = takes_worker, give = give, go_to = go_to,
-  retreat = retreat, head_for = head_for, walk_to_place = walk_to_place, move_units = move_units,
+  retreat = retreat, keep_together = keep_together, head_for = head_for, walk_to_place = walk_to_place, move_units = move_units,
 }
