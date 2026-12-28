@@ -9,6 +9,7 @@ local BUILDINGS, CARDS, CHARTERS, FIGHT_POINTS, GOODS, LANDING_PEOPLE =
   Rules.BUILDINGS, Rules.CARDS, Rules.CHARTERS, Rules.FIGHT_POINTS, Rules.GOODS, Rules.LANDING_PEOPLE
 local MOST_PEOPLE, PLAYER, RIVAL, SECOND, TOWN_LASTS, UNITS =
   Rules.MOST_PEOPLE, Rules.PLAYER, Rules.RIVAL, Rules.SECOND, Rules.TOWN_LASTS, Rules.UNITS
+local REPAIR = Rules.REPAIR
 local CELL, OPEN, SOLID, cell_center, open_cell_near =
   Map.CELL, Map.OPEN, Map.SOLID, Map.cell_center, Map.open_cell_near
 local set_ground, thing_by_id = Map.set_ground, Map.thing_by_id
@@ -177,6 +178,26 @@ local function nearest(list, x, y, accept)
   return best
 end
 
+local function is_damaged(building)
+  return building.done and building.health > 0 and building.health < BUILDINGS[building.kind].health
+end
+
+-- Repairs a finished building a little for one wood. False if there is none.
+local function repair(building)
+  local side, full = state.sides[building.team], BUILDINGS[building.kind].health
+  if side.stock.wood < 1 then return false end
+  pay(side, { wood = 1 })
+  side.repaired = side.repaired + 1
+  building.health = min(full, building.health + REPAIR.health)
+  show_health(building, full)
+  if building.health == full then
+    Looks.hide_bar(building, "bar")
+    tell(building.team, "The " .. BUILDINGS[building.kind].name .. " is as good as new.")
+    emit("repaired")
+  end
+  return true
+end
+
 -- Does somebody build this building?
 local function has_builder(building)
   for _, unit in ipairs(state.units) do
@@ -210,6 +231,7 @@ local function hurt(thing, damage, sender)
   show_health(thing, thing.columns and rule.health or full_health(thing.team, thing.kind))
   local side = state.sides[thing.team]
   local peaceful = thing.columns or thing.kind == "settler"
+  if thing.columns then thing.struck = state.tick end
   if peaceful then
     side.struck_x, side.struck_y = sender.x, sender.y
     if not sender.columns then side.raider, side.raided = sender.id, state.tick end
@@ -274,5 +296,5 @@ return {
   most_people = most_people, population = population, town_of = town_of, say = say, tell = tell,
   add_unit = add_unit, box_at = box_at, add_box = add_box, add_node = add_node,
   add_building = add_building, distance_between = distance_between, reach_to = reach_to, nearest = nearest,
-  has_builder = has_builder, add_points = add_points, count_made = count_made, hurt = hurt, bury_the_dead = bury_the_dead, remove_node = remove_node,
+  has_builder = has_builder, is_damaged = is_damaged, repair = repair, add_points = add_points, count_made = count_made, hurt = hurt, bury_the_dead = bury_the_dead, remove_node = remove_node,
 }

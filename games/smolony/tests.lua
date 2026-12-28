@@ -993,6 +993,50 @@ test("a settler whose farm is destroyed looks for other food", function()
   assert(settler.order == "gather" and smolony.thing(settler.target).kind == "food")
 end)
 
+test("settlers repair a building for wood, once nobody attacks it, and then go on as before", function()
+  start()
+  local x, y = open_place("house")
+  build_button(HOUSE)
+  press(x, y)
+  step(1800)
+  local house, settler, side = state.buildings[3], own("settler")[1], state.sides[PLAYER]
+  assert(house.done)
+  press_unit(settler)
+  local trees = node("wood")
+  press(trees.x, trees.y)
+  house.health, house.struck, side.stock.wood = 300, state.tick, 100
+  press(house.x, house.y)
+  assert(settler.order == "repair" and state.message:find("1 wood for 10 health"), state.message)
+  local spent = side.spent.wood
+  step(540)
+  assert(house.health == 300, "it was repaired while under attack")
+  step(900)
+  assert(house.health == 600 and side.spent.wood == spent + 30, house.health .. " for " .. side.spent.wood - spent)
+  assert(settler.order == "gather" and settler.job == "wood" and event_count("repaired") == 1)
+  -- Without wood it stops and says so.
+  house.health, house.struck = 300, 0
+  press_unit(settler)
+  press(house.x, house.y)
+  side.stock.wood = 0
+  step(300)
+  assert(house.health == 300 and settler.order == "gather" and state.message:find("Not enough wood"), state.message)
+end)
+
+test("the rival repairs its buildings, for the same wood", function()
+  start(true)
+  local town = smolony.town_of(RIVAL)
+  local house
+  for row = town.row - 14, town.row + 14 do
+    for column = 70, 100 do
+      if not house and smolony.can_place("house", column, row) then house = smolony.add_building(RIVAL, "house", column, row, true) end
+    end
+  end
+  local side = state.sides[RIVAL]
+  house.health, house.struck, side.stock.wood = 200, state.tick - 3600, 400
+  for _ = 1, 60 do if house.health == 600 then break end step(60) end
+  assert(house.health == 600 and side.repaired == 40, house.health .. " for " .. side.repaired)
+end)
+
 test("a colony with too few people gives up after 45 seconds in a row", function()
   for team = PLAYER, RIVAL do
     start()

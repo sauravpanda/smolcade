@@ -161,6 +161,17 @@ local function choose_charter(team, soldiers)
   return #soldiers >= #enemies and "growers" or "militia"
 end
 
+-- A building that needs repair, nobody attacks and nobody repairs yet.
+local REPAIR_BELOW, WOOD_TO_SPARE = 0.7, 150
+local function find_damaged(team, settlers)
+  if state.sides[team].stock.wood < WOOD_TO_SPARE then return end
+  for _, settler in ipairs(settlers) do if settler.order == "repair" then return end end
+  for _, building in ipairs(state.buildings) do
+    if building.team == team and Colony.is_damaged(building) and building.health < BUILDINGS[building.kind].health * REPAIR_BELOW
+      and state.tick - (building.struck or 0) > Rules.REPAIR.quiet then return building end
+  end
+end
+
 local function run_economy(team, side, town, settlers, count, saving)
   local minutes = state.tick / (60 * SECOND)
   local barracks, unfinished = {}, false
@@ -188,6 +199,9 @@ local function run_economy(team, side, town, settlers, count, saving)
     local settler = settlers[random(#settlers)]
     if settler.order == "gather" then find_work(settler, settlers, town, want) end
   end
+  local damaged = find_damaged(team, settlers)
+  local free = damaged and nearest(settlers, damaged.x, damaged.y, function(s) return s.order ~= "build" end)
+  if free then give({ free }, "repair", damaged) end
   local picker, farm = far_picker(settlers, town)
   if picker then give({ picker }, "gather", farm) end
 
@@ -355,6 +369,6 @@ end
 return {
   THINK_EVERY = THINK_EVERY, THREAT = THREAT, COUNTER = COUNTER, new_brain = new_brain,
   count_people = count_people, find_place = find_place, needs_farm = needs_farm, far_picker = far_picker,
-  find_guard_place = find_guard_place, needs_blockhouse = needs_blockhouse, count_buildings = count_buildings,
+  find_guard_place = find_guard_place, find_damaged = find_damaged, needs_blockhouse = needs_blockhouse, count_buildings = count_buildings,
   find_answer = find_answer, saves_for_charter = saves_for_charter, choose_charter = choose_charter, think = think,
 }

@@ -102,7 +102,7 @@ local function pose_of(unit, busy)
     local time = state.tick + unit.id * 7
     if time % 60 == 0 or not pose.busy then turn_to(unit, busy.x - unit.x, busy.y - unit.y) end
     pose.busy = true
-    local name = "settler_" .. (busy.node and WORK[busy.kind] or busy.done and "farm" or "build")
+    local name = "settler_" .. (busy.node and WORK[busy.kind] or busy.done and unit.order ~= "repair" and "farm" or "build")
     return name, pictures[name][time % #pictures[name] + 1]
   end
   pose.busy = nil

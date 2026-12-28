@@ -9,6 +9,7 @@ local Orders = require("orders")
 local floor, min = math.floor, math.min
 local BUILDINGS, BUILD_POINTS, COVER, EARLY_SHARE, NODES, SECOND =
   Rules.BUILDINGS, Rules.BUILD_POINTS, Rules.COVER, Rules.EARLY_SHARE, Rules.NODES, Rules.SECOND
+local REPAIR = Rules.REPAIR
 local SIEGE_GROWTH, SIEGE_TIME, UNITS = Rules.SIEGE_GROWTH, Rules.SIEGE_TIME, Rules.UNITS
 local open_cell_near, thing_by_id = Map.open_cell_near, Map.thing_by_id
 local hide_bar, poses, show_bar, show_sign, show_shot =
@@ -74,21 +75,40 @@ local function finish_building(building)
   emit("built " .. building.kind)
 end
 
+-- What a settler does after a building is built or repaired. First comes a building that nobody
+-- builds. After that, those who are at a farm work there, and others go back to what they
+-- gathered before.
+local function go_on(unit, building)
+  local next_one = nearest(state.buildings, unit.x, unit.y, function(other)
+    return other.team == unit.team and not other.done and other.health > 0 and not has_builder(other)
+  end)
+  if next_one then
+    give({ unit }, "build", next_one)
+  elseif building and takes_worker(building, unit) then
+    give({ unit }, "gather", building)
+  else
+    unit.order, unit.target = unit.job and "gather" or "idle", nil
+  end
+end
+
+local function repair(unit)
+  local building = thing_by_id[unit.target]
+  if not building or not Colony.is_damaged(building) then return go_on(unit, building) end
+  if not approach(unit, building, 13, UNITS.settler.speed) then return end
+  if state.tick - (building.struck or -REPAIR.quiet) < REPAIR.quiet then return end
+  unit.work = unit.work + 1
+  if unit.work < REPAIR.pace then return end
+  unit.work = 0
+  if not Colony.repair(building) then
+    tell(unit.team, "Not enough wood to repair the " .. BUILDINGS[building.kind].name .. ".")
+    go_on(unit, building)
+  end
+end
+
 local function build(unit)
   local building = thing_by_id[unit.target]
   if not building or building.done or building.health <= 0 then
-    -- First to a building that nobody builds. After that, those who built a farm work there,
-    -- and others go back to what they gathered before.
-    local next_one = nearest(state.buildings, unit.x, unit.y, function(other)
-      return other.team == unit.team and not other.done and other.health > 0 and not has_builder(other)
-    end)
-    if next_one then
-      give({ unit }, "build", next_one)
-    elseif building and takes_worker(building, unit) then
-      give({ unit }, "gather", building)
-    else
-      unit.order, unit.target = unit.job and "gather" or "idle", nil
-    end
+    go_on(unit, building)
     return
   end
   if not approach(unit, building, 13, UNITS.settler.speed) then return end
@@ -235,6 +255,8 @@ local function act(unit)
     gather(unit)
   elseif order == "build" then
     build(unit)
+  elseif order == "repair" then
+    repair(unit)
   elseif unit.kind ~= "settler" or order == "attack" then
     fight(unit)
   end

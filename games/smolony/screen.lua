@@ -237,6 +237,10 @@ local function tap_map(x, y)
     if not thing.done and #settlers > 0 then
       give(settlers, "build", thing)
       show_mark(x, y)
+    elseif Colony.is_damaged(thing) and #settlers > 0 then
+      give(settlers, "repair", thing)
+      show_mark(x, y)
+      say("They repair the " .. BUILDINGS[thing.kind].name .. ": 1 wood for " .. Rules.REPAIR.health .. " health, once nobody attacks it.")
     elseif BUILDINGS[thing.kind].gives and #settlers > 0 then
       if give(settlers, "gather", thing) > 0 then
         say("A " .. BUILDINGS[thing.kind].name .. " takes " .. BUILDINGS[thing.kind].workers .. " settlers. The others go on as before.")
@@ -511,6 +515,7 @@ local function describe_selection()
         .. (has_builder(building) and "Select more settlers and tap it to build faster." or "Nobody builds it: select a settler and tap it.")
     end
     local text = BUILDINGS[building.kind].name .. ", health " .. floor(building.health)
+    if Colony.is_damaged(building) then return text .. " of " .. BUILDINGS[building.kind].health .. ". Select settlers and tap it to repair it for wood." end
     if BUILDINGS[building.kind].gives and building.done then
       return text .. ". Settlers at work: " .. workers_of(building) .. " of " .. BUILDINGS[building.kind].workers .. ". Select settlers and tap it to send them."
     end

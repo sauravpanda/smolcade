@@ -40,7 +40,7 @@ local run_shipments = Shipments.run_shipments
 local function new_side()
   local side = {
     stock = {}, earned = {}, spent = {}, points = 0, shipments = 0, arrivals = {},
-    next_alarm = 0, alarms = 0, buildings_lost = 0, made = {}, brain = Rival.new_brain(),
+    next_alarm = 0, alarms = 0, buildings_lost = 0, repaired = 0, made = {}, brain = Rival.new_brain(),
   }
   for _, good in ipairs(GOODS) do
     side.stock[good], side.earned[good], side.spent[good] = START[good], START[good], 0
@@ -136,7 +136,7 @@ local function run_match()
   Looks.update_remains()
   bury_the_dead()
   for _, unit in ipairs(state.units) do
-    local busy = not unit.covered and (unit.order == "gather" or unit.order == "build") and thing_by_id[unit.target]
+    local busy = not unit.covered and (unit.order == "gather" or unit.order == "build" or unit.order == "repair") and thing_by_id[unit.target]
     animate(unit, busy)
     if (state.tick + unit.id) % 8 == 0 then Looks.show_sign(unit) end
   end
