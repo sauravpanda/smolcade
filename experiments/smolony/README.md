@@ -1,6 +1,6 @@
 # Measuring Smolony
 
-`games/smolony` is a real-time strategy game of about 10 to 20 minutes a match, too long to judge by
+`games/smolony` is a real-time strategy game of about 10 to 17 minutes a match, too long to judge by
 `smolcade test` alone. These scripts play whole matches and time each tick.
 
     cargo build --release
@@ -17,34 +17,62 @@ about half the matches they pick the charter at random, else they choose as the 
 After a change of the rules, tune on some seeds and measure on others. Check that no match is a
 stalemate, that `idle` always loses, and how often the others win.
 
-On seeds 8001 to 8100, which were not used for tuning (those were 1 to 120):
+On seeds 9001 to 9100, which were not used for tuning (those were 1 to 120):
 
 | Player | Won | Target | Length | Median | Under 10 min | 10 to 15 | Over 15 |
 |---|---|---|---|---|---|---|---|
 | idle (40 seeds) | 0 of 40 | 0 | 10:00 | 10:00 | 0 | 40 | 0 |
-| beginner | 32 of 100 | 25 to 50% | 10:04 to 16:15 | 12:35 | 0 | 96 | 4 |
-| average | 63 of 100 | 50 to 70% | 9:45 to 19:34 | 12:29 | 4 | 76 | 20 |
-| quick | 75 of 100 | 70 to 90% | 9:29 to 19:49 | 11:34 | 6 | 83 | 11 |
+| beginner | 48 of 100 | 25 to 50% | 10:26 to 16:42 | 13:30 | 0 | 79 | 21 |
+| average | **72 of 100** | 50 to 70% | 9:57 to 16:37 | 13:38 | 2 | 74 | 24 |
+| quick | 77 of 100 | 70 to 90% | 9:38 to 15:35 | 12:16 | 3 | 87 | 10 |
 
-With 100 matches a share is accurate to about 10 points. On 100 of the tuning seeds, with the same rules, the
-three won 41, 71 and 85.
+`average` misses its target by 2 points. With 100 matches a share is accurate to about 10 points. On 80 of the tuning
+seeds, with the same rules, the three won 38, 65 and 85%. The rules were not changed after the fresh seeds were played.
 
 Over the 300 matches without `idle`:
 
 | | Result | Target |
 |---|---|---|
-| Took 10 to 15 minutes | 255 (85%), none under 9:00 or over 19:49 | 75%, none over 25 |
-| Soldiers trained: musketeer, pikeman, cavalry, ranger | 33, 33, 17, 17% | 10 to 45% each |
-| The same, by the player only | 31, 43, 13, 14% | |
-| The same, by the rival only | 36, 20, 23, 21% | |
-| Matches with a blockhouse | 225 (75%): the player's in 188, the rival's in 125 | half |
-| Charters differ: Militia won | 70 of 166 (42%) | 40 to 60% |
-| The same, where the player chose at random | 30 of 66 (45%) | |
-| Matches that ended by giving up | 7 (2%) | |
-| **Comebacks:** under half the other's people at a minute mark from 5:00 on, and won | 4 of 48 (8%) | 15% by milestone 4 |
+| Took 10 to 15 minutes | 240 (80%), none under 9:00 or over 16:42 | 75%, none over 25 |
+| Soldiers trained: musketeer, pikeman, cavalry, ranger | 33, 32, 17, 18% | 10 to 45% each |
+| The same, by the player only | 31, 42, 13, 14% | |
+| The same, by the rival only | 35, 20, 22, 23% | |
+| Matches with a blockhouse | 244 (81%): the player's in 192, the rival's in 180 | half |
+| Charters differ: Militia won | 89 of 161 (55%) | 40 to 60% |
+| The same, where the player chose at random | 46 of 74 (62%) | |
+| Matches that ended by giving up | 20 (7%) | |
+| Town centers that fell in the siege without an attack at the end | 82 of 280 (29%) | |
+| **Comebacks:** under half the other's people at a minute mark from 5:00 on, and won | 1 of 79 (1%) | 15% by milestone 4 |
 
-So whoever falls under half the other's people is still as good as beaten. The rival never chooses its charter at
+So whoever falls under half the other's people is as good as beaten. The rival never chooses its charter at
 random: it takes Growers when it is not behind in soldiers, so the charter numbers also show who was ahead.
+
+## What a play-test changed
+
+A person played seed 1 and lost at 11:23. Before is version 1 (main) and step 2 as it was first, on seeds 1 to 40 with three
+players. After is on the same seeds.
+
+| | main | step 2 before | after |
+|---|---|---|---|
+| A town center fell less than 30 s after it last had 90% health | 51 of 114 | 32 of 117 | 0 of 112 |
+| Goods unused at 8:00, player and rival (medians) | 709, 751 | 682, 832 | 711, 912 |
+| Goods unused at 10:00, player and rival (medians) | 699, 765 | 595, 742 | 619, 770 |
+| First berry bush empty (median) | 3:04 | 3:04 | 3:55 |
+| All berries near home empty (median) | 8:07 | 7:53 | 9:34 |
+
+- **The siege.** However many attack, a town center loses at most its health in 45 seconds. That alone made matches too
+  long: 70% took 10 to 15 minutes, and some half an hour, because both sides could hold out and repair. So from 9:00
+  on nobody can repair a town center, and each wears down by itself, from full health to none in 8 minutes. Until 14:00 this
+  stops at 20%, so that it usually takes an attack to win. By about 17:00 every match is over. If both would fall at once, the colony
+  with more people wins. The siege is announced a minute before, and from 9:00 on the screen shows the health of both.
+- What that costs: a town center that is already worn falls fast. The last attack took 12 seconds in the median, on a town center
+  with 29% of its health. In 29% of the falls nobody was attacking at the end.
+- **The rival** trains up to 14 settlers (before 13), and sooner. It may have one soldier more every 105 seconds, before 130. It does not
+  attack with fewer than 0.7 times the enemy's soldiers. Without this the players won too often after the changes below.
+- **Same for both sides:** idle soldiers near home answer an attack on their town. A group waits for its slowest. Settlers go on to the
+  next unfinished building, and repair for 1 wood per 10 health once nobody has hit the building for 10 seconds.
+- **Unused goods did not become fewer.** The simulated players never pile up as much as the person did, who had 1,700 food and
+  1,280 wood. Nothing in the game takes goods from a colony that has all its people.
 
 ## Foundry, ranger and blockhouse
 
@@ -64,8 +92,7 @@ Fights in the open for about 900 goods a side, which are also tests: rangers bea
 to cavalry. One blockhouse, attacked by 8 musketeers, falls after about 43 seconds and takes 3 of them. 8 pikemen lose
 nobody. 5 cavalry lose one. 7 rangers do not take it.
 
-The rival pays the same as the player, and gets nothing for free. It may now have one soldier more every 130 seconds,
-before 135, and 5 more while at least 3 enemy soldiers stand at its door. Small raids leave blockhouses alone.
+The rival pays the same as the player, and gets nothing for free. It may have one soldier more every 105 seconds, and 5 more while at least 3 enemy soldiers stand at its door. Small raids leave blockhouses alone.
 
 ## What changed with the larger map
 
@@ -100,7 +127,7 @@ These are not distances. They were changed for the balance, or to stay within th
 
 - Damage to buildings after 9:00 grows with the square of the time, not evenly: 1 + 3 x minutes², before 1 + 4 x
   minutes. This made the long matches shorter without making the short ones shorter still.
-- The rival attacks with at most 9 soldiers, before 11, and it may have one soldier more every 135 seconds (now 130), before 170.
+- The rival attacks with at most 9 soldiers, before 11, and it may have one soldier more every 135 seconds (now 105), before 170.
 - A colony may have 10 houses, 6 barracks and 3 foundries. Before, there was no limit, and a player with much wood could have
   passed the 1,000 entities of the engine, which ends the match with an error. No simulated match came near it.
 
@@ -109,10 +136,10 @@ These are not distances. They were changed for the balance, or to stay within th
 | | Most | Limit |
 |---|---|---|
 | Entities in the 100 matches of `quick` | 535 | 1,000 |
-| Entities with 60 units and all buildings burning, 4 maps | 759 | 1,000 |
-| Work of one tick there | 450,000 |
-| Work of one tick in the 100 matches of `quick` | 570,000 | 5,000,000 |
-| Work of the tick that makes a map, 300 maps | 1,560,000 | 5,000,000 |
+| Entities with 60 units and all buildings burning, 4 maps | 760 | 1,000 |
+| Work of one tick there | 440,000 | 5,000,000 |
+| Work of one tick in the 100 matches of `quick` | 540,000 | 5,000,000 |
+| Work of the tick that makes a map, 300 maps | 1,480,000 | 5,000,000 |
 
 A simulated player shows length, balance and errors. It cannot show whether the game is
 fun or easy to understand.
