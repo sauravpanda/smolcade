@@ -94,6 +94,12 @@ local function build(unit)
   if building.work >= rule.time then finish_building(building) end
 end
 
+-- What damage to buildings is multiplied by now.
+local function siege()
+  if state.tick < SIEGE_TIME then return EARLY_SHARE end
+  return 1 + SIEGE_GROWTH * ((state.tick - SIEGE_TIME) / (60 * SECOND)) ^ 2
+end
+
 local function strike(unit, foe, x, y)
   local rule = UNITS[unit.kind]
   unit.reload = rule.reload
@@ -101,10 +107,7 @@ local function strike(unit, foe, x, y)
   turn_to(unit, x - unit.x, y - unit.y)
   if rule.range > 20 then show_shot(unit, { x = x, y = y }) end
   local damage = rule.damage * (rule.strong[foe.columns and "building" or foe.kind] or 1)
-  if foe.columns then
-    damage = damage * (state.tick < SIEGE_TIME and EARLY_SHARE
-      or 1 + SIEGE_GROWTH * ((state.tick - SIEGE_TIME) / (60 * SECOND)) ^ 2)
-  end
+  if foe.columns then damage = damage * siege() end
   hurt(foe, damage, unit)
 end
 
@@ -216,5 +219,5 @@ local function act(unit)
 end
 
 return {
-  act = act, find_source = find_source,
+  act = act, find_source = find_source, siege = siege,
 }

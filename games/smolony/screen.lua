@@ -7,6 +7,7 @@ local Colony = require("colony")
 local Orders = require("orders")
 local Buildings = require("buildings")
 local Shipments = require("shipments")
+local Work = require("work")
 local View = require("view")
 local abs, floor, max, min = math.abs, math.floor, math.max, math.min
 local BUILDINGS, CARDS, CHARTERS, CHARTER_ORDER, COVER, GIVE_UP =
@@ -63,6 +64,7 @@ local top_labels = {
   gold = label("u_gold", 152, 3, 44, 10, INK),
   people = label("u_people", 218, 3, 44, 10, INK),
   time = label("u_time", 300, 3, 40, 10, FAINT),
+  siege = label("u_siege", 342, 3, 72, 10, "#ffb08a"),
   points = label("u_points", 416, 3, 90, 9, "#a9cbff"),
 }
 for i, name in ipairs({ "food", "wood", "gold", "people" }) do
@@ -543,9 +545,26 @@ local function draw()
   set(top_labels.points, "text", "SHIPMENT " .. side.shipments + 1)
   set(entities.h_bar, "w", side.offer and 120 or 120 * min(1, side.points / points_needed(side)))
   set(message, "text", state.tick < state.message_until and state.message or describe_selection())
-  local hopeless = state.hopeless
-  set(countdown, "visible", hopeless ~= nil)
-  set(countdown_back, "visible", hopeless ~= nil)
+  local siege = Work.siege()
+  set(top_labels.siege, "text", siege >= 1 and string.format("SIEGE x%.1f", siege) or " ")
+  -- One line at the top of the map: who is about to give up, or how much of a town center is left.
+  local hopeless, struck = state.hopeless, nil
+  for _, building in ipairs(state.buildings) do
+    if building.kind == "town" and building.struck and state.tick - building.struck < 5 * SECOND
+      and (not struck or building.team == PLAYER) then struck = building end
+  end
+  local soon = state.phase == "playing" and state.tick < Rules.SIEGE_TIME and state.tick >= Rules.SIEGE_TIME - Rules.SIEGE_WARNING
+  local shown = hopeless ~= nil or struck ~= nil or soon
+  set(countdown, "visible", shown)
+  set(countdown_back, "visible", shown)
+  if soon and not struck and not hopeless then
+    set(countdown, "text", "The siege begins in " .. (Rules.SIEGE_TIME - state.tick + SECOND - 1) // SECOND .. " s: buildings will fall faster and faster.")
+    set(countdown, "color", "#ffd977")
+  elseif struck and not hopeless then
+    set(countdown, "text", (struck.team == PLAYER and "Your town center is under attack: " or "The rival town center: ")
+      .. math.ceil(100 * struck.health / BUILDINGS.town.health) .. "% left.")
+    set(countdown, "color", struck.team == PLAYER and "#ffb08a" or "#ffd977")
+  end
   if hopeless then
     local left = max(0, hopeless.since + GIVE_UP.time - state.tick + SECOND - 1) // SECOND
     set(countdown, "text", hopeless.team == PLAYER

@@ -66,6 +66,9 @@ local LONGEST_QUEUE = 5
 -- do all of it, and more and more: SIEGE_GROWTH times as much again after one minute, 4 times
 -- that after two, and 9 times that after three.
 local EARLY_SHARE, SIEGE_TIME, SIEGE_GROWTH = 0.5, 9 * 60 * SECOND, 3
+local SIEGE_WARNING = 60 * SECOND -- it is announced this long before
+-- However many attack it, a town center takes this many seconds to go from full health to none.
+local TOWN_LASTS = 45
 -- Settlers within `home` of their town center take cover when an enemy soldier is within
 -- `danger`, until none is within `clear`. They cannot be hurt and do not work, and each
 -- makes the town center shoot faster by `gun`.
@@ -124,7 +127,7 @@ return {
   START_SETTLERS = START_SETTLERS, LANDING_PEOPLE = LANDING_PEOPLE, MOST_PEOPLE = MOST_PEOPLE,
   UNITS = UNITS, UNIT_ORDER = UNIT_ORDER, SOLDIERS = SOLDIERS, BUILDINGS = BUILDINGS,
   LONGEST_QUEUE = LONGEST_QUEUE, EARLY_SHARE = EARLY_SHARE, SIEGE_TIME = SIEGE_TIME,
-  SIEGE_GROWTH = SIEGE_GROWTH, COVER = COVER, GIVE_UP = GIVE_UP, TOWNSHIP = TOWNSHIP, CHARTERS = CHARTERS,
+  SIEGE_GROWTH = SIEGE_GROWTH, SIEGE_WARNING = SIEGE_WARNING, TOWN_LASTS = TOWN_LASTS, COVER = COVER, GIVE_UP = GIVE_UP, TOWNSHIP = TOWNSHIP, CHARTERS = CHARTERS,
   CHARTER_ORDER = CHARTER_ORDER, NODES = NODES, FORAGE_EVERY = FORAGE_EVERY,
   BUILD_POINTS = BUILD_POINTS, FIGHT_POINTS = FIGHT_POINTS, FIRST_SHIPMENT = FIRST_SHIPMENT,
   NEXT_SHIPMENT = NEXT_SHIPMENT, SHIP_TIME = SHIP_TIME, CARDS = CARDS, TEAM_COLORS = TEAM_COLORS,

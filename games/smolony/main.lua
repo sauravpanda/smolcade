@@ -118,7 +118,15 @@ local function run_match()
   View.draw_view()
   if input.pressed("a") then Screen.select_army() end
   if input.pressed("b") then Screen.select_idle() end
-  if state.tick == SIEGE_TIME then say("Settlers no longer take cover, and buildings now fall faster and faster.") end
+  if state.tick == SIEGE_TIME - Rules.SIEGE_WARNING then
+    say("In one minute the SIEGE begins: buildings will fall faster and faster.")
+    state.message_until = state.tick + 8 * SECOND
+    emit("siege soon")
+  elseif state.tick == SIEGE_TIME then
+    say("The SIEGE has begun! Buildings fall faster every minute, and settlers no longer take cover.")
+    state.message_until = state.tick + 8 * SECOND
+    emit("siege")
+  end
   if state.rival_awake and state.tick % Rival.THINK_EVERY == 0 then Rival.think(RIVAL) end
   for _, building in ipairs(state.buildings) do run_building(building) end
   for _, unit in ipairs(state.units) do act(unit) end

@@ -722,6 +722,43 @@ test("buildings are tough until 9:00, and fall faster and faster after it", func
   assert(math.abs(later - 12 * 1.6 * 13) < 3, later)
 end)
 
+test("a full town center stands for at least 40 seconds after its first alarm, whoever attacks and however late", function()
+  start()
+  local town = smolony.town_of(PLAYER)
+  state.tick = 13 * 3600
+  for i = 1, 15 do smolony.add_unit(PLAYER, "settler", 600, 300 + i * 14) end -- so that it does not give up
+  state.sides[PLAYER].next_alarm = state.tick + 600 -- another alarm does not hold this one back
+  for i = 1, 20 do
+    local foe = smolony.add_unit(RIVAL, "pikeman", town.x + 60 + i % 4 * 14, town.y - 30 + i // 4 * 14)
+    foe.order, foe.target, foe.pace, foe.health = "attack", town.id, 1, 1000000
+  end
+  for _ = 1, 300 do if event_count("town alarm") == 0 then step(1) end end
+  local first = state.tick
+  assert(event_count("town alarm") == 1 and state.message:find("TOWN CENTER"), state.message)
+  step(6)
+  assert(entities.h_countdown.visible and entities.u_countdown.text:find("% left"), entities.u_countdown.text)
+  step(40 * 60 - 6)
+  assert(state.phase == "playing" and town.health > 0, "it fell too soon")
+  step(30 * 60)
+  assert(state.phase == "over" and state.winner == RIVAL)
+  assert(state.tick - first < 60 * 60)
+end)
+
+test("the siege is announced a minute before, and the bar on top shows how it grows", function()
+  start()
+  state.tick = 8 * 3600 - 2
+  step(12)
+  assert(state.message:find("SIEGE") and entities.u_countdown.text:find("begins in 60 s"), entities.u_countdown.text)
+  assert(entities.u_siege.text == " ")
+  state.tick = 9 * 3600 - 2
+  step(12)
+  assert(state.message:find("SIEGE has begun") and not entities.h_countdown.visible)
+  assert(entities.u_siege.text == "SIEGE x1.0", entities.u_siege.text)
+  state.tick = 11 * 3600
+  step(12)
+  assert(entities.u_siege.text == "SIEGE x13.0", entities.u_siege.text)
+end)
+
 test("a colony becomes a Township for its price, and trains no settlers meanwhile", function()
   start()
   local side = state.sides[PLAYER]

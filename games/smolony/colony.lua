@@ -7,8 +7,8 @@ local Land = require("land")
 local floor, max, min, sqrt = math.floor, math.max, math.min, math.sqrt
 local BUILDINGS, CARDS, CHARTERS, FIGHT_POINTS, GOODS, LANDING_PEOPLE =
   Rules.BUILDINGS, Rules.CARDS, Rules.CHARTERS, Rules.FIGHT_POINTS, Rules.GOODS, Rules.LANDING_PEOPLE
-local MOST_PEOPLE, PLAYER, RIVAL, SECOND, UNITS =
-  Rules.MOST_PEOPLE, Rules.PLAYER, Rules.RIVAL, Rules.SECOND, Rules.UNITS
+local MOST_PEOPLE, PLAYER, RIVAL, SECOND, TOWN_LASTS, UNITS =
+  Rules.MOST_PEOPLE, Rules.PLAYER, Rules.RIVAL, Rules.SECOND, Rules.TOWN_LASTS, Rules.UNITS
 local CELL, OPEN, SOLID, cell_center, open_cell_near =
   Map.CELL, Map.OPEN, Map.SOLID, Map.cell_center, Map.open_cell_near
 local set_ground, thing_by_id = Map.set_ground, Map.thing_by_id
@@ -182,17 +182,33 @@ local function add_points(team, points)
   side.points = side.points + points
 end
 
+-- A town center can lose no more than its health in TOWN_LASTS seconds, and no more than three
+-- seconds' worth at once. `strain` is how much of these three is used up.
+local function spare_town(town, damage)
+  local second = BUILDINGS.town.health / TOWN_LASTS
+  local strain = max(0, (town.strain or 0) - (state.tick - (town.struck or 0)) * second / SECOND)
+  damage = min(damage, 3 * second - strain)
+  town.strain, town.struck = strain + damage, state.tick
+  return damage
+end
+
 -- `sender` is a unit or a building with a gun. The colony remembers where the last attack
 -- on its settlers and buildings came from, and how often there were some.
 local function hurt(thing, damage, sender)
   if thing.health <= 0 or thing.covered then return end
+  if thing.kind == "town" then damage = spare_town(thing, damage) end
   thing.health = max(0, thing.health - damage)
   local rule = thing.columns and BUILDINGS[thing.kind] or UNITS[thing.kind]
   show_health(thing, thing.columns and rule.health or full_health(thing.team, thing.kind))
   local side = state.sides[thing.team]
   local peaceful = thing.columns or thing.kind == "settler"
   if peaceful then side.struck_x, side.struck_y = sender.x, sender.y end
-  if peaceful and state.tick >= side.next_alarm then
+  -- The town center has an alarm of its own, which no other one holds back.
+  if thing.kind == "town" and state.tick >= (side.next_town_alarm or 0) then
+    side.next_town_alarm, side.next_alarm, side.alarms = state.tick + 10 * SECOND, state.tick + 10 * SECOND, side.alarms + 1
+    tell(thing.team, "Your TOWN CENTER is under attack! If it falls, you lose. Tap here to look.", thing)
+    emit("town alarm")
+  elseif peaceful and state.tick >= side.next_alarm then
     side.next_alarm, side.alarms = state.tick + 10 * SECOND, side.alarms + 1
     tell(thing.team, "Your colony is under attack! Tap here to look.", thing)
   end
