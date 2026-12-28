@@ -97,7 +97,8 @@ local function decide()
   end
   local fighting = false
   for _, unit in ipairs(soldiers) do fighting = fighting or unit.foe ~= nil end
-  if threat and #soldiers > 0 and not fighting and not attacking then
+  local last = state.tick >= Rules.LAST_BATTLE -- then it attacks like the rival
+  if threat and #soldiers > 0 and not fighting and not attacking and not (last and #soldiers >= Rival.LAST_WAVE) then
     press_button(ARMY)
     tap_unit(threat)
     return
@@ -228,7 +229,7 @@ local function decide()
   local _, _, enemies = Rival.count_people(RIVAL)
   local rivals = how.looks and #enemies or 0
   if attacking then
-    if #soldiers <= max(how.wave * 0.35, rivals * 0.6) then
+    if #soldiers <= (last and 1 or max(how.wave * 0.35, rivals * 0.6)) then
       attacking = false
       press_button(ARMY)
       press_button(RETREAT)
@@ -237,6 +238,8 @@ local function decide()
       press_button(ARMY)
       tap_map(target)
     end
+  elseif last then
+    attacking = #soldiers >= Rival.LAST_WAVE
   elseif #soldiers >= how.wave and not threat then
     -- Who compares also knows that a town center is hard to take before 9:00.
     local late = state.tick > SIEGE_TIME - 30 * SECOND
@@ -251,15 +254,18 @@ local HOME = 240
 -- When the attack on each town center began that is still going on, or was the last, and the
 -- health it had then. An attack is over after 15 seconds without a hit.
 local attacked = { {}, {} }
+local function note_hit(team)
+  local last, hit = attacked[team], state.sides[team].town_hit
+  if not hit or hit == last.struck then return end
+  if not last.struck or hit - last.struck > 15 * SECOND then last.from, last.health = hit, last.seen end
+  last.struck = hit
+end
 local function watch()
   for team = PLAYER, RIVAL do
     local town = town_of(team)
     if town.health >= BUILDINGS.town.health * 0.9 then last_full[team] = state.tick end
     local last = attacked[team]
-    if town.struck and town.struck ~= last.struck then
-      if not last.struck or town.struck - last.struck > 15 * SECOND then last.from, last.health = town.struck, last.seen end
-      last.struck = town.struck
-    end
+    note_hit(team)
     last.seen = floor(100 * town.health / BUILDINGS.town.health)
     if not berries_gone[team] then
       local near, left = nil, 0
@@ -319,10 +325,11 @@ function play()
     if not ended then
       ended = true
       local loser = 3 - state.winner
-      print("fell " .. loser .. " " .. state.tick - last_full[loser] .. (town_of(loser) and " gave up" or ""))
+      print("fell " .. loser .. " " .. state.tick - last_full[loser] .. (town_of(loser) and (state.tick >= Rules.TIME_UP.time and " time up" or " gave up") or ""))
       local last = attacked[loser]
-      if not town_of(loser) and last.struck and state.tick - last.struck < 15 * SECOND then
-        print("attack " .. state.tick - last.from .. " " .. last.health)
+      if not town_of(loser) then
+        note_hit(loser)
+        if last.struck == state.tick then print("attack " .. state.tick - last.from .. " " .. last.health) end
       end
     end
     return "none", 600

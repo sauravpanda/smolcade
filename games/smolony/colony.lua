@@ -212,12 +212,17 @@ local function add_points(team, points)
   side.points = side.points + points
 end
 
--- A town center can lose no more than its health in TOWN_LASTS seconds, and no more than three
--- seconds' worth at once. `strain` is how much of these three is used up.
+-- A town center can lose no more than its health in TOWN_LASTS.full seconds, and what it has when
+-- an attack begins no faster than in TOWN_LASTS.least. An attack is over after TOWN_LASTS.quiet
+-- without a hit. No more than three seconds' worth is lost at once, and `strain` is how much of
+-- these three is used up.
 local function spare_town(town, damage)
-  local second = BUILDINGS.town.health / TOWN_LASTS
-  local strain = max(0, (town.strain or 0) - (state.tick - (town.struck or 0)) * second / SECOND)
-  damage = min(damage, 3 * second - strain)
+  local quiet = state.tick - (town.struck or -TOWN_LASTS.quiet)
+  if quiet >= TOWN_LASTS.quiet then
+    town.gives = min(BUILDINGS.town.health / TOWN_LASTS.full, town.health / TOWN_LASTS.least)
+  end
+  local strain = max(0, (town.strain or 0) - quiet * town.gives / SECOND)
+  damage = min(damage, 3 * town.gives - strain)
   town.strain, town.struck = strain + damage, state.tick
   return damage
 end
@@ -226,7 +231,10 @@ end
 -- on its settlers and buildings came from, and how often there were some.
 local function hurt(thing, damage, sender)
   if thing.health <= 0 or thing.covered then return end
-  if thing.kind == "town" then damage = spare_town(thing, damage) end
+  if thing.kind == "town" then
+    damage = spare_town(thing, damage)
+    state.sides[thing.team].town_hit = state.tick -- for whoever measures
+  end
   thing.health = max(0, thing.health - damage)
   local rule = thing.columns and BUILDINGS[thing.kind] or UNITS[thing.kind]
   show_health(thing, thing.columns and rule.health or full_health(thing.team, thing.kind))
@@ -257,22 +265,16 @@ local function hurt(thing, damage, sender)
   end
 end
 
--- Once a second in the siege, but not on top of an attack. If both town centers would fall at once, the colony with more
--- people keeps its own.
+-- Once a second in the siege, but not on top of an attack.
 local function wear_towns()
   if state.tick < Rules.SIEGE_TIME or state.tick % SECOND ~= 0 then return end
   local full, wears = BUILDINGS.town.health, Rules.TOWN_WEARS
-  local rest = state.tick < wears.last and full * wears.rest or 0
-  local towns = { town_of(PLAYER), town_of(RIVAL) }
-  for _, town in ipairs(towns) do
+  local rest = full * wears.rest
+  for _, town in ipairs({ town_of(PLAYER), town_of(RIVAL) }) do
     if state.tick - (town.struck or 0) > SECOND and town.health > rest then
       town.health = max(rest, town.health - full / wears.seconds)
+      show_health(town, full)
     end
-    show_health(town, full)
-    if town.health == 0 then state.anyone_died = true end
-  end
-  if towns[1].health == 0 and towns[2].health == 0 then
-    towns[population(PLAYER) >= population(RIVAL) and 1 or 2].health = 1
   end
 end
 

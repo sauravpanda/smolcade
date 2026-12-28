@@ -97,7 +97,8 @@ local function run_charter(team, town)
   emit("charter " .. side.charter)
 end
 
--- Shoots at the nearest enemy. Settlers in cover help in the town center only.
+-- Shoots at the nearest enemy. Settlers in cover help in the town center only. Town centers are
+-- out of powder from the last battle on.
 local function run_gun(building, gun)
   if building.reload > 0 then building.reload = building.reload - 1 return end
   if state.tick % 10 ~= 0 then return end
@@ -138,7 +139,7 @@ local function run_building(building)
     if state.tick % FORAGE_EVERY == 0 then earn(state.sides[building.team], "food", 1) end
   end
   local gun = BUILDINGS[building.kind].gun
-  if gun then run_gun(building, gun) end
+  if gun and (building.kind ~= "town" or state.tick < Rules.LAST_BATTLE) then run_gun(building, gun) end
 end
 
 -- Buildings keep one open cell around them, so they can never close off a way.

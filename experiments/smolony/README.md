@@ -1,6 +1,6 @@
 # Measuring Smolony
 
-`games/smolony` is a real-time strategy game of about 10 to 17 minutes a match, too long to judge by
+`games/smolony` is a real-time strategy game of about 10 to 15 minutes a match, and never over 20, too long to judge by
 `smolcade test` alone. These scripts play whole matches and time each tick.
 
     cargo build --release
@@ -17,35 +17,51 @@ about half the matches they pick the charter at random, else they choose as the 
 After a change of the rules, tune on some seeds and measure on others. Check that no match is a
 stalemate, that `idle` always loses, and how often the others win.
 
-On seeds 9001 to 9100, which were not used for tuning (those were 1 to 120):
+On seeds 10001 to 10100, which were not used for tuning (those were 1 to 120):
 
 | Player | Won | Target | Length | Median | Under 10 min | 10 to 15 | Over 15 |
 |---|---|---|---|---|---|---|---|
 | idle (40 seeds) | 0 of 40 | 0 | 10:00 | 10:00 | 0 | 40 | 0 |
-| beginner | 48 of 100 | 25 to 50% | 10:26 to 16:42 | 13:30 | 0 | 79 | 21 |
-| average | **72 of 100** | 50 to 70% | 9:57 to 16:37 | 13:38 | 2 | 74 | 24 |
-| quick | 77 of 100 | 70 to 90% | 9:38 to 15:35 | 12:16 | 3 | 87 | 10 |
+| beginner | 43 of 100 | 25 to 50% | 10:32 to 20:00 | 13:49 | 0 | 74 | 26 |
+| average | 57 of 100 | 50 to 70% | 10:08 to 18:52 | 13:39 | 0 | 88 | 12 |
+| quick | 79 of 100 | 70 to 90% | 9:36 to 17:43 | 13:16 | 1 | 88 | 11 |
 
-`average` misses its target by 2 points. With 100 matches a share is accurate to about 10 points. On 80 of the tuning
-seeds, with the same rules, the three won 38, 65 and 85%. The rules were not changed after the fresh seeds were played.
+With 100 matches a share is accurate to about 10 points. On 80 of the tuning seeds, with the same rules, the three
+won 34, 66 and 84%. The rules were not changed after the fresh seeds were played.
 
 Over the 300 matches without `idle`:
 
 | | Result | Target |
 |---|---|---|
-| Took 10 to 15 minutes | 240 (80%), none under 9:00 or over 16:42 | 75%, none over 25 |
+| Took 10 to 15 minutes | 250 (83%), none under 9:00 or over 20:00 | 75%, none over 20:00 |
+| Town centers that fell without an attack | 0 of 275 | 0 |
+| The attack that took a town center lasted | 20 to 84 s, median 22 | median 20 s or more |
+| Health of that town center when it began | median 43% | |
+| Matches that ended at 20:00, because the time was up | 1 (0.3%) | under 3% |
+| Matches that ended by giving up | 24 (8%) | |
 | Soldiers trained: musketeer, pikeman, cavalry, ranger | 33, 32, 17, 18% | 10 to 45% each |
-| The same, by the player only | 31, 42, 13, 14% | |
-| The same, by the rival only | 35, 20, 22, 23% | |
-| Matches with a blockhouse | 244 (81%): the player's in 192, the rival's in 180 | half |
-| Charters differ: Militia won | 89 of 161 (55%) | 40 to 60% |
-| The same, where the player chose at random | 46 of 74 (62%) | |
-| Matches that ended by giving up | 20 (7%) | |
-| Town centers that fell in the siege without an attack at the end | 82 of 280 (29%) | |
-| **Comebacks:** under half the other's people at a minute mark from 5:00 on, and won | 1 of 79 (1%) | 15% by milestone 4 |
+| The same, by the player only | 31, 41, 13, 15% | |
+| The same, by the rival only | 36, 21, 21, 22% | |
+| Matches with a blockhouse | 246 (82%): the player's in 183, the rival's in 192 | half |
+| Charters differ: Militia won | 92 of 178 (52%) | 40 to 60% |
+| The same, where the player chose at random | 44 of 75 (59%) | |
+| **Comebacks:** under half the other's people at a minute mark from 5:00 on, and won | 1 of 89 (1%) | 15% by milestone 4 |
 
 So whoever falls under half the other's people is as good as beaten. The rival never chooses its charter at
 random: it takes Growers when it is not behind in soldiers, so the charter numbers also show who was ahead.
+
+Step 2 as it was first had 4 comebacks in 48 (8%). What made them rarer is not clear. On seeds 1 to 40, with one rule
+taken away at a time:
+
+| | Comebacks |
+|---|---|
+| The rules as they are | 1 of 39 |
+| Groups do not wait for their slowest | 1 of 36 |
+| Idle soldiers do not answer attacks on their town | 2 of 34 |
+| Neither | 0 of 33 |
+
+So neither of these two rules explains it. Nor does the wear: comebacks were already 0 of 47 before it and before the stronger rival.
+The numbers are small, and part of the 8% may have been luck.
 
 ## What a play-test changed
 
@@ -54,7 +70,7 @@ players. After is on the same seeds.
 
 | | main | step 2 before | after |
 |---|---|---|---|
-| A town center fell less than 30 s after it last had 90% health | 51 of 114 | 32 of 117 | 0 of 112 |
+| A town center fell less than 30 s after it last had 90% health | 51 of 114 | 32 of 117 | 0 of 110 |
 | Goods unused at 8:00, player and rival (medians) | 709, 751 | 682, 832 | 711, 912 |
 | Goods unused at 10:00, player and rival (medians) | 699, 765 | 595, 742 | 619, 770 |
 | First berry bush empty (median) | 3:04 | 3:04 | 3:55 |
@@ -62,11 +78,16 @@ players. After is on the same seeds.
 
 - **The siege.** However many attack, a town center loses at most its health in 45 seconds. That alone made matches too
   long: 70% took 10 to 15 minutes, and some half an hour, because both sides could hold out and repair. So from 9:00
-  on nobody can repair a town center, and each wears down by itself, from full health to none in 8 minutes. Until 14:00 this
-  stops at 20%, so that it usually takes an attack to win. By about 17:00 every match is over. If both would fall at once, the colony
-  with more people wins. The siege is announced a minute before, and from 9:00 on the screen shows the health of both.
-- What that costs: a town center that is already worn falls fast. The last attack took 12 seconds in the median, on a town center
-  with 29% of its health. In 29% of the falls nobody was attacking at the end.
+  on nobody can repair a town center, and each wears down by itself, as fast as from full health to none in 8 minutes, but
+  never below 50%. Only an attack takes one.
+- **The last attack.** What a town center has when an attack begins lasts at least 20 seconds, so a worn one does not fall at once.
+- **The last battle.** From 13:00 on town centers no longer shoot. The rival attacks the town center with 5 soldiers or more,
+  whatever the enemy has, keeps no guards at home and does not retreat. It gets nothing for free. The simulated players do the same.
+  With town centers that still shoot, and attacks by 8 or more, 13% of matches on seeds 41 to 80 were not over at 20:00, else 2%.
+- **The end at 20:00.** If both town centers still stand, the one with more health wins, and then the colony with more people.
+  A message and a countdown say so from 18:30 on.
+- An earlier version let worn town centers fall by themselves from 14:00 on. About one in six fell with nobody attacking (20 of 118 on
+  seeds 41 to 80). The 29% that was written here was counted wrong: it missed short attacks.
 - **The rival** trains up to 14 settlers (before 13), and sooner. It may have one soldier more every 105 seconds, before 130. It does not
   attack with fewer than 0.7 times the enemy's soldiers. Without this the players won too often after the changes below.
 - **Same for both sides:** idle soldiers near home answer an attack on their town. A group waits for its slowest. Settlers go on to the
@@ -135,11 +156,11 @@ These are not distances. They were changed for the balance, or to stay within th
 
 | | Most | Limit |
 |---|---|---|
-| Entities in the 100 matches of `quick` | 535 | 1,000 |
+| Entities in the 100 matches of `quick` | 544 | 1,000 |
 | Entities with 60 units and all buildings burning, 4 maps | 760 | 1,000 |
 | Work of one tick there | 440,000 | 5,000,000 |
-| Work of one tick in the 100 matches of `quick` | 540,000 | 5,000,000 |
-| Work of the tick that makes a map, 300 maps | 1,480,000 | 5,000,000 |
+| Work of one tick in the 100 matches of `quick` | 610,000 | 5,000,000 |
+| Work of the tick that makes a map, 300 maps | 1,500,000 | 5,000,000 |
 
 A simulated player shows length, balance and errors. It cannot show whether the game is
 fun or easy to understand.

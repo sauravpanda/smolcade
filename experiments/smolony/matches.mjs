@@ -43,7 +43,7 @@ async function play(name, seed) {
       name, seed, log: stderr, ticks: state.tick,
       result: state.phase !== "over" ? "STALEMATE" : state.winner === 1 ? "win" : "loss",
       kills: times("kill"), waves: times("wave"), entities: Object.keys(entities).length,
-      gaveUp: times("give up") > 0, record, charters: state.sides.map((side) => side.charter), made: state.sides.map((side) => side.made),
+      gaveUp: times("give up") > 0, timeUp: times("time up") > 0, record, charters: state.sides.map((side) => side.charter), made: state.sides.map((side) => side.made),
       ships: state.sides.map((side) => side.shipments).join("/"),
     };
   } catch (error) {
@@ -71,7 +71,7 @@ for (const r of results) {
   console.log(
     `${r.name.padEnd(9)} seed ${String(r.seed).padStart(2)}  ${r.result.padEnd(5)} ${clock(r.ticks).padStart(5)}` +
       `  kills ${r.kills}, enemy waves ${r.waves}, shipments ${r.ships}` +
-      (r.record ? `, ${r.gaveUp ? "gave up" : "town fell"}, ${r.charters.map((c) => c ?? "none").join("/")}` +
+      (r.record ? `, ${r.gaveUp ? "gave up" : r.timeUp ? "time up" : "town fell"}, ${r.charters.map((c) => c ?? "none").join("/")}` +
         ` at ${r.record.charter_at.map((t) => (t ? clock(t) : "-")).join("/")}` +
         `${r.record.at_random ? " (at random)" : ""}, farms ${r.record.farms.join("/")}` : ""),
   );
@@ -162,6 +162,6 @@ const ends = played.map((r) => r.ticks);
 console.log(
   `length: ${share(ends.filter((t) => t >= 36000 && t <= 54000).length, ends.length)} in 10 to 15 min, ` +
     `${ends.filter((t) => t < 32400).length} before 9:00, longest ${clock(Math.max(0, ...ends))}; ` +
-    `gave up: ${share(played.filter((r) => r.gaveUp).length, played.length)}`,
+    `gave up: ${share(played.filter((r) => r.gaveUp).length, played.length)}, time up: ${share(played.filter((r) => r.timeUp).length, played.length)}`,
 );
 if (results.some((r) => !["win", "loss"].includes(r.result))) process.exitCode = 1;

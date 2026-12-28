@@ -69,12 +69,18 @@ local REPAIR = { health = 10, pace = 20, quiet = 10 * SECOND }
 -- that after two, and 9 times that after three.
 local EARLY_SHARE, SIEGE_TIME, SIEGE_GROWTH = 0.5, 9 * 60 * SECOND, 3
 local SIEGE_WARNING = 60 * SECOND -- it is announced this long before
--- However many attack it, a town center takes this many seconds to go from full health to none.
-local TOWN_LASTS = 45
--- From SIEGE_TIME on nobody can repair a town center, and each wears down by itself from full
--- health to none in `seconds`. But until `last` it stops at the share `rest`, so that it takes an
--- attack to win. So a match has an end, by 17:00, and no attack is in vain.
-local TOWN_WEARS = { seconds = 8 * 60, rest = 0.2, last = 14 * 60 * SECOND }
+-- However many attack it, a town center takes `full` seconds to go from full health to none, and
+-- `least` seconds from the first hit of an attack, even if it had little health left. An attack
+-- begins with a hit after `quiet`.
+local TOWN_LASTS = { full = 45, least = 24, quiet = 15 * SECOND }
+-- From SIEGE_TIME on nobody can repair a town center, and each wears down by itself, as fast as
+-- from full health to none in `seconds`, but never below the share `rest`. Only an attack takes one.
+local TOWN_WEARS = { seconds = 8 * 60, rest = 0.5 }
+-- From here on town centers no longer shoot, and the rival attacks with all it has.
+local LAST_BATTLE = 13 * 60 * SECOND
+-- If both town centers still stand at `time`, the one with more health wins. A countdown shows
+-- this from `warning` before.
+local TIME_UP = { time = 20 * 60 * SECOND, warning = 90 * SECOND }
 -- Settlers within `home` of their town center take cover when an enemy soldier is within
 -- `danger`, until none is within `clear`. They cannot be hurt and do not work, and each
 -- makes the town center shoot faster by `gun`.
@@ -136,7 +142,7 @@ return {
   START_SETTLERS = START_SETTLERS, LANDING_PEOPLE = LANDING_PEOPLE, MOST_PEOPLE = MOST_PEOPLE,
   UNITS = UNITS, UNIT_ORDER = UNIT_ORDER, SOLDIERS = SOLDIERS, BUILDINGS = BUILDINGS,
   LONGEST_QUEUE = LONGEST_QUEUE, REPAIR = REPAIR, EARLY_SHARE = EARLY_SHARE, SIEGE_TIME = SIEGE_TIME,
-  SIEGE_GROWTH = SIEGE_GROWTH, SIEGE_WARNING = SIEGE_WARNING, TOWN_LASTS = TOWN_LASTS, TOWN_WEARS = TOWN_WEARS, COVER = COVER, GIVE_UP = GIVE_UP, TOWNSHIP = TOWNSHIP, CHARTERS = CHARTERS,
+  SIEGE_GROWTH = SIEGE_GROWTH, SIEGE_WARNING = SIEGE_WARNING, TOWN_LASTS = TOWN_LASTS, TOWN_WEARS = TOWN_WEARS, LAST_BATTLE = LAST_BATTLE, TIME_UP = TIME_UP, COVER = COVER, GIVE_UP = GIVE_UP, TOWNSHIP = TOWNSHIP, CHARTERS = CHARTERS,
   CHARTER_ORDER = CHARTER_ORDER, NODES = NODES, SINGLE_TREE = SINGLE_TREE, HOME_FOOD = HOME_FOOD, FORAGE_EVERY = FORAGE_EVERY,
   BUILD_POINTS = BUILD_POINTS, FIGHT_POINTS = FIGHT_POINTS, FIRST_SHIPMENT = FIRST_SHIPMENT,
   NEXT_SHIPMENT = NEXT_SHIPMENT, SHIP_TIME = SHIP_TIME, CARDS = CARDS, TEAM_COLORS = TEAM_COLORS,

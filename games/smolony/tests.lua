@@ -1,4 +1,5 @@
 -- Tests play by touch wherever a person would. `smolony` is what main.lua lends them.
+local Rules = require("rules")
 local PLAYER, RIVAL = 1, 2
 -- Numbers of buttons. Those from 1 to 6 are on two pages, and IDLE is RETREAT while
 -- soldiers are selected.
@@ -539,10 +540,10 @@ test("destroying the rival town center wins, and a tap starts again", function()
   start()
   local town = smolony.town_of(RIVAL)
   town.health = 1
-  smolony.add_unit(PLAYER, "musketeer", town.x - 120, town.y)
+  smolony.add_unit(PLAYER, "musketeer", town.x - 120, town.y).health = 100000 -- the town center shoots
   button(ARMY)
   press(town.x, town.y)
-  step(400)
+  step(1600)
   assert(state.phase == "over" and state.winner == PLAYER and event_count("win") == 1)
   assert(entities.z_big.visible and entities.z_big.text == "VICTORY")
   step(60)
@@ -559,7 +560,7 @@ test("losing your town center loses", function()
     local foe = smolony.add_unit(RIVAL, "cavalry", town.x + 90, town.y + i * 14)
     foe.order, foe.target, foe.pace = "attack", town.id, 1
   end
-  step(900)
+  step(2400)
   assert(state.phase == "over" and state.winner == RIVAL and event_count("lose") == 1)
   assert(entities.z_big.text == "DEFEAT")
 end)
@@ -850,51 +851,125 @@ test("the siege is announced a minute before, and the bar on top shows how it gr
   assert(entities.u_siege.text == " ")
   state.tick = 9 * 3600 - 2
   step(12)
-  assert(state.message:find("SIEGE has begun") and entities.u_countdown.text:find("wear down. Yours: 100%%, the rival's: 100%%"), entities.u_countdown.text)
+  assert(state.message:find("SIEGE has begun") and entities.u_countdown.text:find("Yours: 100%%, the rival's: 100%%"), entities.u_countdown.text)
   assert(entities.u_siege.text == "SIEGE x1.0", entities.u_siege.text)
   state.tick = 11 * 3600
   step(12)
   assert(entities.u_siege.text == "SIEGE x13.0", entities.u_siege.text)
 end)
 
-test("town centers wear down in the siege, nobody can repair them, and the more damaged one falls first", function()
+-- Twenty settlers each, so that nobody gives up.
+local function start_with_people()
   start()
-  local own_town, rivals = smolony.town_of(PLAYER), smolony.town_of(RIVAL)
-  for i = 1, 15 do
+  state.rival_awake = false
+  for i = 1, 20 do
     smolony.add_unit(PLAYER, "settler", 600, 300 + i * 14)
     smolony.add_unit(RIVAL, "settler", 640, 300 + i * 14)
   end
+  return smolony.town_of(PLAYER), smolony.town_of(RIVAL)
+end
+
+test("town centers wear down to half in the siege and never fall by it, and nobody can repair them", function()
+  local own_town, rivals = start_with_people()
   local full = own_town.health
   state.tick = 8 * 3600
   step(600)
   assert(own_town.health == full, "it wears before the siege")
-  state.tick, rivals.health = 9 * 3600, full / 2
+  state.tick, rivals.health = 9 * 3600, full * 0.3
   step(3600)
   assert(math.abs(own_town.health - full * 7 / 8) < full / 100, own_town.health)
   press_unit(own("settler")[1])
   press(own_town.x, own_town.y)
   assert(own("settler")[1].order ~= "repair" and state.message:find("Nobody can repair"), state.message)
-  -- Until the end it stops at a fifth, so that somebody has to attack.
-  state.tick = 13 * 3600
-  rivals.health = full * 0.21
-  step(3000)
-  assert(rivals.health == full * 0.2 and state.phase == "playing", rivals.health)
-  step(3600 * 2)
-  assert(event_count("crumble") == 1 and state.phase == "over" and state.winner == PLAYER)
+  own_town.health = full * 0.51
+  for _, minute in ipairs({ 12, 15, 18 }) do
+    state.tick = minute * 3600
+    step(3000)
+    assert(own_town.health == full * 0.5, minute .. ":00, own " .. own_town.health)
+    assert(rivals.health == full * 0.3, minute .. ":00, the rival's " .. rivals.health)
+  end
+  assert(state.phase == "playing")
 end)
 
-test("if both town centers would crumble at once, the colony with more people wins", function()
-  for team = PLAYER, RIVAL do
-    start()
-    state.rival_awake = false
-    for i = 1, 20 do smolony.add_unit(PLAYER, "settler", 600, 300 + i * 14) end
-    for i = 1, 20 do smolony.add_unit(RIVAL, "settler", 640, 300 + i * 14) end
-    smolony.add_unit(team, "settler", team == PLAYER and 600 or 640, 620)
-    state.tick = 16 * 3600
-    for _, building in ipairs(state.buildings) do building.health = 1 end
-    step(130)
-    assert(state.phase == "over" and state.winner == team, "team " .. team)
-    if team == PLAYER then step(120) end
+test("a final attack takes 20 seconds or more, whatever health the town center has left", function()
+  for _, share in ipairs({ 1, 0.5, 0.05 }) do
+    local _, town = start_with_people()
+    town.health = town.health * share
+    state.tick = 15 * 3600
+    for i = 1, 25 do
+      local soldier = smolony.add_unit(PLAYER, "musketeer", town.x - 100, town.y - 120 + i * 9)
+      soldier.order, soldier.target = "attack", town.id
+    end
+    local first
+    for _ = 1, 4000 do
+      step(1)
+      first = first or town.struck
+      if state.phase == "over" then break end
+    end
+    local seconds = (state.tick - (first or 0)) / 60
+    assert(state.winner == PLAYER and event_count("time up") == 0, "it did not fall at " .. share)
+    assert(seconds >= 20 and seconds <= 60, share .. ": " .. seconds .. " s")
+    step(120)
+  end
+end)
+
+test("in the last battle town centers stop shooting, and the rival attacks a stronger enemy", function()
+  start_with_people()
+  local town = smolony.town_of(RIVAL)
+  local target = smolony.add_unit(PLAYER, "pikeman", town.x - 70, town.y)
+  target.health = 100000
+  local function hurt_in(minute)
+    state.tick = minute * 3600
+    local before = target.health
+    step(300)
+    return before - target.health
+  end
+  -- Its settlers would fight too, so they are sent away.
+  for _, unit in ipairs(state.units) do
+    if unit.team == RIVAL then unit.x, unit.y = 1200, 100 end
+  end
+  assert(hurt_in(8) > 0, "it does not shoot before")
+  state.tick = Rules.LAST_BATTLE - 1
+  step(300)
+  assert(event_count("last battle") == 1 and state.message:find("LAST BATTLE"), state.message)
+  assert(hurt_in(16) == 0, "it shoots in the last battle")
+  for _, minute in ipairs({ 11, 16 }) do
+    state.phase = "title"
+    start_with_people()
+    for i = 1, 10 do smolony.add_unit(RIVAL, "musketeer", town.x - 60, town.y - 60 + i * 12) end
+    for i = 1, 20 do smolony.add_unit(PLAYER, "musketeer", 200, 300 + i * 12) end
+    state.rival_awake, state.tick = true, minute * 3600
+    step(240)
+    assert((event_count("wave") > 0) == (minute == 16), minute .. ":00, waves " .. event_count("wave")) -- 11:00 is tried first
+  end
+end)
+
+test("at 20:00 the stronger town center wins, then the larger colony, after a countdown", function()
+  for number, case in ipairs({
+    { own = 0.4, rivals = 0.3, more = RIVAL, winner = PLAYER }, { own = 0.3, rivals = 0.4, more = PLAYER, winner = RIVAL },
+    { own = 0.4, rivals = 0.4, more = PLAYER, winner = PLAYER }, { own = 0.4, rivals = 0.4, more = RIVAL, winner = RIVAL },
+  }) do
+    local own_town, rivals = start_with_people()
+    own_town.health, rivals.health = own_town.health * case.own, rivals.health * case.rivals
+    smolony.add_unit(case.more, "settler", case.more == PLAYER and 600 or 640, 620)
+    local ends = Rules.TIME_UP.time
+    state.tick = ends - Rules.TIME_UP.warning - 30
+    step(12)
+    assert(not entities.u_countdown.text:find("wins"), entities.u_countdown.text)
+    step(30)
+    assert(entities.u_countdown.text:find("In 90 s the stronger town center wins"), entities.u_countdown.text)
+    assert(state.message:find("The match ends at 20:00"), state.message)
+    own_town.struck = state.tick
+    step(1)
+    assert(entities.u_countdown.text:find("In %d+ s the stronger"), "the alarm hides the countdown")
+    state.tick = ends - 5
+    step(3)
+    assert(state.phase == "playing")
+    step(10)
+    assert(state.phase == "over" and state.winner == case.winner and event_count("time up") == number, "winner " .. tostring(state.winner))
+    local why = case.own == case.rivals and "colony has more people" or "town center has more health left"
+    assert(entities.z_line1.text:find("Time is up") and entities.z_line1.text:find(why), entities.z_line1.text)
+    step(120)
   end
 end)
 

@@ -39,6 +39,7 @@ local GUARD = 0.25
 local PEACE = 4 * 60 * SECOND  -- it does not attack before this
 local CHARTER_AT = { settlers = 10, soldiers = 5 }
 local ENOUGH = 0.7             -- it does not attack with fewer than this many times the enemy's soldiers
+local LAST_WAVE = 5            -- in the last battle it attacks with this many or more, whatever the enemy has
 local OVERWHELMING = 1.5       -- with this many times the enemy's soldiers it attacks at once
 local NEAR_HOME = Rules.HOME_FOOD.near -- resources within this are at home
 
@@ -295,7 +296,9 @@ local function run_army(team, brain, town, soldiers)
     local list = unit.raiding and away or home
     list[#list + 1] = unit
   end
-  local guards = floor(#home * GUARD + 0.5)
+  -- In the last battle nobody stays at home, and nobody waits for more.
+  local last = state.tick >= Rules.LAST_BATTLE
+  local guards = last and 0 or floor(#home * GUARD + 0.5)
   if threat then
     local free = {}
     for _, unit in ipairs(home) do
@@ -303,14 +306,14 @@ local function run_army(team, brain, town, soldiers)
     end
     if #free > 0 then go_to(free, threat.x, threat.y) end
   end
-  if brain.attacking and attackers > #home and distance_between(away[1] or town, town) > 210 then
+  if brain.attacking and not last and attackers > #home and distance_between(away[1] or town, town) > 210 then
     send(away, "march", town.x, town.y)
     for _, unit in ipairs(away) do unit.raiding = nil end
     brain.attacking = false
     emit("recall")
   elseif brain.attacking then
     if #away <= brain.sent * 0.3 then
-      retreat(away)
+      if not last then retreat(away) end
       for _, unit in ipairs(away) do unit.raiding = nil end
       brain.attacking, brain.wave = false, min(LARGEST_WAVE, brain.wave + 2)
       return
@@ -322,7 +325,7 @@ local function run_army(team, brain, town, soldiers)
     if #idle == 0 then return end
     local target = nearest(state.buildings, idle[1].x, idle[1].y, function(b) return b.team ~= team end)
     if target then give(idle, "attack", target) end
-  elseif not threat and state.tick > PEACE and #home - guards >= ENOUGH * defenders and (#home - guards >= min(brain.wave, FIRST_WAVE + 2 + defenders)
+  elseif last and #home >= LAST_WAVE or not threat and state.tick > PEACE and #home - guards >= ENOUGH * defenders and (#home - guards >= min(brain.wave, FIRST_WAVE + 2 + defenders)
     or #home - guards >= 4 and #soldiers >= OVERWHELMING * defenders) then
     -- Small waves raid the nearest building. Large ones go for the town center.
     local target = town_of(3 - team)
@@ -330,7 +333,7 @@ local function run_army(team, brain, town, soldiers)
     for _, unit in ipairs(home) do
       if #raiders < #home - guards then raiders[#raiders + 1] = unit end
     end
-    if #raiders < LARGEST_WAVE then
+    if #raiders < LARGEST_WAVE and not last then
       target = nearest(state.buildings, town.x, town.y, function(b) return b.team ~= team and b.kind ~= "blockhouse" end)
     end
     for _, unit in ipairs(raiders) do unit.raiding = true end
@@ -371,7 +374,7 @@ local function think(team)
 end
 
 return {
-  THINK_EVERY = THINK_EVERY, THREAT = THREAT, COUNTER = COUNTER, new_brain = new_brain,
+  THINK_EVERY = THINK_EVERY, THREAT = THREAT, LAST_WAVE = LAST_WAVE, COUNTER = COUNTER, new_brain = new_brain,
   count_people = count_people, find_place = find_place, needs_farm = needs_farm, far_picker = far_picker,
   find_guard_place = find_guard_place, find_damaged = find_damaged, needs_blockhouse = needs_blockhouse, count_buildings = count_buildings,
   find_answer = find_answer, saves_for_charter = saves_for_charter, choose_charter = choose_charter, think = think,

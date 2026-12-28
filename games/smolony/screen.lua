@@ -575,12 +575,15 @@ local function draw()
   local shown = hopeless ~= nil or struck ~= nil or soon or worn
   set(countdown, "visible", shown)
   set(countdown_back, "visible", shown)
-  if worn and not struck and not hopeless then
+  local ends = Rules.TIME_UP.time - state.tick
+  local ending = worn and ends <= Rules.TIME_UP.warning -- shown even while a town center is under attack
+  if worn and (not struck or ending) and not hopeless then
     local function left(team)
       local town = Colony.town_of(team)
       return town and math.ceil(100 * town.health / BUILDINGS.town.health) or 0
     end
-    set(countdown, "text", "Town centers wear down. Yours: " .. left(PLAYER) .. "%, the rival's: " .. left(RIVAL) .. "%.")
+    local first = ending and "In " .. (ends + SECOND - 1) // SECOND .. " s the stronger town center wins. " or "Town centers. "
+    set(countdown, "text", first .. "Yours: " .. left(PLAYER) .. "%, the rival's: " .. left(RIVAL) .. "%.")
     set(countdown, "color", "#ffd977")
   elseif soon and not struck and not hopeless then
     set(countdown, "text", "The siege begins in " .. (Rules.SIEGE_TIME - state.tick + SECOND - 1) // SECOND .. " s: buildings will fall faster and faster.")
