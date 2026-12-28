@@ -21,6 +21,7 @@ local CELL, COLS, ROWS, thing_by_id = Map.CELL, Map.COLS, Map.ROWS, Map.thing_by
 local Land = require("land")
 local OVER_MAP, RINGS, art, looks = Looks.OVER_MAP, Looks.RINGS, require("art"), Looks.looks
 local can_pay, nearest, population, say = Colony.can_pay, Colony.nearest, Colony.population, Colony.say
+local has_builder = Colony.has_builder
 local give, go_to, retreat, workers_of = Orders.give, Orders.go_to, Orders.retreat, Orders.workers_of
 local advance, can_advance, can_build, can_place, start_building, train =
   Buildings.advance, Buildings.can_advance, Buildings.can_build, Buildings.can_place, Buildings.start_building, Buildings.train
@@ -254,10 +255,12 @@ local function tap_map(x, y)
   elseif #units > 0 then
     go_to(units, x, y)
     show_mark(x, y)
-  elseif building then
+  elseif building and building.done and #BUILDINGS[building.kind].trains > 0 then
     building.rally = { x = x, y = y, node = thing and not thing.rock and thing.id or nil, kind = thing and not thing.rock and thing.kind or nil }
     show_mark(x, y)
     say("New units from here will go there.")
+  elseif building then
+    select_units({})
   end
 end
 
@@ -492,13 +495,6 @@ local function button_at(list, x)
   return list[i] or list[i + 1] and list[i + 1].wide and list[i + 1]
 end
 
-local function has_builder(building)
-  for _, unit in ipairs(state.units) do
-    if unit.order == "build" and unit.target == building.id then return true end
-  end
-  return false
-end
-
 local function describe_selection()
   if state.choosing == "charter" then
     return "A Township has room for " .. MOST_PEOPLE .. " people, farms, foundries and blockhouses. It costs " .. TOWNSHIP.cost.food .. " food, "
@@ -510,6 +506,10 @@ local function describe_selection()
   end
   local building = state.building and thing_by_id[state.building]
   if building then
+    if not building.done then
+      return BUILDINGS[building.kind].name .. ", " .. floor(100 * building.work / BUILDINGS[building.kind].time) .. "% built. "
+        .. (has_builder(building) and "Select more settlers and tap it to build faster." or "Nobody builds it: select a settler and tap it.")
+    end
     local text = BUILDINGS[building.kind].name .. ", health " .. floor(building.health)
     if BUILDINGS[building.kind].gives and building.done then
       return text .. ". Settlers at work: " .. workers_of(building) .. " of " .. BUILDINGS[building.kind].workers .. ". Select settlers and tap it to send them."

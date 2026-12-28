@@ -227,6 +227,30 @@ test("a building that everybody left asks for a settler", function()
   assert(state.placing == nil)
 end)
 
+test("a builder with two sites finishes both, and an unfinished building says that it needs a settler", function()
+  start()
+  give_goods(0, 500, 0)
+  local settler = own("settler")[1]
+  press_unit(settler)
+  for _, kind in ipairs({ BARRACKS, HOUSE }) do -- the same settler leaves the first for the second
+    local x, y = open_place(kind == HOUSE and "house" or "barracks")
+    build_button(kind)
+    press(x, y)
+    step(120)
+  end
+  local barracks, house = state.buildings[3], state.buildings[4]
+  assert(settler.target == house.id and not barracks.done)
+  button(ARMY) -- there is none, so nothing is selected
+  press(barracks.x, barracks.y)
+  state.message_until = 0
+  step(10)
+  assert(entities.u_message.text:find("Nobody builds it: select a settler"), entities.u_message.text)
+  press(600, 500)
+  assert(barracks.rally == nil and state.building == nil)
+  for _ = 1, 60 do if barracks.done then break end step(60) end
+  assert(house.done and barracks.done, "the first building was forgotten")
+end)
+
 test("a building needs enough wood and an open place", function()
   start()
   local side = state.sides[PLAYER]

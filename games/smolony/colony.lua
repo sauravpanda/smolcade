@@ -177,6 +177,14 @@ local function nearest(list, x, y, accept)
   return best
 end
 
+-- Does somebody build this building?
+local function has_builder(building)
+  for _, unit in ipairs(state.units) do
+    if unit.order == "build" and unit.target == building.id then return true end
+  end
+  return false
+end
+
 local function add_points(team, points)
   local side = state.sides[team]
   side.points = side.points + points
@@ -263,5 +271,5 @@ return {
   most_people = most_people, population = population, town_of = town_of, say = say, tell = tell,
   add_unit = add_unit, box_at = box_at, add_box = add_box, add_node = add_node,
   add_building = add_building, distance_between = distance_between, reach_to = reach_to, nearest = nearest,
-  add_points = add_points, count_made = count_made, hurt = hurt, bury_the_dead = bury_the_dead, remove_node = remove_node,
+  has_builder = has_builder, add_points = add_points, count_made = count_made, hurt = hurt, bury_the_dead = bury_the_dead, remove_node = remove_node,
 }

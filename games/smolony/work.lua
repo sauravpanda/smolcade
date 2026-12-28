@@ -16,6 +16,7 @@ local hide_bar, poses, show_bar, show_sign, show_shot =
 local turn_to = Looks.turn_to
 local add_points, bonus, distance_between, earn, hurt, nearest =
   Colony.add_points, Colony.bonus, Colony.distance_between, Colony.earn, Colony.hurt, Colony.nearest
+local has_builder = Colony.has_builder
 local reach_to, remove_node, tell, town_of, worth =
   Colony.reach_to, Colony.remove_node, Colony.tell, Colony.town_of, Colony.worth
 local give, head_for, send, takes_worker, walk_to_place =
@@ -76,8 +77,14 @@ end
 local function build(unit)
   local building = thing_by_id[unit.target]
   if not building or building.done or building.health <= 0 then
-    -- Those who built a farm work there. Others go back to what they gathered before.
-    if building and takes_worker(building, unit) then
+    -- First to a building that nobody builds. After that, those who built a farm work there,
+    -- and others go back to what they gathered before.
+    local next_one = nearest(state.buildings, unit.x, unit.y, function(other)
+      return other.team == unit.team and not other.done and other.health > 0 and not has_builder(other)
+    end)
+    if next_one then
+      give({ unit }, "build", next_one)
+    elseif building and takes_worker(building, unit) then
       give({ unit }, "gather", building)
     else
       unit.order, unit.target = unit.job and "gather" or "idle", nil
