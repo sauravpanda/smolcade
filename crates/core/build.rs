@@ -9,9 +9,10 @@ fn main() {
     println!("cargo:rerun-if-changed=lua_config.h");
 
     // lua-src has no option for extra flags, but its compiler driver reads CFLAGS.
-    // The path is relative to the package root, where build scripts run.
+    // The path is relative to the package root, where build scripts run. MSVC looks there only
+    // with `/I.`, otherwise just next to Lua's own files.
     let flags = if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
-        "/FIlua_config.h"
+        "/I. /FIlua_config.h"
     } else {
         // Fused multiply-add would round differently where the CPU has it.
         "-include lua_config.h -ffp-contract=off"

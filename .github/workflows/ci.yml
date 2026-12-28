@@ -1,8 +1,31 @@
 name: CI
 on:
+  # Skipped if a change touches only what no job reads. GAMES.md is not in the list, because
+  # the tests run its examples.
   pull_request:
+    paths-ignore:
+      - README.md
+      - EXPERIMENTS.md
+      - PLAN.md
+      - docs/**
+      - benchmark/**
+      - experiments/**/*.md
+      - games/**/*.md
   push:
     branches: [main]
+    paths-ignore: # the same list
+      - README.md
+      - EXPERIMENTS.md
+      - PLAN.md
+      - docs/**
+      - benchmark/**
+      - experiments/**/*.md
+      - games/**/*.md
+
+# A new push to a pull request stops the run of the one before.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
