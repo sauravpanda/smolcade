@@ -1,0 +1,2 @@
+# The same line endings on every system: tests compare files, and players read them.
+* text=auto eol=lf
