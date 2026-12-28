@@ -119,13 +119,17 @@ local function run_match()
   if input.pressed("a") then Screen.select_army() end
   if input.pressed("b") then Screen.select_idle() end
   if state.tick == SIEGE_TIME - Rules.SIEGE_WARNING then
-    say("In one minute the SIEGE begins: buildings will fall faster and faster.")
+    say("In one minute the SIEGE begins: buildings fall faster and faster, and town centers wear down.")
     state.message_until = state.tick + 8 * SECOND
     emit("siege soon")
   elseif state.tick == SIEGE_TIME then
-    say("The SIEGE has begun! Buildings fall faster every minute, and settlers no longer take cover.")
+    say("The SIEGE has begun! Town centers wear down and cannot be repaired. Settlers take no more cover.")
     state.message_until = state.tick + 8 * SECOND
     emit("siege")
+  elseif state.tick == Rules.TOWN_WEARS.last then
+    say("The town centers crumble! The one with less health falls first.")
+    state.message_until = state.tick + 8 * SECOND
+    emit("crumble")
   end
   if state.rival_awake and state.tick % Rival.THINK_EVERY == 0 then Rival.think(RIVAL) end
   for _, building in ipairs(state.buildings) do run_building(building) end
@@ -134,6 +138,7 @@ local function run_match()
   move_units(state.units)
   clear_old_shots()
   Looks.update_remains()
+  Colony.wear_towns()
   bury_the_dead()
   for _, unit in ipairs(state.units) do
     local busy = not unit.covered and (unit.order == "gather" or unit.order == "build" or unit.order == "repair") and thing_by_id[unit.target]

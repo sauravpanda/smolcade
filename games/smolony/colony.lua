@@ -179,6 +179,7 @@ local function nearest(list, x, y, accept)
 end
 
 local function is_damaged(building)
+  if building.kind == "town" and state.tick >= Rules.SIEGE_TIME then return false end
   return building.done and building.health > 0 and building.health < BUILDINGS[building.kind].health
 end
 
@@ -256,6 +257,25 @@ local function hurt(thing, damage, sender)
   end
 end
 
+-- Once a second in the siege, but not on top of an attack. If both town centers would fall at once, the colony with more
+-- people keeps its own.
+local function wear_towns()
+  if state.tick < Rules.SIEGE_TIME or state.tick % SECOND ~= 0 then return end
+  local full, wears = BUILDINGS.town.health, Rules.TOWN_WEARS
+  local rest = state.tick < wears.last and full * wears.rest or 0
+  local towns = { town_of(PLAYER), town_of(RIVAL) }
+  for _, town in ipairs(towns) do
+    if state.tick - (town.struck or 0) > SECOND and town.health > rest then
+      town.health = max(rest, town.health - full / wears.seconds)
+    end
+    show_health(town, full)
+    if town.health == 0 then state.anyone_died = true end
+  end
+  if towns[1].health == 0 and towns[2].health == 0 then
+    towns[population(PLAYER) >= population(RIVAL) and 1 or 2].health = 1
+  end
+end
+
 local function bury_the_dead()
   if not state.anyone_died then return end
   state.anyone_died = false
@@ -296,5 +316,5 @@ return {
   most_people = most_people, population = population, town_of = town_of, say = say, tell = tell,
   add_unit = add_unit, box_at = box_at, add_box = add_box, add_node = add_node,
   add_building = add_building, distance_between = distance_between, reach_to = reach_to, nearest = nearest,
-  has_builder = has_builder, is_damaged = is_damaged, repair = repair, add_points = add_points, count_made = count_made, hurt = hurt, bury_the_dead = bury_the_dead, remove_node = remove_node,
+  has_builder = has_builder, is_damaged = is_damaged, repair = repair, add_points = add_points, count_made = count_made, hurt = hurt, bury_the_dead = bury_the_dead, wear_towns = wear_towns, remove_node = remove_node,
 }

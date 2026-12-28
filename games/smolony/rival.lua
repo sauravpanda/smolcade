@@ -31,13 +31,14 @@ local MOST_RANGERS = 0.4       -- of all its soldiers
 local FIRST_WAVE, LARGEST_WAVE = 6, 9 -- with the guard, no more than a full colony has
 -- It keeps at most this many soldiers, and one more for each time in ONE_MORE. These two
 -- set how hard it is: they hold it back, and never give it anything.
-local ARMY_AT_START, ONE_MORE = 5, 130 * SECOND
+local ARMY_AT_START, ONE_MORE = 5, 105 * SECOND
 local RESERVE = 5              -- this many more while enemy soldiers stand at its door
 -- It leaves this share of its soldiers at home, and calls its raiders back when more
 -- soldiers than that stand at its door.
 local GUARD = 0.25
 local PEACE = 4 * 60 * SECOND  -- it does not attack before this
 local CHARTER_AT = { settlers = 10, soldiers = 5 }
+local ENOUGH = 0.7             -- it does not attack with fewer than this many times the enemy's soldiers
 local OVERWHELMING = 1.5       -- with this many times the enemy's soldiers it attacks at once
 local NEAR_HOME = Rules.HOME_FOOD.near -- resources within this are at home
 
@@ -45,6 +46,9 @@ local NEAR_HOME = Rules.HOME_FOOD.near -- resources within this are at home
 -- after twice as much. There is one alarm in 10 seconds while its settlers or buildings are
 -- hit. It goes this far from the town center, towards the last attack.
 local ALARMS, GUARD_AT = 2, 130
+
+-- It trains settlers up to this many at first, this many more each minute, and `most` at last.
+local SETTLERS = { first = 8, more = 1.5, most = 14 }
 
 local THREAT = 155             -- an enemy this near to one of its buildings is an attack
 
@@ -225,7 +229,7 @@ local function run_economy(team, side, town, settlers, count, saving)
       put_up("farm")
     end
   end
-  if #town.queue == 0 and not saving and count.settler < min(13, 7 + minutes) then train(town, "settler") end
+  if #town.queue == 0 and not saving and count.settler < min(SETTLERS.most, SETTLERS.first + SETTLERS.more * minutes) then train(town, "settler") end
 end
 
 -- The kind that beats what the enemy has most of. `can` says which kinds it can train now.
@@ -318,7 +322,7 @@ local function run_army(team, brain, town, soldiers)
     if #idle == 0 then return end
     local target = nearest(state.buildings, idle[1].x, idle[1].y, function(b) return b.team ~= team end)
     if target then give(idle, "attack", target) end
-  elseif not threat and state.tick > PEACE and (#home - guards >= min(brain.wave, FIRST_WAVE + 2 + defenders)
+  elseif not threat and state.tick > PEACE and #home - guards >= ENOUGH * defenders and (#home - guards >= min(brain.wave, FIRST_WAVE + 2 + defenders)
     or #home - guards >= 4 and #soldiers >= OVERWHELMING * defenders) then
     -- Small waves raid the nearest building. Large ones go for the town center.
     local target = town_of(3 - team)

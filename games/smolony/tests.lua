@@ -576,6 +576,7 @@ end)
 -- Counts what the rival has from the outside: units and buildings as they appear, and
 -- goods as they leave the resources. `earned` and `spent` must say the same.
 test("the rival pays the same prices and obeys the same limits", function()
+  step(1) -- another map, where it soon has the wood for a farm
   start(true)
   local side, seen, paid = state.sides[RIVAL], {}, { food = 0, wood = 0, gold = 0 }
   -- Few berries at home, so that it needs farms before the match ends.
@@ -591,13 +592,12 @@ test("the rival pays the same prices and obeys the same limits", function()
     for good, amount in pairs(cost or {}) do paid[good] = paid[good] + sign * amount end
   end
   local last_arrivals = {}
-  for _ = 1, 3300 do
+  for _ = 1, 3900 do
     step(10)
     if not chartered and (side.advancing or side.charter) then
       chartered = true
       pay_for(smolony.TOWNSHIP.cost, 1)
     end
-    if state.phase == "over" then break end
     local people, room = smolony.population(RIVAL)
     assert(room <= (side.charter and 30 or 22) and people <= (side.charter and 30 or 22), "people " .. people)
     if people > room then assert(event_count("destroy") > 0, people .. "/" .. room) end
@@ -635,6 +635,7 @@ test("the rival pays the same prices and obeys the same limits", function()
         end
       end
     end
+    if state.phase == "over" then break end
   end
   for _, kind in ipairs(queued) do pay_for(smolony.UNITS[kind].cost, 1) end
   assert(cards >= 2, "it took " .. cards .. " cards")
@@ -649,6 +650,7 @@ test("the rival pays the same prices and obeys the same limits", function()
   gathered.food = gathered.food + farmed + state.tick // 120
   -- The player's settlers did nothing, so all that is missing went to the rival.
   local begin = { food = 200, wood = 150, gold = 50 }
+  paid.wood = paid.wood + side.repaired
   for good, amount in pairs(paid) do
     assert(side.spent[good] == amount, good .. ": spent " .. side.spent[good] .. ", has things for " .. amount)
     assert(side.earned[good] == begin[good] + gathered[good] + shipped[good],
@@ -848,11 +850,52 @@ test("the siege is announced a minute before, and the bar on top shows how it gr
   assert(entities.u_siege.text == " ")
   state.tick = 9 * 3600 - 2
   step(12)
-  assert(state.message:find("SIEGE has begun") and not entities.h_countdown.visible)
+  assert(state.message:find("SIEGE has begun") and entities.u_countdown.text:find("wear down. Yours: 100%%, the rival's: 100%%"), entities.u_countdown.text)
   assert(entities.u_siege.text == "SIEGE x1.0", entities.u_siege.text)
   state.tick = 11 * 3600
   step(12)
   assert(entities.u_siege.text == "SIEGE x13.0", entities.u_siege.text)
+end)
+
+test("town centers wear down in the siege, nobody can repair them, and the more damaged one falls first", function()
+  start()
+  local own_town, rivals = smolony.town_of(PLAYER), smolony.town_of(RIVAL)
+  for i = 1, 15 do
+    smolony.add_unit(PLAYER, "settler", 600, 300 + i * 14)
+    smolony.add_unit(RIVAL, "settler", 640, 300 + i * 14)
+  end
+  local full = own_town.health
+  state.tick = 8 * 3600
+  step(600)
+  assert(own_town.health == full, "it wears before the siege")
+  state.tick, rivals.health = 9 * 3600, full / 2
+  step(3600)
+  assert(math.abs(own_town.health - full * 7 / 8) < full / 100, own_town.health)
+  press_unit(own("settler")[1])
+  press(own_town.x, own_town.y)
+  assert(own("settler")[1].order ~= "repair" and state.message:find("Nobody can repair"), state.message)
+  -- Until the end it stops at a fifth, so that somebody has to attack.
+  state.tick = 13 * 3600
+  rivals.health = full * 0.21
+  step(3000)
+  assert(rivals.health == full * 0.2 and state.phase == "playing", rivals.health)
+  step(3600 * 2)
+  assert(event_count("crumble") == 1 and state.phase == "over" and state.winner == PLAYER)
+end)
+
+test("if both town centers would crumble at once, the colony with more people wins", function()
+  for team = PLAYER, RIVAL do
+    start()
+    state.rival_awake = false
+    for i = 1, 20 do smolony.add_unit(PLAYER, "settler", 600, 300 + i * 14) end
+    for i = 1, 20 do smolony.add_unit(RIVAL, "settler", 640, 300 + i * 14) end
+    smolony.add_unit(team, "settler", team == PLAYER and 600 or 640, 620)
+    state.tick = 16 * 3600
+    for _, building in ipairs(state.buildings) do building.health = 1 end
+    step(130)
+    assert(state.phase == "over" and state.winner == team, "team " .. team)
+    if team == PLAYER then step(120) end
+  end
 end)
 
 test("a colony becomes a Township for its price, and trains no settlers meanwhile", function()
@@ -1069,7 +1112,7 @@ test("a colony with too few people gives up after 45 seconds in a row", function
     step(40 * 60)
     add(1, team)
     step(6)
-    assert(not state.hopeless and not entities.u_countdown.visible)
+    assert(not state.hopeless and not entities.u_countdown.text:find("gives up"), entities.u_countdown.text)
     add(3, other) -- 19 against 6
     step(44 * 60)
     assert(state.phase == "playing" and state.hopeless, "the count began again")

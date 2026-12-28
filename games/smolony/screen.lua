@@ -241,6 +241,8 @@ local function tap_map(x, y)
       give(settlers, "repair", thing)
       show_mark(x, y)
       say("They repair the " .. BUILDINGS[thing.kind].name .. ": 1 wood for " .. Rules.REPAIR.health .. " health, once nobody attacks it.")
+    elseif thing.kind == "town" and #settlers > 0 and state.tick >= Rules.SIEGE_TIME and thing.health < BUILDINGS.town.health then
+      say("Nobody can repair a town center in the siege.")
     elseif BUILDINGS[thing.kind].gives and #settlers > 0 then
       if give(settlers, "gather", thing) > 0 then
         say("A " .. BUILDINGS[thing.kind].name .. " takes " .. BUILDINGS[thing.kind].workers .. " settlers. The others go on as before.")
@@ -569,10 +571,18 @@ local function draw()
       and (not struck or building.team == PLAYER) then struck = building end
   end
   local soon = state.phase == "playing" and state.tick < Rules.SIEGE_TIME and state.tick >= Rules.SIEGE_TIME - Rules.SIEGE_WARNING
-  local shown = hopeless ~= nil or struck ~= nil or soon
+  local worn = state.phase == "playing" and state.tick >= Rules.SIEGE_TIME -- both town centers wear down
+  local shown = hopeless ~= nil or struck ~= nil or soon or worn
   set(countdown, "visible", shown)
   set(countdown_back, "visible", shown)
-  if soon and not struck and not hopeless then
+  if worn and not struck and not hopeless then
+    local function left(team)
+      local town = Colony.town_of(team)
+      return town and math.ceil(100 * town.health / BUILDINGS.town.health) or 0
+    end
+    set(countdown, "text", "Town centers wear down. Yours: " .. left(PLAYER) .. "%, the rival's: " .. left(RIVAL) .. "%.")
+    set(countdown, "color", "#ffd977")
+  elseif soon and not struck and not hopeless then
     set(countdown, "text", "The siege begins in " .. (Rules.SIEGE_TIME - state.tick + SECOND - 1) // SECOND .. " s: buildings will fall faster and faster.")
     set(countdown, "color", "#ffd977")
   elseif struck and not hopeless then
