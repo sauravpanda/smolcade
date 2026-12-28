@@ -35,6 +35,7 @@ local attacking = false
 local next_balance = 0
 local looked, acted = 0, 0 -- how often it looked for something to do, and found it
 local at_random = random(2) == 1
+local ended = false
 local charter_at, farms_seen, next_minute = {}, { 0, 0 }, 1
 
 local function hold(what, ticks) gestures[#gestures + 1] = { what, ticks } end
@@ -153,6 +154,13 @@ local function decide()
       return
     end
   end
+  local damaged = Rival.find_damaged(PLAYER, settlers)
+  local mender = damaged and nearest(settlers, damaged.x, damaged.y, function(s) return s.order ~= "build" end)
+  if mender then
+    tap_unit(mender)
+    tap_map(damaged)
+    return
+  end
   local picker, farm = Rival.far_picker(settlers, town)
   if picker then
     tap_unit(picker)
@@ -237,8 +245,46 @@ local function decide()
   end
 end
 
+-- When each town center last had 90% of its health, and when the berries near it ran out.
+local last_full, first_bush, bush_gone, berries_gone = { 0, 0 }, {}, {}, {}
+local HOME = 240
+-- When the attack on each town center began that is still going on, or was the last, and the
+-- health it had then. An attack is over after 15 seconds without a hit.
+local attacked = { {}, {} }
+local function watch()
+  for team = PLAYER, RIVAL do
+    local town = town_of(team)
+    if town.health >= BUILDINGS.town.health * 0.9 then last_full[team] = state.tick end
+    local last = attacked[team]
+    if town.struck and town.struck ~= last.struck then
+      if not last.struck or town.struck - last.struck > 15 * SECOND then last.from, last.health = town.struck, last.seen end
+      last.struck = town.struck
+    end
+    last.seen = floor(100 * town.health / BUILDINGS.town.health)
+    if not berries_gone[team] then
+      local near, left = nil, 0
+      for _, node in ipairs(state.nodes) do
+        if node.kind == "food" and distance_between(node, town) < HOME then
+          left = left + node.amount
+          if node.id == first_bush[team] then near = true end
+        end
+      end
+      if not first_bush[team] then first_bush[team], near = town.rally.node, true end
+      if not near and not bush_gone[team] then
+        bush_gone[team] = state.tick
+        print("bush " .. team .. " " .. state.tick)
+      end
+      if left == 0 then
+        berries_gone[team] = state.tick
+        print("berries " .. team .. " " .. state.tick)
+      end
+    end
+  end
+end
+
 -- Writes down what matches.mjs counts.
 local function record()
+  watch()
   for team, side in ipairs(state.sides) do
     if side.charter and not charter_at[team] then
       charter_at[team] = state.tick
@@ -269,7 +315,18 @@ local function record()
 end
 
 function play()
-  if state.phase == "over" then return "none", 600 end
+  if state.phase == "over" then
+    if not ended then
+      ended = true
+      local loser = 3 - state.winner
+      print("fell " .. loser .. " " .. state.tick - last_full[loser] .. (town_of(loser) and " gave up" or ""))
+      local last = attacked[loser]
+      if not town_of(loser) and last.struck and state.tick - last.struck < 15 * SECOND then
+        print("attack " .. state.tick - last.from .. " " .. last.health)
+      end
+    end
+    return "none", 600
+  end
   if state.phase == "playing" then record() end
   local gesture = table.remove(gestures, 1)
   if gesture and gesture.place then
