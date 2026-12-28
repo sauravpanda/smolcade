@@ -28,24 +28,37 @@ local UNITS = {
   cavalry = {
     name = "cavalry", cost = { food = 70, gold = 50 }, time = 26 * SECOND,
     health = 170, speed = 1.7, damage = 16, reload = 60, range = 19, sight = 125,
-    strong = { musketeer = 1.8, settler = 1.5, building = 0.8 },
+    strong = { musketeer = 1.8, ranger = 1.8, settler = 1.5, building = 0.8 },
+  },
+  ranger = {
+    name = "ranger", cost = { food = 40, wood = 50 }, time = 22 * SECOND,
+    health = 90, speed = 1.0, damage = 13, reload = 100, range = 108, sight = 140,
+    strong = { musketeer = 1.7, building = 0.4 },
   },
 }
-local UNIT_ORDER = { "settler", "musketeer", "pikeman", "cavalry" }
-local SOLDIERS = { "musketeer", "pikeman", "cavalry" }
+local UNIT_ORDER = { "settler", "musketeer", "pikeman", "cavalry", "ranger" }
+local SOLDIERS = { "musketeer", "pikeman", "cavalry", "ranger" }
 
 -- `houses` is how many people a building makes room for. `columns` and `rows` are the cells it covers.
 -- `gives` is what up to `workers` settlers get from it, one piece each in `pace` ticks.
--- `most` is how many a colony may have. For houses and barracks it is more than anyone needs,
--- and keeps the game below the engine's limit of 1,000 entities. With `charter`, a colony must
--- be a Township first.
+-- `most` is how many a colony may have. For houses, barracks and foundries it is more than
+-- anyone needs, and keeps the game below the engine's limit of 1,000 entities. `many` is the
+-- name of several. With `charter`, a colony must be a Township first. `gun` shoots at enemies.
 local BUILDINGS = {
-  town = { name = "town center", columns = 8, rows = 4, health = 6500, houses = 10, trains = { "settler" } },
+  town = { name = "town center", columns = 8, rows = 4, health = 6500, houses = 10, trains = { "settler" }, gun = { range = 145, damage = 20, reload = 45 } },
   house = { name = "house", columns = 4, rows = 2, health = 600, houses = 5, cost = { wood = 60 }, time = 15 * SECOND, trains = {}, most = 10 },
-  barracks = { name = "barracks", columns = 4, rows = 3, health = 1400, houses = 0, cost = { wood = 120 }, time = 25 * SECOND, trains = SOLDIERS, most = 6 },
+  barracks = { name = "barracks", many = "barracks", columns = 4, rows = 3, health = 1400, houses = 0, cost = { wood = 120 }, time = 25 * SECOND, trains = { "musketeer", "pikeman", "cavalry" }, most = 6 },
   farm = {
     name = "farm", columns = 7, rows = 3, health = 500, houses = 0, cost = { wood = 80 }, time = 20 * SECOND, trains = {},
     gives = "food", workers = 3, pace = 140, most = 3, charter = true,
+  },
+  foundry = {
+    name = "foundry", many = "foundries", columns = 5, rows = 3, health = 1200, houses = 0, cost = { wood = 150 }, time = 30 * SECOND,
+    trains = { "ranger" }, most = 3, charter = true,
+  },
+  blockhouse = {
+    name = "blockhouse", columns = 4, rows = 2, health = 900, houses = 0, cost = { wood = 100, gold = 50 }, time = 25 * SECOND, trains = {},
+    gun = { range = 132, damage = 10, reload = 60 }, most = 2, charter = true,
   },
 }
 local LONGEST_QUEUE = 5
@@ -64,14 +77,13 @@ local GIVE_UP = {
   { from = 12 * 60 * SECOND, share = 1 / 2 },
 }
 -- Becoming a Township costs this, and for `time` the town center trains nothing. It brings
--- farms, more people, and one of two advantages for good.
+-- farms, foundries, blockhouses, more people, and one of two advantages for good.
 local TOWNSHIP = { cost = { food = 350, gold = 150 }, time = 45 * SECOND }
 local CHARTERS = {
   growers = { name = "GROWERS", text = "settlers gather 20% faster", lines = { "settlers gather", "20% faster" }, gathering = 1.2 },
-  militia = { name = "MILITIA", text = "soldiers have 8% more health", lines = { "soldiers have", "8% more health" }, health = 1.08 },
+  militia = { name = "MILITIA", text = "soldiers have 10% more health", lines = { "soldiers have", "10% more health" }, health = 1.1 },
 }
 local CHARTER_ORDER = { "growers", "militia" }
-local GUN = { range = 145, damage = 20, reload = 45 } -- the town center shoots
 
 -- `pace` is how long a settler takes for one piece. Resources away from the towns hold `far`.
 local NODES = {
@@ -113,7 +125,7 @@ return {
   UNITS = UNITS, UNIT_ORDER = UNIT_ORDER, SOLDIERS = SOLDIERS, BUILDINGS = BUILDINGS,
   LONGEST_QUEUE = LONGEST_QUEUE, EARLY_SHARE = EARLY_SHARE, SIEGE_TIME = SIEGE_TIME,
   SIEGE_GROWTH = SIEGE_GROWTH, COVER = COVER, GIVE_UP = GIVE_UP, TOWNSHIP = TOWNSHIP, CHARTERS = CHARTERS,
-  CHARTER_ORDER = CHARTER_ORDER, GUN = GUN, NODES = NODES, FORAGE_EVERY = FORAGE_EVERY,
+  CHARTER_ORDER = CHARTER_ORDER, NODES = NODES, FORAGE_EVERY = FORAGE_EVERY,
   BUILD_POINTS = BUILD_POINTS, FIGHT_POINTS = FIGHT_POINTS, FIRST_SHIPMENT = FIRST_SHIPMENT,
   NEXT_SHIPMENT = NEXT_SHIPMENT, SHIP_TIME = SHIP_TIME, CARDS = CARDS, TEAM_COLORS = TEAM_COLORS,
   BAR_TOP = BAR_TOP, BAR = BAR, BUTTON_W = BUTTON_W, BUTTON_H = BUTTON_H, BUTTON_Y = BUTTON_Y,

@@ -9,7 +9,7 @@ local panel = {} -- names of what shows now of the bars
 local ROWS = {
   { "settler", "walk", "chop", "mine", "build", "forage", "farm", "fall" },
   { "musketeer", "walk", "fire", "fall", "pikeman", "walk", "stab", "fall" },
-  { "cavalry", "walk", "strike", "fall" },
+  { "cavalry", "walk", "strike", "fall", "ranger", "walk", "fire", "fall" },
 }
 local function label(name, text, x, y, w, more)
   local e = { x = x, y = y, w = w, h = 6, text = text, color = "#fff6dc", layer = 900 }
@@ -39,6 +39,11 @@ function F.start()
       B.add(kind, team, ({ 436, 520, 604, 702 })[i], ({ 520, 612 })[k], 2, times)
     end
   end
+  for i, kind in ipairs({ "foundry", "blockhouse" }) do
+    for k, team in ipairs({ "BLUE", "RED" }) do
+      B.add(kind, team, 430 + (i - 1) * 156 + (k - 1) * 78, 762, 2, { 200, 200, 240, 240, 240 })
+    end
+  end
   local x = 228
   for columns = 2, 4 do
     for rows = 2, 5 do
@@ -47,7 +52,7 @@ function F.start()
     end
   end
   for i = 0, 3 do put("woods", 34 + i * 46, 686, { frame = i }) end
-  put("berries", 214, 652) put("berries", 214, 694, { frame = 1 }) put("gold", 214, 610)
+  put("berries", 214, 692) put("berries", 340, 640, { frame = 1 }) put("gold", 340, 606)
 end
 
 function F.update()
@@ -80,7 +85,7 @@ local function text(name, words, x, y, w, h, more)
   more = more or {}
   fixed(name, x, y, w, h, { text = words, color = more.color or "#fff6dc", layer = more.layer or 1003 })
 end
-local ICONS = { "settler", "musketeer", "pikeman", "cavalry", "house", "barracks", "farm", "build", "train", "charter", "growers", "militia", "army", "idle", "retreat", "ship" }
+local ICONS = { "settler", "musketeer", "pikeman", "cavalry", "ranger", "house", "barracks", "farm", "foundry", "blockhouse", "build", "train", "charter", "growers", "militia", "army", "idle", "retreat", "ship" }
 local function show_bars()
   fixed("top", 0, 0, 640, TOP, { sprite = "board" })
   fixed("low", 0, LOW, 640, 360 - LOW, { sprite = "board" })
@@ -89,11 +94,11 @@ local function show_bars()
     text("count" .. i, ({ "405", "217", "150", "15/20" })[i], i * 66 - 46, 3, 44, 10)
   end
   for i, icon in ipairs(ICONS) do
-    local x, y = 6 + (i - 1) % 9 * 70, LOW + 3 + (i - 1) // 9 * 37
+    local x, y = 6 + (i - 1) % 10 * 63, LOW + 3 + (i - 1) // 10 * 37
     local wide = icon == "ship"
-    fixed("button" .. i, x, y, wide and 130 or 66, 35, { sprite = wide and "wide" or "button", frame = ({ 0, 0, 2, 0, 0, 0, 0, 1, 0 })[(i * 7) % 9 + 1], layer = 1001 })
+    fixed("button" .. i, x, y, wide and 122 or 59, 35, { sprite = wide and "wide" or "button", frame = ({ 0, 0, 2, 0, 0, 0, 0, 1, 0 })[(i * 7) % 9 + 1], layer = 1001 })
     fixed("icon" .. i, x + 4, y + 2, wide and 32 or 20, 24, { sprite = "icon_" .. icon, layer = 1002, color = P.BLUE })
-    text("name" .. i, icon:upper(), x + 2, y + 26, wide and 126 or 62, 7)
+    text("name" .. i, icon:upper(), x + 2, y + 26, wide and 118 or 55, 7)
   end
   for i = 0, 1 do
     fixed("ring" .. i, 500 + i * 34, 1, 20, 14, { sprite = "ring", frame = i, layer = 1002 })

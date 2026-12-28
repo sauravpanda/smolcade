@@ -10,7 +10,7 @@ import { promisify } from "node:util";
 
 const PLAYERS = ["idle", "beginner", "average", "quick"]; // the skills in player.lua
 const LONGEST = 30 * 60 * 60; // half an hour. A match that lasts longer is a stalemate.
-const AT_ONCE = 3;
+const AT_ONCE = Number(process.env.AT_ONCE ?? 3);
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const words = process.argv.slice(2);
@@ -43,7 +43,7 @@ async function play(name, seed) {
       name, seed, log: stderr, ticks: state.tick,
       result: state.phase !== "over" ? "STALEMATE" : state.winner === 1 ? "win" : "loss",
       kills: times("kill"), waves: times("wave"), entities: Object.keys(entities).length,
-      gaveUp: times("give up") > 0, record, charters: state.sides.map((side) => side.charter),
+      gaveUp: times("give up") > 0, record, charters: state.sides.map((side) => side.charter), made: state.sides.map((side) => side.made),
       ships: state.sides.map((side) => side.shipments).join("/"),
     };
   } catch (error) {
@@ -121,6 +121,14 @@ for (const [limit, name] of [[1 / 2, "half"], [1 / 3, "a third of"]]) {
     }
   }
   console.log(`under ${name} the other's people at a minute mark from 5:00 on: ${fell} colonies, still won ${share(back, fell)}`);
+}
+// What was trained and built, for the player and the rival.
+const KINDS = ["musketeer", "pikeman", "cavalry", "ranger"];
+for (const [title, teams] of [["both", [0, 1]], ["player", [0]], ["rival", [1]]]) {
+  const sums = KINDS.map((kind) => played.reduce((sum, r) => sum + teams.reduce((n, team) => n + (r.made[team][kind] ?? 0), 0), 0));
+  const all = sums.reduce((a, b) => a + b, 0);
+  const guarded = played.filter((r) => teams.some((team) => r.made[team].blockhouse));
+  console.log(`${title}: trained ${KINDS.map((kind, k) => `${Math.round((100 * sums[k]) / all)}% ${kind}`).join(", ")}; a blockhouse in ${share(guarded.length, played.length)}`);
 }
 const ends = played.map((r) => r.ticks);
 console.log(

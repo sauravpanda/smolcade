@@ -31,7 +31,7 @@ local points_needed, take_card = Shipments.points_needed, Shipments.take_card
 
 local DRAG = 7                           -- a press that moves further is a drag
 local DOUBLE_TAP = 24
-local BUILD_ORDER = { "house", "barracks", "farm" }
+local BUILD_ORDER = { "house", "barracks", "farm", "foundry", "blockhouse" }
 
 local PANEL = 2000                       -- the layer of the bars. What is on them goes above
 local INK, FAINT, PAPER_INK = "#f7eed6", "#a89c82", "#3a2614"
@@ -287,6 +287,13 @@ end
 
 -- What the buttons say and do.
 
+-- The kind of building that trains a kind of unit.
+local function trainer_of(kind)
+  for name, rule in pairs(BUILDINGS) do
+    for _, other in ipairs(rule.trains) do if other == kind then return name end end
+  end
+end
+
 -- Trains in the building that is free soonest, or in the selected one.
 local function train_anywhere(kind)
   local best
@@ -298,7 +305,12 @@ local function train_anywhere(kind)
       end
     end
   end
-  if not best then say("Build a barracks first.") return end
+  if not best then
+    local trainer = trainer_of(kind)
+    local locked = BUILDINGS[trainer].charter and not state.sides[PLAYER].charter
+    say("Build a " .. trainer .. " first." .. (locked and " It needs a Township. Tap BUILD, then CHARTER." or ""))
+    return
+  end
   local ok, why = train(best, kind)
   if not ok then say(why) end
 end
@@ -411,15 +423,17 @@ local function menu()
   end
   local list, building_page = {}, state.page == "build"
   for i, kind in ipairs(building_page and {} or UNIT_ORDER) do
-    local waiting, trainer = 0, false
+    local waiting, trainer, needs = 0, false, trainer_of(kind)
     for _, building in ipairs(state.buildings) do
       if building.team == PLAYER then
-        trainer = trainer or building.done and building.kind == (kind == "settler" and "town" or "barracks")
+        trainer = trainer or building.done and building.kind == needs
         for _, other in ipairs(building.queue) do if other == kind then waiting = waiting + 1 end end
       end
     end
-    if kind == "settler" and side.advancing then trainer = false end
+    -- What is not open yet says what it needs instead of its price.
     local one, two = price(UNITS[kind].cost)
+    if not trainer then one, two = "needs a", BUILDINGS[needs].charter and not side.charter and "Township" or needs end
+    if kind == "settler" and side.advancing then trainer = false end
     list[i] = {
       title = UNITS[kind].name:upper() .. (waiting > 0 and " +" .. waiting or ""), icon = "icon_" .. kind,
       ready = trainer and can_pay(side, UNITS[kind].cost), note = one, more = two,
@@ -429,9 +443,10 @@ local function menu()
   if building_page then
     for i, kind in ipairs(BUILD_ORDER) do
       local chosen, locked = state.placing == kind, BUILDINGS[kind].charter and not side.charter
+      local one, two = price(BUILDINGS[kind].cost)
       list[i] = {
         title = chosen and "CANCEL" or BUILDINGS[kind].name:upper(), special = chosen, icon = "icon_" .. kind,
-        note = locked and "needs a" or (price(BUILDINGS[kind].cost)), more = locked and "Township" or nil,
+        note = locked and "needs a" or one, more = locked and "Township" or two,
         ready = can_build(PLAYER, kind), run = function() start_placing(kind) end,
       }
     end
@@ -474,7 +489,7 @@ end
 
 local function describe_selection()
   if state.choosing == "charter" then
-    return "A Township has room for " .. MOST_PEOPLE .. " people and can build farms. It costs " .. TOWNSHIP.cost.food .. " food, "
+    return "A Township has room for " .. MOST_PEOPLE .. " people, farms, foundries and blockhouses. It costs " .. TOWNSHIP.cost.food .. " food, "
       .. TOWNSHIP.cost.gold .. " gold and " .. TOWNSHIP.time // SECOND .. " s without new settlers."
   end
   if state.boxing then return "Drag a box around units to select them." end
@@ -487,6 +502,7 @@ local function describe_selection()
     if BUILDINGS[building.kind].gives and building.done then
       return text .. ". Settlers at work: " .. workers_of(building) .. " of " .. BUILDINGS[building.kind].workers .. ". Select settlers and tap it to send them."
     end
+    if BUILDINGS[building.kind].gun and building.kind ~= "town" and building.done then text = text .. ". It shoots at every enemy who comes near." end
     if #BUILDINGS[building.kind].trains > 0 then text = text .. ". Tap the map to say where its new units go." end
     return text
   end

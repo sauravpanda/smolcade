@@ -177,6 +177,54 @@ export const pikeman = {
   },
 };
 
+// ---- The ranger: a leather coat, a short cape and a round hat, and a rifle longer than a musket
+
+const buckskin = M.plain("#a87a48", 0.03, 0.35), fringe = M.plain("#d0a468", 0, 0.3), felt = M.plain("#54432c", 0.04);
+const roundHat = () => [
+  cone([0.05, 0, 15.35], [3.5, 3.2, 0.24], felt, { round: 0.12 }), ball([0, 0, 16.0], [1.75, 1.7, 1.5], felt), cone([0, 0, 15.85], [1.9, 1.84, 0.36], M.cloth),
+  // One side of the brim is turned up, with a feather behind it.
+  ball([0.1, 2.75, 16.5], [1.6, 0.45, 1.35], felt), rod([-0.6, 2.7, 16.0], [-2.0, 2.9, 18.2], 0.3, 0.5, M.white), rod([-2.0, 2.9, 18.2], [-3.4, 2.9, 19.8], 0.5, 0.08, M.white),
+];
+const rifle = (butt, way) => musket(butt, way, 14);
+// `kneel` puts the hind knee on the ground.
+function hunter({ feet, bob }, hands, gun, lean = 0, kneel = false) {
+  const top = [
+    ball([0.05, 0, 9.7], [1.65, 2.15, 2.9], buckskin, { melt: 0.5 }), cone([-0.1, 0, 6.4], [2.4, 1.8, 1.4], buckskin, { melt: 0.5, round: 0.15 }), cone([-0.1, 0, 5.1], [2.55, 2.45, 0.3], fringe),
+    cone([0, 0, 7.75], [2.02, 2.02, 0.34], M.cloth), ball([1.9, 0, 7.75], [0.2, 0.42, 0.42], M.brass), rod([1.5, 1.3, 11.4], [1.6, -1.5, 8.4], 0.3, 0.3, M.leather), rod([-0.2, -2.5, 7.9], [1.5, -2.6, 6.8], 0.7, 0.3, M.plain("#e9dfc4", 0.2)),
+    // The cape in the color of the colony.
+    cone([-0.45, 0, 10.7], [2.95, 1.5, 2.1], M.cloth, { melt: 0.5, round: 0.2 }), ball([-1.6, 0, 9.4], [1.2, 2.3, 2.9], M.cloth, { melt: 0.6 }), ball([0.9, 0, 12.0], [0.9, 1.0, 0.5], M.cloth, { melt: 0.3 }),
+    ...head(), ball([1.05, 0, 13.0], [0.75, 0.9, 0.7], hair), ...roundHat(), ...hands.flatMap((hand, i) => arm(i ? -1 : 1, hand, buckskin, fringe)), ...gun,
+  ];
+  const below = kneel ? [
+    rod([0, 0.95, 4.6], [3.3, 1.3, 4.3], 1.2, 0.95, M.cloth), rod([3.3, 1.3, 4.3], [3.0, 1.3, 1.0], 0.9, 0.65, brown), rod([2.8, 1.3, 0.65], [4.5, 1.5, 0.55], 0.72, 0.58, brown),
+    rod([0, -0.95, 4.6], [-0.5, -1.3, 1.1], 1.2, 0.95, M.cloth), rod([-0.5, -1.3, 1.0], [-3.9, -1.3, 0.9], 0.9, 0.65, brown), rod([-3.9, -1.3, 0.9], [-4.4, -1.3, 0.3], 0.7, 0.5, brown),
+  ] : legs(feet, 6.9 + bob, M.cloth, brown, brown);
+  const down = kneel ? -2.4 : bob;
+  return [...below, ...(lean ? placed(top, [Math.sin(-lean) * 6.5, 0, down + 6.5 * (1 - Math.cos(lean))], [0, lean, 0]) : raised(top, down))];
+}
+export const ranger = {
+  // Carries the rifle across the chest.
+  walk: (k) => { const w = walking(k), s = w.swing; return hunter(w, [[2.6, 1.9 + s * 0.2, 9.2], [2.4, -1.7 + s * 0.2, 7.8]], rifle([1.9, -3.8, 6.4], [1.1, 7.4, 4.6]), 0.07); },
+  // Kneels to shoot, and stands up to load.
+  fire: (k) => {
+    const up = { feet: [[1.8, 0], [-1.6, 0.1]], bob: -0.3 };
+    return [
+      () => hunter({ feet: [[2.4, 0], [-2.2, 0.3]], bob: -1.3 }, [[2.0, 1.5, 9.6], [2.8, -0.4, 9.8]], rifle([0.2, 1.8, 7.9], [8, -1.8, 4.5])),
+      () => hunter(up, [[1.9, 1.5, 11.3], [4.4, 0.3, 11.4]], rifle([-0.3, 1.5, 11.6], [10, -0.6, 0.3]), 0.05, true),
+      () => hunter(up, [[1.2, 1.7, 11.5], [3.6, 0.3, 11.8]], rifle([-1.1, 1.6, 11.6], [10, -0.6, 1.1]), -0.1, true),
+      () => hunter({ feet: [[2.2, 0], [-2.0, 0.2]], bob: -1.0 }, [[1.8, 1.5, 9.4], [3.0, -0.4, 10.0]], rifle([0.4, 1.7, 7.8], [7, -1.6, 6.5])),
+      () => hunter(up, [[2.3, 0.9, 8.6], [2.4, -0.5, 14.2]], [...rifle([2.4, 0.7, 0.9], [0.8, -0.6, 11]), rod([2.8, -0.2, 13.0], [2.6, -0.4, 18.5], 0.14, 0.14, M.paleWood)]),
+      () => hunter(up, [[2.3, 0.9, 8.6], [2.6, -0.3, 12.0]], [...rifle([2.4, 0.7, 0.9], [0.8, -0.6, 11]), rod([2.8, -0.2, 12.4], [2.7, -0.3, 15.6], 0.14, 0.14, M.paleWood)]),
+    ][k]();
+  },
+  fall: (k) => {
+    const t = [0.12, 0.42, 0.85, 1.28, 1.47][k], down = Math.min(1, t / 1.47);
+    const body = hunter({ feet: [[0.8 + down * 1.4, down * 0.4], [-0.7 + down * 1.8, down * 1.2]], bob: -0.2 }, [[1.6 - down * 1.4, 3.6 + down * 1.4, 11.5 + down * 1.6], [1.8 - down * 1.2, -3.8 - down, 11 + down]], k < 2 ? rifle([2.4, 2.6, 8], [4, 2, 6]) : []);
+    const gun = k < 2 ? [] : rifle([2 + k * 0.3, 5.5, Math.max(0.6, 4.5 - k * 1.6)], [9, 3, k === 2 ? 4 : 0]);
+    return [...placed(body, [-1.5 * down, 0, 1.3 * down], [0, -t, 0]), ...gun];
+  },
+};
+
 // ---- The rider
 
 const coat = M.plain("#7a4a2a", 0.12, 0.2), points = M.plain("#2f211a", 0.06), hoof = M.plain("#1f1814"), muzzle = M.plain("#4a3024");

@@ -40,7 +40,7 @@ local run_shipments = Shipments.run_shipments
 local function new_side()
   local side = {
     stock = {}, earned = {}, spent = {}, points = 0, shipments = 0, arrivals = {},
-    next_alarm = 0, brain = Rival.new_brain(),
+    next_alarm = 0, alarms = 0, buildings_lost = 0, made = {}, brain = Rival.new_brain(),
   }
   for _, good in ipairs(GOODS) do
     side.stock[good], side.earned[good], side.spent[good] = START[good], START[good], 0

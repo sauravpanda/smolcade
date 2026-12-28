@@ -51,7 +51,7 @@ end)
 
 test("every building goes through all its stages", function()
   step(1300)
-  for _, kind in ipairs({ "town", "house", "barracks", "farm" }) do
+  for _, kind in ipairs({ "town", "house", "barracks", "farm", "foundry", "blockhouse" }) do
     for _, stage in ipairs({ "started", "half built", "done", "damaged", "ruin" }) do
       if kind ~= "town" or stage ~= "started" and stage ~= "half built" then
         assert(event_count(kind .. " " .. stage) > 0, kind .. " is never " .. stage)
@@ -71,7 +71,7 @@ end)
 test("the buttons show and go away", function()
   local function count() local n = 0 for _ in pairs(entities) do n = n + 1 end return n end
   step(1, "b") step(1)
-  assert(exists("ui_icon16") and not exists("ui_paper"))
+  assert(exists("ui_icon19") and not exists("ui_paper"))
   step(1, "b") step(1)
   assert(exists("ui_paper"))
   step(1, "b") step(1)
@@ -83,7 +83,7 @@ test("the camera moves by itself, and stays inside the land", function()
   for _ = 1, 40 do
     step(100)
     assert(camera.x >= 0 and camera.x + screen.w / camera.zoom <= 800.01)
-    assert(camera.y >= 0 and camera.y + screen.h / camera.zoom <= 720.01)
+    assert(camera.y >= 0 and camera.y + screen.h / camera.zoom <= 800.01)
   end
   assert(camera.x ~= x)
 end)

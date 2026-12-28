@@ -40,6 +40,12 @@ local function worth(cost)
   return total
 end
 
+-- Counts what a colony trained and built, for whoever measures.
+local function count_made(team, kind)
+  local made = state.sides[team].made
+  made[kind] = (made[kind] or 0) + 1
+end
+
 -- What the charter multiplies: "gathering" or "health".
 local function bonus(team, what)
   local charter = CHARTERS[state.sides[team].charter]
@@ -176,19 +182,23 @@ local function add_points(team, points)
   side.points = side.points + points
 end
 
--- `sender` is a unit or a town center.
+-- `sender` is a unit or a building with a gun. The colony remembers where the last attack
+-- on its settlers and buildings came from, and how often there were some.
 local function hurt(thing, damage, sender)
   if thing.health <= 0 or thing.covered then return end
   thing.health = max(0, thing.health - damage)
   local rule = thing.columns and BUILDINGS[thing.kind] or UNITS[thing.kind]
   show_health(thing, thing.columns and rule.health or full_health(thing.team, thing.kind))
   local side = state.sides[thing.team]
-  if (thing.columns or thing.kind == "settler") and state.tick >= side.next_alarm then
-    side.next_alarm = state.tick + 10 * SECOND
+  local peaceful = thing.columns or thing.kind == "settler"
+  if peaceful then side.struck_x, side.struck_y = sender.x, sender.y end
+  if peaceful and state.tick >= side.next_alarm then
+    side.next_alarm, side.alarms = state.tick + 10 * SECOND, side.alarms + 1
     tell(thing.team, "Your colony is under attack! Tap here to look.", thing)
   end
   if thing.health == 0 then
     state.anyone_died = true
+    if thing.columns then side.buildings_lost = side.buildings_lost + 1 end
     for team = PLAYER, RIVAL do add_points(team, floor(worth(rule.cost or {}) * FIGHT_POINTS)) end
     emit(thing.columns and "destroy" or "kill")
   elseif not thing.columns and not thing.foe and thing.kind ~= "settler" and thing.order ~= "retreat"
@@ -237,5 +247,5 @@ return {
   most_people = most_people, population = population, town_of = town_of, say = say, tell = tell,
   add_unit = add_unit, box_at = box_at, add_box = add_box, add_node = add_node,
   add_building = add_building, distance_between = distance_between, reach_to = reach_to, nearest = nearest,
-  add_points = add_points, hurt = hurt, bury_the_dead = bury_the_dead, remove_node = remove_node,
+  add_points = add_points, count_made = count_made, hurt = hurt, bury_the_dead = bury_the_dead, remove_node = remove_node,
 }

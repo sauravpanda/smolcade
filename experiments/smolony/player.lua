@@ -63,7 +63,7 @@ local function find_on_map(gesture)
   end
   for i = #first, 1, -1 do table.insert(gestures, 1, first[i]) end
 end
-local HOUSE, BARRACKS, FARM, CHARTER = 1, 2, 3, 6 -- on the page for building
+local HOUSE, BARRACKS, FARM, FOUNDRY, BLOCKHOUSE, CHARTER = 1, 2, 3, 4, 5, 6 -- on the page for building
 local ARMY, RETREAT, PAGE, SHIP = 7, 8, 9, 10
 
 local function turn_to_page(page)
@@ -71,7 +71,8 @@ local function turn_to_page(page)
 end
 
 local function put_up(button, kind, town)
-  local column, row = Rival.find_place(kind, town)
+  local column, row
+  if kind == "blockhouse" then column, row = Rival.find_guard_place(PLAYER, town) else column, row = Rival.find_place(kind, town) end
   if not column then return false end
   local size = BUILDINGS[kind]
   turn_to_page("build")
@@ -110,11 +111,15 @@ local function decide()
     press_button(choice * 2)
     return
   end
-  local barracks, unfinished = {}, nil
+  local barracks, trainers, can, unfinished = {}, {}, {}, nil
   for _, building in ipairs(state.buildings) do
     if building.team == PLAYER then
       if building.kind == "barracks" then barracks[#barracks + 1] = building end
-      if not building.done then unfinished = building end
+      if not building.done then unfinished = building
+      elseif building.kind ~= "town" then
+        for _, kind in ipairs(BUILDINGS[building.kind].trains) do can[kind] = true end
+        if #BUILDINGS[building.kind].trains > 0 then trainers[#trainers + 1] = building end
+      end
     end
   end
   for _, settler in ipairs(settlers) do
@@ -187,6 +192,9 @@ local function decide()
       and can_pay(side, BUILDINGS.barracks.cost) and put_up(BARRACKS, "barracks", town) then return end
     if room - people <= 2 and room < most_people(PLAYER) and can_pay(side, BUILDINGS.house.cost)
       and put_up(HOUSE, "house", town) then return end
+    if Rival.needs_blockhouse(PLAYER) and can_pay(side, BUILDINGS.blockhouse.cost) and put_up(BLOCKHOUSE, "blockhouse", town) then return end
+    if side.charter and Rival.count_buildings(PLAYER, "foundry") == 0 and can_pay(side, BUILDINGS.foundry.cost)
+      and put_up(FOUNDRY, "foundry", town) then return end
     if Rival.needs_farm(PLAYER, town) and can_pay(side, BUILDINGS.farm.cost) and put_up(FARM, "farm", town) then return end
   end
   if people < room and #town.queue < 2 and count.settler < 13 and not saving and not side.advancing
@@ -195,24 +203,22 @@ local function decide()
     press_button(1)
     return
   end
-  for _, building in ipairs(barracks) do
-    if building.done and #building.queue < 2 and people < room and (not saving or threat) then
-      local enemy = Rival.count_people(RIVAL)
-      local most, kind = 0, "pikeman"
-      for _, other in ipairs(SOLDIERS) do
-        if enemy[other] > most then most, kind = enemy[other], Rival.COUNTER[other] end
-      end
-      for i, other in ipairs(UNIT_ORDER) do
-        if other == kind and can_pay(side, UNITS[kind].cost) then turn_to_page("train") press_button(i) return end
-      end
-      for i, other in ipairs(UNIT_ORDER) do
-        -- Rather another kind than nothing, once there is plenty.
-        if i > 1 and side.stock.food > 200 and can_pay(side, UNITS[other].cost) then turn_to_page("train") press_button(i) return end
+  for _, building in ipairs(trainers) do
+    if #building.queue < 2 and people < room and (not saving or threat) then
+      local own = BUILDINGS[building.kind].trains
+      local kind = Rival.find_answer(PLAYER, can) or "pikeman"
+      -- Rather another kind than nothing, once there is plenty.
+      for _, other in ipairs({ kind, table.unpack(own) }) do
+        local here = false
+        for _, one in ipairs(own) do here = here or one == other end
+        if here and can_pay(side, UNITS[other].cost) and (other == kind or side.stock.food > 200) then
+          for i, one in ipairs(UNIT_ORDER) do if one == other then turn_to_page("train") press_button(i) return end end
+        end
       end
     end
   end
-  local rival = Rival.count_people(RIVAL)
-  local rivals = how.looks and rival.musketeer + rival.pikeman + rival.cavalry or 0
+  local _, _, enemies = Rival.count_people(RIVAL)
+  local rivals = how.looks and #enemies or 0
   if attacking then
     if #soldiers <= max(how.wave * 0.35, rivals * 0.6) then
       attacking = false
@@ -242,7 +248,7 @@ local function record()
   if state.tick < next_minute * 60 * SECOND then return end
   local line, counts = {}, {}
   for team = PLAYER, RIVAL do
-    local count, settlers = Rival.count_people(team)
+    local count, settlers, soldiers = Rival.count_people(team)
     local idle, side = 0, state.sides[team]
     for _, settler in ipairs(settlers) do if settler.order == "idle" then idle = idle + 1 end end
     local people, room = population(team)
@@ -251,9 +257,9 @@ local function record()
       if building.team == team and building.kind == "farm" then farms = farms + 1 end
     end
     farms_seen[team] = max(farms_seen[team], farms)
-    counts[#counts + 1] = count.settler + count.musketeer + count.pikeman + count.cavalry
-    line[#line + 1] = string.format("%dS (%d idle) %dM %dP %dC %d/%d town %d stock %d %d %d earned %d %s %d farms", count.settler, idle, count.musketeer,
-      count.pikeman, count.cavalry, people, room, floor(town_of(team).health), side.stock.food, side.stock.wood, side.stock.gold,
+    counts[#counts + 1] = #settlers + #soldiers
+    line[#line + 1] = string.format("%dS (%d idle) %dM %dP %dC %dR %d/%d town %d stock %d %d %d earned %d %s %d farms", count.settler, idle, count.musketeer,
+      count.pikeman, count.cavalry, count.ranger, people, room, floor(town_of(team).health), side.stock.food, side.stock.wood, side.stock.gold,
       Colony.worth(side.earned), side.charter or side.advancing and "advancing" or "landing", farms)
   end
   line[#line + 1] = "acted " .. acted .. " of " .. looked

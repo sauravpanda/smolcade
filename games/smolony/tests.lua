@@ -2,8 +2,8 @@
 local PLAYER, RIVAL = 1, 2
 -- Numbers of buttons. Those from 1 to 6 are on two pages, and IDLE is RETREAT while
 -- soldiers are selected.
-local SETTLER, MUSKETEER = 1, 2
-local HOUSE, BARRACKS, FARM, CHARTER = 1, 2, 3, 6
+local SETTLER, MUSKETEER, RANGER = 1, 2, 5
+local HOUSE, BARRACKS, FARM, FOUNDRY, BLOCKHOUSE, CHARTER = 1, 2, 3, 4, 5, 6
 local ARMY, IDLE, RETREAT, PAGE, SHIPMENT = 7, 8, 8, 9, 10
 local GROWERS, MILITIA = 2, 4 -- the wide buttons
 
@@ -256,38 +256,58 @@ test("the population cap counts units in training, and houses raise it to 22, or
   assert(side.stock.food == food and state.message:find("full"), state.message)
 end)
 
--- Six of each at the same distance, in open land. The side that starts left changes.
+-- Two armies of 900 goods each at the same distance, in open land. They march at each other.
+-- The side that starts left changes. An army is a list of kinds, which share the goods.
+local function price_of(kind)
+  local sum = 0
+  for _, amount in pairs(smolony.UNITS[kind].cost) do sum = sum + amount end
+  return sum
+end
+local function worth_of(team)
+  local sum = 0
+  for _, unit in ipairs(state.units) do
+    if unit.team == team and unit.kind ~= "settler" then sum = sum + price_of(unit.kind) end
+  end
+  return sum
+end
 local function battle(strong, weak)
   start()
   clear_field()
   for left = 1, 2 do
-    local teams = { left, 3 - left }
-    for side = 1, 2 do
-      local kind = side == 1 and strong or weak
-      for i = 1, 6 do
-        smolony.add_unit(teams[side], kind, (teams[side] == 1 and 550 or 650), 450 + i * 14)
+    for side, army in ipairs({ strong, weak }) do
+      local team, i = side == 1 and left or 3 - left, 0
+      local ahead = team == PLAYER and 1 or -1
+      for _, kind in ipairs(army) do
+        for _ = 1, math.floor(900 / #army / price_of(kind) + 0.5) do
+          i = i + 1
+          -- Those who shoot stand behind the others.
+          local x = 600 - ahead * ((smolony.UNITS[kind].range > 20 and 106 or 80) + i % 2 * 13)
+          local unit = smolony.add_unit(team, kind, x, 440 + i // 2 * 14)
+          unit.order, unit.target, unit.pace = "attack", smolony.town_of(3 - team).id, smolony.UNITS[kind].speed
+        end
       end
     end
-    for _, unit in ipairs(state.units) do
-      if unit.kind ~= "settler" then
-        unit.order = "attack"
-        unit.target = smolony.town_of(3 - unit.team).id
-        unit.pace = smolony.UNITS[unit.kind].speed
-      end
-    end
-    for _ = 1, 60 do
+    for _ = 1, 120 do
       step(30)
-      if #own(strong, teams[1]) == 0 or #own(weak, teams[2]) == 0 then break end
+      if worth_of(PLAYER) == 0 or worth_of(RIVAL) == 0 then break end
     end
-    assert(#own(weak, teams[2]) == 0, weak .. " left: " .. #own(weak, teams[2]))
-    assert(#own(strong, teams[1]) >= 2, strong .. " left: " .. #own(strong, teams[1]))
+    local kept, others = worth_of(left), worth_of(3 - left)
+    assert(others == 0 and kept > 0, table.concat(weak, " and ") .. " kept goods for " .. others .. ", " .. table.concat(strong, " and ") .. " for " .. kept)
     clear_soldiers()
   end
 end
 
-test("pikemen beat cavalry", function() battle("pikeman", "cavalry") end)
-test("cavalry beat musketeers", function() battle("cavalry", "musketeer") end)
-test("musketeers beat pikemen", function() battle("musketeer", "pikeman") end)
+for _, pair in ipairs({
+  { "pikeman", "cavalry" }, { "cavalry", "musketeer" }, { "musketeer", "pikeman" },
+  { "ranger", "musketeer" }, { "cavalry", "ranger" }, { "pikeman", "ranger" },
+}) do
+  test(pair[1] .. " beats " .. pair[2] .. ", for the same goods", function() battle({ pair[1] }, { pair[2] }) end)
+end
+test("rangers behind pikemen beat musketeers with cavalry, but not musketeers with pikemen", function()
+  battle({ "ranger", "pikeman" }, { "musketeer", "cavalry" })
+  state.phase = "title"
+  battle({ "musketeer", "pikeman" }, { "ranger", "pikeman" })
+end)
 
 test("a full bar offers three cards, and goods arrive by ship", function()
   start()
@@ -469,7 +489,7 @@ test("the rival pays the same prices and obeys the same limits", function()
     sources[other.id] = { kind = other.kind, full = other.full }
   end
   local shipped = { food = 0, wood = 0, gold = 0 }
-  local free, cards = { settler = 5, musketeer = 0, pikeman = 0, cavalry = 0 }, 0
+  local free, cards = { settler = 5, musketeer = 0, pikeman = 0, cavalry = 0, ranger = 0 }, 0
   local queued
   local function pay_for(cost, sign)
     for good, amount in pairs(cost or {}) do paid[good] = paid[good] + sign * amount end
@@ -733,7 +753,7 @@ test("a colony becomes a Township for its price, and trains no settlers meanwhil
   assert(not state.choosing, "there is one charter for each colony")
 end)
 
-test("growers gather 20% faster, and militia have 8% more health", function()
+test("growers gather 20% faster, and militia have 10% more health", function()
   local gathered = {}
   for run = 1, 2 do
     start()
@@ -756,8 +776,8 @@ test("growers gather 20% faster, and militia have 8% more health", function()
   build_button(CHARTER)
   button(MILITIA)
   step(45 * 60)
-  assert(math.abs(old.health - 64.8) < 0.01, old.health)
-  assert(math.abs(smolony.add_unit(PLAYER, "pikeman", 600, 500).health - 129.6) < 0.01)
+  assert(math.abs(old.health - 66) < 0.01, old.health)
+  assert(math.abs(smolony.add_unit(PLAYER, "pikeman", 600, 500).health - 132) < 0.01)
   assert(smolony.add_unit(PLAYER, "settler", 600, 500).health == 60)
   assert(smolony.add_unit(RIVAL, "pikeman", 700, 500).health == 120)
 end)
@@ -1024,8 +1044,8 @@ end
 test("units behind any building are shown in front of it, and a tap there selects them", function()
   start()
   clear_field()
-  for i, kind in ipairs({ "house", "barracks", "farm", "town" }) do
-    local building = kind == "town" and smolony.town_of(PLAYER) or smolony.add_building(PLAYER, kind, 40 + i * 14, 50, true)
+  for i, kind in ipairs({ "house", "barracks", "farm", "foundry", "blockhouse", "town" }) do
+    local building = kind == "town" and smolony.town_of(PLAYER) or smolony.add_building(PLAYER, kind, 32 + i * 9, 50, true)
     local signs = 0
     for dx = -30, 30, 15 do
       local unit = smolony.add_unit(PLAYER, "pikeman", building.x + dx, building.y - building.rows * 5 - 6)
@@ -1039,7 +1059,8 @@ test("units behind any building are shown in front of it, and a tap there select
       step(2)
       assert(not has_sign(unit), "its sign goes with it")
     end
-    assert(signs > 0, "nobody was hidden by a " .. kind)
+    -- A foundry is so low that whoever stands behind it can be seen.
+    assert(signs > 0 or kind == "foundry", "nobody was hidden by a " .. kind)
   end
 end)
 
@@ -1051,4 +1072,149 @@ test("only the newest of the fallen stay, and not for long", function()
   assert(#state.remains == 10, #state.remains)
   step(240)
   assert(#state.remains == 0, #state.remains)
+end)
+
+-- ---- The foundry, the ranger and the blockhouse
+
+local function title(i) return entities["u_title" .. i].text end
+local function note(i) return entities["u_note" .. i].text .. " " .. entities["u_more" .. i].text end
+local function is_dark(i) return entities["h_button" .. i].frame == 2 end
+
+test("what needs a Township is dark, says so and costs nothing before", function()
+  start()
+  local side = state.sides[PLAYER]
+  give_goods(1000, 1000, 1000)
+  step(6)
+  assert(title(RANGER) == "RANGER" and note(RANGER) == "needs a Township" and is_dark(RANGER), note(RANGER))
+  assert(note(MUSKETEER) == "needs a barracks" and is_dark(MUSKETEER), note(MUSKETEER))
+  train_button(RANGER)
+  assert(state.message:find("foundry") and state.message:find("Township"), state.message)
+  for i, name in pairs({ [FARM] = "farm", [FOUNDRY] = "foundry", [BLOCKHOUSE] = "blockhouse" }) do
+    build_button(i)
+    assert(title(i) == name:upper() and note(i) == "needs a Township" and is_dark(i), title(i) .. note(i))
+    assert(not state.placing and state.message:find(name) and state.message:find("Township"), state.message)
+  end
+  assert(side.stock.wood == 1000 and side.stock.gold == 1000 and #state.buildings == 2)
+  side.charter = "growers"
+  step(6)
+  assert(note(FOUNDRY) == "150 wood  " and not is_dark(FOUNDRY), note(FOUNDRY))
+  assert(note(BLOCKHOUSE) == "100 wood 50 gold" and not is_dark(BLOCKHOUSE), note(BLOCKHOUSE))
+  button(PAGE)
+  assert(note(RANGER) == "needs a foundry" and is_dark(RANGER), note(RANGER))
+end)
+
+test("a foundry built by touch trains rangers for their price", function()
+  start()
+  clear_field()
+  local side = state.sides[PLAYER]
+  side.charter = "growers"
+  give_goods(0, 150, 0)
+  build_button(FOUNDRY)
+  press(open_place("foundry"))
+  assert(side.stock.wood == 0 and state.page == "train")
+  step(3000)
+  assert(event_count("built foundry") == 1)
+  local food, wood = side.stock.food, side.stock.wood
+  give_goods(40, 50, 0)
+  train_button(RANGER)
+  assert(side.stock.food == 0 and side.stock.wood == 0 and title(RANGER) == "RANGER +1", title(RANGER))
+  step(22 * 60 - 30)
+  assert(#own("ranger") == 0)
+  step(60)
+  assert(#own("ranger") == 1 and side.made.ranger == 1 and side.made.foundry == 1)
+  button(ARMY)
+  assert(#state.selected == 1 and entities.u_message.text:find("1 ranger"), entities.u_message.text)
+end)
+
+test("a colony may have 2 blockhouses, and one more when it loses one", function()
+  start()
+  clear_field()
+  local side = state.sides[PLAYER]
+  side.charter = "growers"
+  give_goods(0, 1000, 1000)
+  for i = 1, 2 do
+    build_button(BLOCKHOUSE)
+    press(open_place("blockhouse"))
+    assert(side.stock.wood == 1000 - i * 100 and side.stock.gold == 1000 - i * 50, "built " .. i)
+  end
+  build_button(BLOCKHOUSE)
+  assert(not state.placing and state.message == "You have 2 blockhouses, the most there can be.", state.message)
+  state.buildings[#state.buildings].health = 0
+  state.anyone_died = true
+  step(1)
+  button(BLOCKHOUSE)
+  assert(state.placing == "blockhouse")
+end)
+
+-- Sends soldiers against a blockhouse of the rival. Returns how many fell, and if it stands.
+local function storm(kind, count)
+  start()
+  clear_field()
+  local tower = smolony.add_building(RIVAL, "blockhouse", 60, 50, true)
+  for i = 1, count do
+    local unit = smolony.add_unit(PLAYER, kind, 430, 440 + i * 14)
+    unit.order, unit.target, unit.pace = "attack", tower.id, 1
+  end
+  for _ = 1, 200 do
+    if not smolony.thing(tower.id) or #own(kind) == 0 then break end
+    step(30)
+  end
+  local result = count - #own(kind)
+  local stands = smolony.thing(tower.id) ~= nil
+  state.phase = "title"
+  return result, stands
+end
+
+test("before 9:00 one blockhouse takes 2 to 4 of 8 musketeers with it, but at most 1 of 8 pikemen", function()
+  local lost, stands = storm("musketeer", 8)
+  assert(not stands and lost >= 2 and lost <= 4, lost .. " musketeers fell")
+  lost, stands = storm("pikeman", 8)
+  assert(not stands and lost <= 1, lost .. " pikemen fell")
+  lost, stands = storm("musketeer", 2)
+  assert(stands and lost == 2, "two are too few")
+end)
+
+test("a blockhouse shoots 10 a second as far as 132, only once it is ready", function()
+  start()
+  clear_field()
+  local tower = smolony.add_building(PLAYER, "blockhouse", 60, 50, false)
+  local foe = add_threat("settler", tower.x + 130, tower.y)
+  foe.x, foe.y = tower.x + 130, tower.y
+  step(300)
+  assert(foe.health == 1000000)
+  tower.done = true
+  step(600)
+  local lost = 1000000 - foe.health
+  assert(lost >= 80 and lost <= 100, lost)
+  foe.x = tower.x + 134
+  local before = foe.health
+  step(120)
+  assert(foe.health == before)
+end)
+
+test("nobody who shoots reaches a blockhouse from out of its range", function()
+  local rule = smolony.BUILDINGS.blockhouse
+  for kind, unit in pairs(smolony.UNITS) do
+    assert(unit.range + rule.columns * 5 < rule.gun.range, kind)
+  end
+end)
+
+test("after an attack the rival builds a blockhouse on that side, at its price", function()
+  start(true)
+  local side, town = state.sides[RIVAL], smolony.town_of(RIVAL)
+  side.charter = "growers"
+  for good in pairs(side.stock) do side.stock[good] = 1000 end
+  step(1200)
+  assert(not side.made.blockhouse)
+  -- Attacked from below.
+  side.alarms, side.struck_x, side.struck_y = 2, town.x, town.y + 200
+  local tower
+  for _ = 1, 300 do
+    if not tower then step(20) end
+    for _, building in ipairs(state.buildings) do if building.kind == "blockhouse" then tower = building end end
+  end
+  assert(tower and tower.team == RIVAL and tower.y > town.y + 20, tower and tower.y - town.y)
+  for _, unit in ipairs(own("settler", RIVAL)) do assert(unit.health > 0) end
+  step(3000)
+  assert(side.made.blockhouse == 1)
 end)

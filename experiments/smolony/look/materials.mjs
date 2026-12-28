@@ -149,6 +149,8 @@ export const roof = shingled("#8f9d92", 1.7, 1.75, 0.3, 0.1, 0.6);
 export const shakes = shingled("#94714d", 1.9, 1.4, 0.34);
 
 export const dark = plain("#1b140e");
+// The fire in a furnace.
+export const ember = (out, p) => { put(out, hex("#ff8a2a"), 0.8 + 0.5 * noise(p[0] * 1.2, p[1], p[2] * 1.2)); mix(out, hex("#ffe08a"), smooth(0.45, 0.8, noise(p[0] * 0.9 + 4, 2, p[2] * 0.9))); return -1; };
 export const glass = (out, p, n, w, o) => {
   put(out, hex("#40586c"), 0.8 + 0.6 * smooth(-1, 1, (p[2] + p[0]) / (o.size[2] + o.size[0])));
   if (Math.abs(p[0]) < 0.13 || Math.abs(p[2]) < 0.13) put(out, hex("#efe6cf"));

@@ -69,6 +69,7 @@ local function finish_building(building)
   hide_bar(building, "work")
   add_points(building.team, floor(worth(BUILDINGS[building.kind].cost) * BUILD_POINTS))
   tell(building.team, "The " .. BUILDINGS[building.kind].name .. " is ready.")
+  Colony.count_made(building.team, building.kind)
   emit("built " .. building.kind)
 end
 
