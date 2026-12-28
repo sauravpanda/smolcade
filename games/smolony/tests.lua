@@ -878,6 +878,38 @@ test("growers gather 20% faster, and militia have 10% more health", function()
   assert(smolony.add_unit(RIVAL, "pikeman", 700, 500).health == 120)
 end)
 
+test("idle soldiers at home answer an attack on the other side of their town, and go back after it", function()
+  for _, team in ipairs({ PLAYER, RIVAL }) do -- the same rule for both
+    start()
+    local town, front = smolony.town_of(team), team == PLAYER and 1 or -1
+    for _, settler in ipairs(own("settler", team)) do settler.health = 0 end
+    state.anyone_died = true
+    step(1)
+    local house
+    for row = town.row - 12, town.row + 14 do
+      for column = town.column + front * 12, town.column + front * 20, front do
+        if not house and smolony.can_place("house", column, row) then house = smolony.add_building(team, "house", column, row, true) end
+      end
+    end
+    local guards = {}
+    for i = 1, 5 do guards[i] = smolony.add_unit(team, "pikeman", town.x - front * 80, town.y - 40 + i * 14) end
+    local far = smolony.add_unit(team, "pikeman", 600, team == PLAYER and 40 or 960)
+    step(60)
+    local raider = smolony.add_unit(3 - team, "musketeer", house.x + front * 70, house.y)
+    raider.order, raider.target, raider.pace = "attack", house.id, 1
+    for _ = 1, 60 do if raider.health <= 0 then break end step(30) end
+    assert(raider.health <= 0, "nobody helped")
+    assert(house.health > 0 and far.foe == nil, "one who stands far away was called")
+    step(900)
+    for _, guard in ipairs(guards) do
+      if guard.health > 0 then
+        assert((guard.x - guard.post_x) ^ 2 + (guard.y - guard.post_y) ^ 2 < 50 ^ 2, "a guard did not go back")
+      end
+    end
+    state.phase = "title"
+  end
+end)
+
 test("a farm feeds three settlers for ever, and there are three farms at most", function()
   start()
   local side = state.sides[PLAYER]

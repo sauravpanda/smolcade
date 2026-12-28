@@ -143,6 +143,19 @@ local function find_foe(unit)
   return best
 end
 
+-- Whoever stands idle within GUARDS of the town center answers an attack on settlers or
+-- buildings, as long as the attacker is within DEFENDED of it.
+local GUARDS, DEFENDED, REMEMBERED = 300, 380, 5 * SECOND
+local function find_raider(unit)
+  local side = state.sides[unit.team]
+  if not side.raided or state.tick - side.raided > REMEMBERED then return end
+  local town, raider = town_of(unit.team), thing_by_id[side.raider]
+  if not town or not raider or raider.covered then return end
+  if (unit.post_x - town.x) ^ 2 + (unit.post_y - town.y) ^ 2 > GUARDS * GUARDS
+    or distance_between(raider, town) > DEFENDED then return end
+  return raider
+end
+
 -- Who took cover cannot be attacked.
 local function in_the_open(id)
   local thing = id and thing_by_id[id]
@@ -162,8 +175,10 @@ local function fight(unit)
     elseif not foe or foe.columns or distance_between(unit, foe) > rule.range then
       foe = find_foe(unit)
     end
-    if foe and unit.order == "idle"
-      and (foe.x - unit.post_x) ^ 2 + (foe.y - unit.post_y) ^ 2 > LEASH * LEASH then foe = nil end
+    if unit.order == "idle" then
+      if foe and (foe.x - unit.post_x) ^ 2 + (foe.y - unit.post_y) ^ 2 > LEASH * LEASH then foe = nil end
+      foe = foe or find_raider(unit)
+    end
     unit.foe = foe and foe.id
   end
   foe = foe or ordered

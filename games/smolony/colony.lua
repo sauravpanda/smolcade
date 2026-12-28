@@ -210,7 +210,10 @@ local function hurt(thing, damage, sender)
   show_health(thing, thing.columns and rule.health or full_health(thing.team, thing.kind))
   local side = state.sides[thing.team]
   local peaceful = thing.columns or thing.kind == "settler"
-  if peaceful then side.struck_x, side.struck_y = sender.x, sender.y end
+  if peaceful then
+    side.struck_x, side.struck_y = sender.x, sender.y
+    if not sender.columns then side.raider, side.raided = sender.id, state.tick end
+  end
   -- The town center has an alarm of its own, which no other one holds back.
   if thing.kind == "town" and state.tick >= (side.next_town_alarm or 0) then
     side.next_town_alarm, side.next_alarm, side.alarms = state.tick + 10 * SECOND, state.tick + 10 * SECOND, side.alarms + 1
