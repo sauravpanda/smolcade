@@ -947,6 +947,21 @@ test("idle soldiers at home answer an attack on the other side of their town, an
   end
 end)
 
+test("a message says once that the berries near home run out, and what to do", function()
+  start()
+  local town, home = smolony.town_of(PLAYER), {}
+  for _, other in ipairs(state.nodes) do
+    if other.kind == "food" and math.sqrt((other.x - town.x) ^ 2 + (other.y - town.y) ^ 2) < 240 then home[#home + 1] = other end
+  end
+  assert(#home >= 3 and home[1].amount == 600)
+  for i, bush in ipairs(home) do bush.amount = i == 1 and 401 or 1 end
+  local settler = own("settler")[1]
+  settler.order, settler.job, settler.target = "gather", "food", home[1].id
+  for i = 2, #home do smolony.remove_node(home[i]) end
+  for _ = 1, 100 do if state.sides[PLAYER].food_is_low then break end step(60) end
+  assert(home[1].amount == 380 and state.message:find("berries near your town run out. Farms need a Township"), state.message)
+end)
+
 test("a farm feeds three settlers for ever, and there are three farms at most", function()
   start()
   local side = state.sides[PLAYER]

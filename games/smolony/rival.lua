@@ -39,7 +39,7 @@ local GUARD = 0.25
 local PEACE = 4 * 60 * SECOND  -- it does not attack before this
 local CHARTER_AT = { settlers = 10, soldiers = 5 }
 local OVERWHELMING = 1.5       -- with this many times the enemy's soldiers it attacks at once
-local NEAR_HOME = 240          -- resources within this are at home
+local NEAR_HOME = Rules.HOME_FOOD.near -- resources within this are at home
 
 -- It builds a blockhouse after this many alarms, or after it lost a building, and another
 -- after twice as much. There is one alarm in 10 seconds while its settlers or buildings are

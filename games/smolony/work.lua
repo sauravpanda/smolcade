@@ -42,6 +42,18 @@ local function find_source(unit, kind, x, y)
   return distance_between(farm, { x = x, y = y }) < distance_between(node, { x = x, y = y }) and farm or node
 end
 
+-- Says once that the berries near home run out, and what to do.
+local function watch_food(team)
+  local side, town, left = state.sides[team], town_of(team), 0
+  if side.food_is_low or not town then return end
+  for _, node in ipairs(state.nodes) do
+    if node.kind == "food" and distance_between(node, town) < Rules.HOME_FOOD.near then left = left + node.amount end
+  end
+  if left >= Rules.HOME_FOOD.low then return end
+  side.food_is_low = true
+  tell(team, "The berries near your town run out. " .. (side.charter and "Tap BUILD, then FARM." or "Farms need a Township: tap BUILD, then CHARTER."))
+end
+
 local function gather(unit)
   local node = thing_by_id[unit.target]
   if not node then
@@ -58,6 +70,7 @@ local function gather(unit)
   add_points(unit.team, 1)
   if node.team then node.made = (node.made or 0) + 1 return end
   node.amount = node.amount - 1
+  if node.kind == "food" and node.amount % 20 == 0 then watch_food(unit.team) end
   if node.amount == 0 then
     remove_node(node)
     emit("used up")

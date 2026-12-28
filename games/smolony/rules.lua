@@ -92,10 +92,12 @@ local CHARTER_ORDER = { "growers", "militia" }
 
 -- `pace` is how long a settler takes for one piece. Resources away from the towns hold `far`.
 local NODES = {
-  food = { name = "berries", pace = 110, amount = 450, far = 1400 },
+  food = { name = "berries", pace = 110, amount = 600, far = 1400 },
   wood = { name = "trees", pace = 110, amount = 700, far = 1400 },
   gold = { name = "gold", pace = 130, amount = 700, far = 1400 },
 }
+-- When the berries within `near` of the town center fall below `low`, a message says what to do.
+local HOME_FOOD = { near = 240, low = 400 }
 local SINGLE_TREE = 120 -- the wood in a tree that stands alone
 local FORAGE_EVERY = 2 * SECOND -- each town center finds one food this often, so nobody is stuck for ever
 
@@ -131,7 +133,7 @@ return {
   UNITS = UNITS, UNIT_ORDER = UNIT_ORDER, SOLDIERS = SOLDIERS, BUILDINGS = BUILDINGS,
   LONGEST_QUEUE = LONGEST_QUEUE, REPAIR = REPAIR, EARLY_SHARE = EARLY_SHARE, SIEGE_TIME = SIEGE_TIME,
   SIEGE_GROWTH = SIEGE_GROWTH, SIEGE_WARNING = SIEGE_WARNING, TOWN_LASTS = TOWN_LASTS, COVER = COVER, GIVE_UP = GIVE_UP, TOWNSHIP = TOWNSHIP, CHARTERS = CHARTERS,
-  CHARTER_ORDER = CHARTER_ORDER, NODES = NODES, SINGLE_TREE = SINGLE_TREE, FORAGE_EVERY = FORAGE_EVERY,
+  CHARTER_ORDER = CHARTER_ORDER, NODES = NODES, SINGLE_TREE = SINGLE_TREE, HOME_FOOD = HOME_FOOD, FORAGE_EVERY = FORAGE_EVERY,
   BUILD_POINTS = BUILD_POINTS, FIGHT_POINTS = FIGHT_POINTS, FIRST_SHIPMENT = FIRST_SHIPMENT,
   NEXT_SHIPMENT = NEXT_SHIPMENT, SHIP_TIME = SHIP_TIME, CARDS = CARDS, TEAM_COLORS = TEAM_COLORS,
   BAR_TOP = BAR_TOP, BAR = BAR, BUTTON_W = BUTTON_W, BUTTON_H = BUTTON_H, BUTTON_Y = BUTTON_Y,
