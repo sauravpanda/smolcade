@@ -8,6 +8,8 @@ This scene stays, to look at every picture and action in one place.
 ![A battle](shots/battle.jpg)
 ![All of a large random map](shots/map.jpg)
 
+![Foundries, blockhouses and rangers in the game](shots/foundry.jpg)
+
 More: [a ford on that map](shots/ford.jpg), [people](shots/people.jpg), [buildings and their stages](shots/buildings.jpg), [river](shots/river.jpg),
 [buttons](shots/buttons.jpg), [closest zoom on a sharp screen](shots/close.jpg),
 and [both colors, enlarged](shots/colors.jpg).
@@ -38,10 +40,11 @@ Node 25, with 8 and with 5 threads.
 | Musketeer | walk, shoot, fall |
 | Pikeman | walk, stab, fall |
 | Cavalry | walk, strike, fall |
-| Buildings | town center, house, barracks, farm: started, half built, done, damaged, ruin. The town center is never built, so it has the last three |
+| Ranger | walk, kneel and shoot, fall |
+| Buildings | town center, house, barracks, farm, foundry, blockhouse: started, half built, done, damaged, ruin. The town center is never built, so it has the last three |
 | On buildings | flags, mill sails, chimney smoke, fire, black smoke |
 | Land | grass, paths, river, trees, woods, berries, gold, rocks of 2 to 4 by 2 to 5 cells, and small things such as a well, carts and fences |
-| Screen | 16 icons, 4 goods, buttons, bars, paper, rings, places to build, cover |
+| Screen | 19 icons, 4 goods, buttons, bars, paper, rings, places to build, cover |
 
 All people and their actions are drawn in 8 directions. The list was checked against `games/smolony` on main
 and against the first step of the deeper rules (`feat/smolony-charter`, not merged).
@@ -103,9 +106,9 @@ land.start({
 
 | | |
 |---|---|
-| Pictures | 215 sprites, 995 frames |
-| In memory | 92 MB for both colonies (the target was about 90) |
-| To load | 14.3 MB (the target was 16) |
+| Pictures | 244 sprites, 1168 frames |
+| In memory | 107 MB for both colonies (the target was about 90, and it was 92 before the ranger, foundry and blockhouse) |
+| To load | 16.0 MB (the target was 16, and it was 14.3 before) |
 | Largest image | 4096 by 1053 |
 | Entities in the sample | 477 at most, of 1000 allowed (948 before still pictures were placed) |
 | Large map, 1600 by 1440 | Land and buildings: 202 entities, at most 211 on 40 maps. With up to 283 people, and smoke: at most 567 |
@@ -115,8 +118,8 @@ land.start({
 | Drawing | About 4 ms at 1280 pixels wide, 7 ms at 2560. The 1.3 and 3.4 ms given here before were wrong: the pictures had not arrived yet |
 | Speed | 60 fps in headless Chromium on an M1 Max with its graphics chip (Metal), at 1280, 2560 and 3840 pixels wide. The slowest of 600 frames took 16.8 ms, on the large map too |
 
-`settlers.png` is 1280 by 3477 and 2.0 MB, `soldiers.png` 3328 by 3079 and 4.4 MB, `buildings.png` 2304 by 1414 and
-2.1 MB, `land.png` 4096 by 1053 and 5.3 MB, and `screen.png` 1536 by 554 and 0.5 MB.
+`settlers.png` is 1280 by 3477 and 2.0 MB, `soldiers.png` 3968 by 3282 and 5.5 MB, `buildings.png` 2176 by 1944 and
+2.8 MB, `land.png` 4096 by 1053 and 5.3 MB, and `screen.png` 1536 by 554 and 0.5 MB.
 
 **Not tested:** the real game with this land, phones, Safari, Firefox, computers without a graphics chip, and the art program on other systems.
 

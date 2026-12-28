@@ -40,7 +40,7 @@ local run_shipments = Shipments.run_shipments
 local function new_side()
   local side = {
     stock = {}, earned = {}, spent = {}, points = 0, shipments = 0, arrivals = {},
-    next_alarm = 0, brain = Rival.new_brain(),
+    next_alarm = 0, alarms = 0, buildings_lost = 0, repaired = 0, made = {}, brain = Rival.new_brain(),
   }
   for _, good in ipairs(GOODS) do
     side.stock[good], side.earned[good], side.spent[good] = START[good], START[good], 0
@@ -94,7 +94,17 @@ local function who_gives_up()
   if state.tick - state.hopeless.since >= GIVE_UP.time then return few end
 end
 
-local function finish(winner, gave_up)
+-- Whose town center has more health left when the time is up, and then who has more people.
+-- The player wins if even these are the same. Also says what decided.
+local function who_is_ahead()
+  local own, other, why = town_of(PLAYER).health, town_of(RIVAL).health, "town center has more health left"
+  if own == other then own, other, why = population(PLAYER), population(RIVAL), "colony has more people" end
+  if own == other then return PLAYER, "colony held out" end
+  return own > other and PLAYER or RIVAL, why
+end
+
+-- `time_up` is what decided, if the time is up.
+local function finish(winner, gave_up, time_up)
   state.phase, state.winner, state.wait = "over", winner, SECOND
   state.choosing, state.placing, state.boxing, state.press, state.hopeless = nil, nil, nil, nil, nil
   Screen.hide_drag()
@@ -103,6 +113,12 @@ local function finish(winner, gave_up)
   local time = Screen.clock()
   emit(winner == PLAYER and "win" or "lose")
   if gave_up then emit("give up") end
+  if time_up then
+    emit("time up")
+    local won = winner == PLAYER
+    return Screen.show_words(won and "VICTORY" or "DEFEAT", "Time is up after " .. time .. ", and "
+      .. (won and "your " or "the rival's ") .. time_up .. ".", "Tap to play again.")
+  end
   if winner == PLAYER then
     Screen.show_words("VICTORY", (gave_up and "The rival gave up after " or "The rival town center fell after ") .. time .. ".", "Tap to play again.")
   else
@@ -118,16 +134,33 @@ local function run_match()
   View.draw_view()
   if input.pressed("a") then Screen.select_army() end
   if input.pressed("b") then Screen.select_idle() end
-  if state.tick == SIEGE_TIME then say("Settlers no longer take cover, and buildings now fall faster and faster.") end
+  if state.tick == SIEGE_TIME - Rules.SIEGE_WARNING then
+    say("In one minute the SIEGE begins: buildings fall faster and faster, and town centers wear down.")
+    state.message_until = state.tick + 8 * SECOND
+    emit("siege soon")
+  elseif state.tick == SIEGE_TIME then
+    say("The SIEGE has begun! Town centers wear down and cannot be repaired. Settlers take no more cover.")
+    state.message_until = state.tick + 8 * SECOND
+    emit("siege")
+  elseif state.tick == Rules.LAST_BATTLE then
+    say("The LAST BATTLE! Town centers no longer shoot, and the rival attacks with all it has.")
+    state.message_until = state.tick + 8 * SECOND
+    emit("last battle")
+  elseif state.tick == Rules.TIME_UP.time - Rules.TIME_UP.warning then
+    say("The match ends at 20:00. If both town centers still stand, the one with more health wins.")
+    state.message_until = state.tick + 8 * SECOND
+  end
   if state.rival_awake and state.tick % Rival.THINK_EVERY == 0 then Rival.think(RIVAL) end
   for _, building in ipairs(state.buildings) do run_building(building) end
+  Orders.keep_together()
   for _, unit in ipairs(state.units) do act(unit) end
   move_units(state.units)
   clear_old_shots()
   Looks.update_remains()
+  Colony.wear_towns()
   bury_the_dead()
   for _, unit in ipairs(state.units) do
-    local busy = not unit.covered and (unit.order == "gather" or unit.order == "build") and thing_by_id[unit.target]
+    local busy = not unit.covered and (unit.order == "gather" or unit.order == "build" or unit.order == "repair") and thing_by_id[unit.target]
     animate(unit, busy)
     if (state.tick + unit.id) % 8 == 0 then Looks.show_sign(unit) end
   end
@@ -136,6 +169,10 @@ local function run_match()
   if not town_of(RIVAL) then return finish(PLAYER) end
   local quitter = who_gives_up()
   if quitter then return finish(3 - quitter, true) end
+  if state.tick >= Rules.TIME_UP.time then
+    local winner, why = who_is_ahead()
+    return finish(winner, false, why)
+  end
   run_shipments(PLAYER)
   run_shipments(RIVAL)
   if state.tick >= state.mark_until and Screen.mark.visible then Screen.mark.visible = false end

@@ -7,8 +7,9 @@ local Land = require("land")
 local floor, max, min, sqrt = math.floor, math.max, math.min, math.sqrt
 local BUILDINGS, CARDS, CHARTERS, FIGHT_POINTS, GOODS, LANDING_PEOPLE =
   Rules.BUILDINGS, Rules.CARDS, Rules.CHARTERS, Rules.FIGHT_POINTS, Rules.GOODS, Rules.LANDING_PEOPLE
-local MOST_PEOPLE, PLAYER, RIVAL, SECOND, UNITS =
-  Rules.MOST_PEOPLE, Rules.PLAYER, Rules.RIVAL, Rules.SECOND, Rules.UNITS
+local MOST_PEOPLE, PLAYER, RIVAL, SECOND, TOWN_LASTS, UNITS =
+  Rules.MOST_PEOPLE, Rules.PLAYER, Rules.RIVAL, Rules.SECOND, Rules.TOWN_LASTS, Rules.UNITS
+local REPAIR = Rules.REPAIR
 local CELL, OPEN, SOLID, cell_center, open_cell_near =
   Map.CELL, Map.OPEN, Map.SOLID, Map.cell_center, Map.open_cell_near
 local set_ground, thing_by_id = Map.set_ground, Map.thing_by_id
@@ -38,6 +39,12 @@ local function worth(cost)
   local total = 0
   for _, good in ipairs(GOODS) do total = total + (cost[good] or 0) end
   return total
+end
+
+-- Counts what a colony trained and built, for whoever measures.
+local function count_made(team, kind)
+  local made = state.sides[team].made
+  made[kind] = (made[kind] or 0) + 1
 end
 
 -- What the charter multiplies: "gathering" or "health".
@@ -171,29 +178,103 @@ local function nearest(list, x, y, accept)
   return best
 end
 
+local function is_damaged(building)
+  if building.kind == "town" and state.tick >= Rules.SIEGE_TIME then return false end
+  return building.done and building.health > 0 and building.health < BUILDINGS[building.kind].health
+end
+
+-- Repairs a finished building a little for one wood. False if there is none.
+local function repair(building)
+  local side, full = state.sides[building.team], BUILDINGS[building.kind].health
+  if side.stock.wood < 1 then return false end
+  pay(side, { wood = 1 })
+  side.repaired = side.repaired + 1
+  building.health = min(full, building.health + REPAIR.health)
+  show_health(building, full)
+  if building.health == full then
+    Looks.hide_bar(building, "bar")
+    tell(building.team, "The " .. BUILDINGS[building.kind].name .. " is as good as new.")
+    emit("repaired")
+  end
+  return true
+end
+
+-- Does somebody build this building?
+local function has_builder(building)
+  for _, unit in ipairs(state.units) do
+    if unit.order == "build" and unit.target == building.id then return true end
+  end
+  return false
+end
+
 local function add_points(team, points)
   local side = state.sides[team]
   side.points = side.points + points
 end
 
--- `sender` is a unit or a town center.
+-- A town center can lose no more than its health in TOWN_LASTS.full seconds, and what it has when
+-- an attack begins no faster than in TOWN_LASTS.least. An attack is over after TOWN_LASTS.quiet
+-- without a hit. No more than three seconds' worth is lost at once, and `strain` is how much of
+-- these three is used up.
+local function spare_town(town, damage)
+  local quiet = state.tick - (town.struck or -TOWN_LASTS.quiet)
+  if quiet >= TOWN_LASTS.quiet then
+    town.gives = min(BUILDINGS.town.health / TOWN_LASTS.full, town.health / TOWN_LASTS.least)
+  end
+  local strain = max(0, (town.strain or 0) - quiet * town.gives / SECOND)
+  damage = min(damage, 3 * town.gives - strain)
+  town.strain, town.struck = strain + damage, state.tick
+  return damage
+end
+
+-- `sender` is a unit or a building with a gun. The colony remembers where the last attack
+-- on its settlers and buildings came from, and how often there were some.
 local function hurt(thing, damage, sender)
   if thing.health <= 0 or thing.covered then return end
+  if thing.kind == "town" then
+    damage = spare_town(thing, damage)
+    state.sides[thing.team].town_hit = state.tick -- for whoever measures
+  end
   thing.health = max(0, thing.health - damage)
   local rule = thing.columns and BUILDINGS[thing.kind] or UNITS[thing.kind]
   show_health(thing, thing.columns and rule.health or full_health(thing.team, thing.kind))
   local side = state.sides[thing.team]
-  if (thing.columns or thing.kind == "settler") and state.tick >= side.next_alarm then
-    side.next_alarm = state.tick + 10 * SECOND
+  local peaceful = thing.columns or thing.kind == "settler"
+  if thing.columns then thing.struck = state.tick end
+  if peaceful then
+    side.struck_x, side.struck_y = sender.x, sender.y
+    if not sender.columns then side.raider, side.raided = sender.id, state.tick end
+  end
+  -- The town center has an alarm of its own, which no other one holds back.
+  if thing.kind == "town" and state.tick >= (side.next_town_alarm or 0) then
+    side.next_town_alarm, side.next_alarm, side.alarms = state.tick + 10 * SECOND, state.tick + 10 * SECOND, side.alarms + 1
+    tell(thing.team, "Your TOWN CENTER is under attack! If it falls, you lose. Tap here to look.", thing)
+    emit("town alarm")
+  elseif peaceful and state.tick >= side.next_alarm then
+    side.next_alarm, side.alarms = state.tick + 10 * SECOND, side.alarms + 1
     tell(thing.team, "Your colony is under attack! Tap here to look.", thing)
   end
   if thing.health == 0 then
     state.anyone_died = true
+    if thing.columns then side.buildings_lost = side.buildings_lost + 1 end
     for team = PLAYER, RIVAL do add_points(team, floor(worth(rule.cost or {}) * FIGHT_POINTS)) end
     emit(thing.columns and "destroy" or "kill")
   elseif not thing.columns and not thing.foe and thing.kind ~= "settler" and thing.order ~= "retreat"
     and not sender.columns then
     thing.foe = sender.id
+  end
+end
+
+-- Once a second in the siege, but not on top of an attack.
+local function wear_towns()
+  if state.tick < Rules.SIEGE_TIME or state.tick % SECOND ~= 0 then return end
+  local full, wears = BUILDINGS.town.health, Rules.TOWN_WEARS
+  local rest = full * wears.rest
+  for _, town in ipairs({ town_of(PLAYER), town_of(RIVAL) }) do
+    if state.tick - (town.struck or 0) > SECOND and town.health > rest then
+      town.health = max(rest, town.health - full / wears.seconds)
+      show_health(town, full)
+    end
   end
 end
 
@@ -237,5 +318,5 @@ return {
   most_people = most_people, population = population, town_of = town_of, say = say, tell = tell,
   add_unit = add_unit, box_at = box_at, add_box = add_box, add_node = add_node,
   add_building = add_building, distance_between = distance_between, reach_to = reach_to, nearest = nearest,
-  add_points = add_points, hurt = hurt, bury_the_dead = bury_the_dead, remove_node = remove_node,
+  has_builder = has_builder, is_damaged = is_damaged, repair = repair, add_points = add_points, count_made = count_made, hurt = hurt, bury_the_dead = bury_the_dead, wear_towns = wear_towns, remove_node = remove_node,
 }

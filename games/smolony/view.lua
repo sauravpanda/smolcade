@@ -105,7 +105,7 @@ local function draw_small_map()
     e.x, e.y, e.w, e.h = SMALL_MAP.x + x * SCALE - w / 2, SMALL_MAP.y + y * SCALE - h / 2, w, h
     e.color, e.layer, e.visible = color, layer, true
   end
-  for _, node in ipairs(state.nodes) do dot(node.x, node.y, 2, 2, COLORS[node.kind], LAYER + 1) end
+  for _, node in ipairs(state.nodes) do if not node.single then dot(node.x, node.y, 2, 2, COLORS[node.kind], LAYER + 1) end end
   for _, building in ipairs(state.buildings) do
     local town = building.kind == "town"
     dot(building.x, building.y, town and 7 or 4, town and 5 or 3, TEAM_COLORS[building.team], LAYER + 2)

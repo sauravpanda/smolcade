@@ -71,7 +71,7 @@ function building({ size: [a, b, z, high], done, wall, spired, hits, marks, turn
   const all = done();
   const frames = [
     () => (early ? early(0) : started(a, b, z)), () => (early ? early(1) : halfway(a, b, z, high, wall, spired)), () => all,
-    () => [...damaged(all, hits), ...(spired ? [] : rafters(a, b, z, high)), ...extra], () => ruin(all, a, b, z, hits.map(([x, y, zz, r]) => [x * 1.1, y * 1.2, z * 0.5, r * 1.1])),
+    () => [...damaged(all, hits), ...(spired ? [] : rafters(a, b, z, high)), ...extra], () => ruin(all.filter((o) => o.m !== M.ember), a, b, z, hits.map(([x, y, zz, r]) => [x * 1.1, y * 1.2, z * 0.5, r * 1.1])),
   ];
   return { marks: { fire: hits.slice(0, 3).map(([x, y, zz]) => [x, y, zz]), ...marks }, turn, frames: (k) => placed(frames[k](), [0, 0], turn) };
 }
@@ -139,6 +139,46 @@ function barracksDone() {
   ];
 }
 
+// The foundry: a brick hall with a tall furnace, whose mouth glows, and a shed for the castings.
+const ingots = (x, y) => [[-1.6, 0], [1.6, 0], [0, 1.5]].map(([u, z]) => box([x + u, y, 0.8 + z], [1.35, 3, 0.7], M.iron, { round: 0.2 }));
+function foundryDone() {
+  const [a, b, z] = [17, 11, 15];
+  return [
+    box([0, 0, 0.9], [a + 0.8, b + 0.8, 0.9], M.stones), box([0, 0, z / 2], [a, b, z / 2], M.brick), box([0, 0, z - 0.5], [a + 0.5, b + 0.5, 0.6], M.white), ...roofed(a, b, z, 11, 2, M.roof, M.brick),
+    // An opening along the ridge lets the heat out.
+    box([4, 0, z + 11.6], [8, 2.6, 2.2], M.planks), gable([4, 0, z + 13.6], [9, 4.2, 2.8], M.roof, { shell: 0.8 }),
+    // The furnace in front of the left half.
+    box([-8.5, b + 3, 8], [6.4, 5, 8], M.stones), spire([-8.5, b + 3, 16], [6.4, 5, 7], M.stones), cone([-8.5, b + 3, 27], [3.7, 2.7, 13], M.brick), cone([-8.5, b + 3, 40.3], [3.3, 3.3, 0.8], M.stones), cone([-8.5, b + 3, 41.2], [1.9, 1.9, 0.2], M.dark),
+    box([-8.5, b + 7.7, 3.4], [3.6, 0.6, 3.4], M.dark), ball([-8.5, b + 7.7, 6.6], [3.6, 0.65, 2.6], M.dark), box([-8.5, b + 8.1, 2.8], [2.6, 0.4, 2.6], M.ember), ball([-8.5, b + 8.1, 5.4], [2.6, 0.4, 2.0], M.ember),
+    ...door(7.5, b, 3.4, 5.8), box([7.5, b + 2, 0.5], [5, 2, 0.5], M.stones), box([14, b + 0.5, 8.4], [1.7, 0.2, 4.2], M.banner), box([7.5, b + 0.5, 13.0], [4.6, 0.25, 1.1], M.darkCloth),
+    ...onEnd([...pane(-5.4, 0, 8, 1.7, 2.4), ...pane(5.4, 0, 8, 1.7, 2.4)], a, 1),
+    ...ingots(1.6, b + 7), rod([9, b + 8.5, 1.4], [17, b + 6.6, 1.9], 1.4, 1.0, M.iron), rod([16.4, b + 6.75, 1.85], [17.3, b + 6.55, 1.9], 1.25, 1.25, M.iron), ...barrel(-18.4, b + 1.5, 1.9),
+  ];
+}
+
+// The blockhouse: a tower of logs with a roofed platform, inside a ring of pointed logs.
+const RING = 12.5;
+const pales = (x1, y1, x2, y2, high) => { const n = Math.round(Math.hypot(x2 - x1, y2 - y1) / 1.95); return range(n + 1).flatMap((i) => { const x = x1 + ((x2 - x1) * i) / n, y = y1 + ((y2 - y1) * i) / n, h = high + 1.4 * hash(Math.round(x * 9), Math.round(y * 9), 41); return [rod([x, y, 0], [x, y, h], 1.06, 0.98, M.bark), cone([x, y, h + 1.2], [0.98, 0.08, 1.3], M.paleWood)]; }); };
+const stockade = (high) => [
+  ...pales(-RING, -RING, RING, -RING, high), ...pales(-RING, -RING, -RING, RING, high), ...pales(RING, -RING, RING, RING, high), ...pales(-RING, RING, -3.4, RING, high), ...pales(3.4, RING, RING, RING, high),
+  ...[-1, 1].flatMap((s) => [rod([s * 3.4, RING, 0], [s * 3.4, RING, high + 4], 1.3, 1.2, M.wood), rod([s * RING, RING + 1.1, high * 0.7], [s * 3.4, RING + 1.1, high * 0.7], 0.45, 0.45, M.wood)]),
+];
+function blockhouseDone() {
+  const t = 6.4, floor = 25;
+  return [
+    ...stockade(9), rod([-4.6, RING, 12.4], [4.6, RING, 12.4], 0.9, 0.9, M.wood),
+    box([0, -1.5, 1], [t + 0.8, t + 0.8, 1], M.stones), box([0, -1.5, floor / 2], [t, t, floor / 2], M.logs), ...[-1, 1].flatMap((s) => [-1, 1].flatMap((u) => range(11).map((i) => rod([s * t, -1.5 + u * (t + 1.5), 1.8 + i * 2.1], [s * t, -1.5 + u * t, 1.8 + i * 2.1], 0.85, 0.85, M.bark)))),
+    box([0, t - 1.3, 5.4], [2.1, 0.4, 4.4], M.dark), box([0, t - 1.2, 16.5], [2.4, 0.3, 4.6], M.banner),
+    // The platform with its rail, posts and roof.
+    box([0, -1.5, floor + 0.5], [t + 3, t + 3, 0.7], M.planks), ...[-1, 1].flatMap((s) => [box([0, -1.5 + s * (t + 2.6), floor + 3], [t + 2.8, 0.5, 2.1], M.planks), box([s * (t + 2.6), -1.5, floor + 3], [0.5, t + 2.8, 2.1], M.planks)]),
+    ...[-1, 1].flatMap((s) => [-1, 1].map((u) => rod([s * (t + 2), -1.5 + u * (t + 2), floor], [s * (t + 2), -1.5 + u * (t + 2), floor + 11], 0.75, 0.7, M.wood))), ...[-1, 1].flatMap((s) => [-1, 1].map((u) => rod([s * t, -1.5 + u * t, floor - 5], [s * (t + 2.8), -1.5 + u * (t + 2.8), floor], 0.55, 0.55, M.wood))),
+    spire([0, -1.5, floor + 10.6], [t + 4.6, t + 4.6, 9], M.roof, { shell: 1 }), ball([0, -1.5, floor + 20], 0.8, M.brass),
+    // A small cannon looks over the rail.
+    rod([1, 1, floor + 4.6], [2.4, t + 6.2, floor + 5.4], 1.2, 0.9, M.iron), rod([2.3, t + 5.8, floor + 5.35], [2.45, t + 6.6, floor + 5.45], 1.1, 1.1, M.iron),
+    ...barrel(-8.4, 7.6, 1.7), ...crate(8.4, 7.4, 1.6, 0.3),
+  ];
+}
+
 function millDone() {
   return [
     cone([0, 0, 1.2], [13.2, 13, 1.2], M.stones), cone([0, 0, 18], [11.8, 8.2, 17], M.tower), cone([0, 0, 35.2], [9, 9, 0.7], M.wood), cone([0, 0, 40.6], [8.8, 1.2, 5.4], M.roof), ball([0, 0, 46.4], 0.9, M.brass),
@@ -192,6 +232,11 @@ export const house = () => building({ size: [15, 10.5, 18, 14], done: houseDone,
 export const cabin = () => building({ size: [14, 9.5, 17, 13], done: cabinDone, wall: M.logs, turn: -TURN, hits: [[-5, 6, 23, 4.4], [8, 5, 24, 4], [12, 8.5, 8, 3]], marks: { smoke: [[-15.4, -2, 36]] } });
 export const town = () => building({ size: [31, 15, 25, 15], done: townDone, wall: M.brick, turn: TURN, hits: [[-18, 9, 33, 6], [18, 8, 34, 5.4], [5.5, 6, 49, 4], [-6, 24, 29, 4], [27, 14, 11, 4]], marks: { smoke: [[-23, -6, 46], [23, -6, 46]], flag: [[-20, 34, 0], [27, 34, 0]] } });
 export const barracks = () => building({ size: [15, 15, 24, 19], done: barracksDone, wall: M.stones, spired: true, turn: TURN, hits: [[-6, 11.5, 36, 5.2], [13, 1, 35, 4.6], [9, 17, 21, 3.8]], marks: { flag: [[-23, 20, 0]] } });
+export const foundry = () => building({ size: [17, 11, 15, 11], done: foundryDone, wall: M.brick, turn: TURN, hits: [[8, 6.5, 21, 5], [-9, -4, 23, 4.4], [15, 9, 8, 3.6], [-8, 16, 36, 3.4]], marks: { smoke: [[-8.5, 14, 42]] } });
+export const blockhouse = () => building({ size: [RING, RING, 14, 10], done: blockhouseDone, wall: M.logs, turn: TURN, hits: [[-3, 6, 38, 4.6], [6, 4, 19, 3.6], [10, 12.5, 6, 4.4]], marks: { flag: [[-13.5, 15.5, 0]], gun: [[2.4, 13, 30.4]] },
+  early: (k) => (k === 0
+    ? [box([0, -1.5, 1], [7.2, 7.2, 1], M.stones), ...pales(-RING, -RING, RING, -RING, 9), ...pales(-RING, -RING, -RING, -2, 9), ...range(5).map((i) => rod([RING, -10 + i * 5, 0], [RING, -10 + i * 5, 3 + i % 2], 0.6, 0.5, M.paleWood)), ...[-1, 1].flatMap((s) => [-1, 1].map((u) => beam([s * 6, -1.5 + u * 6, 1], [s * 6, -1.5 + u * 6, 12 + s * 2], 0.7))), ...placed(woodpile(-5, 0, 4, 3, 5), [2, RING + 5], 0.2), ...trestle(3, 6, 0.4)]
+    : [...stockade(9), box([0, -1.5, 1], [7.2, 7.2, 1], M.stones), box([0, -1.5, 7], [6.4, 6.4, 7], M.logs), box([0, -1.5, 14.1], [5.4, 5.4, 0.15], M.dark), ...[-1, 1].flatMap((s) => [-1, 1].map((u) => beam([s * 6, -1.5 + u * 6, 1], [s * 6, -1.5 + u * 6, 27], 0.7))), ...[20, 26].flatMap((z) => [-1, 1].flatMap((s) => [beam([-6, -1.5 + s * 6, z], [6, -1.5 + s * 6, z], 0.5), beam([s * 6, -7.5, z], [s * 6, 4.5, z], 0.5)])), ...ladder(1, 6.6, 15), ...planks(-3, RING + 6, 0.12, 3)]) });
 
 // A wall of pointed logs, `long` units to both sides.
 export const palisade = (long, turn) => placed([

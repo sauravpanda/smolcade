@@ -22,14 +22,15 @@ local ACTIONS = {
   settler_chop = { 9, 14, 5, 4, 16, 10, hit = 32 }, settler_mine = { 9, 14, 5, 4, 18, 12, hit = 32 },
   settler_build = { 8, 10, 4, 12, hit = 22 }, settler_forage = { 14, 12, 12, 16 }, settler_farm = { 12, 8, 14, 12, 10 },
   musketeer_fire = { 14, 30, 10, 18, 40, 40, hit = 44 }, pikeman_stab = { 14, 14, 5, 10, 18, hit = 31 },
+  ranger_fire = { 14, 34, 10, 18, 44, 44, hit = 48 },
   cavalry_strike = { 12, 14, 5, 10, 14, hit = 29 },
 }
 local FALL = { 6, 8, 8, 7, 180 }
-local ATTACK = { settler = "chop", musketeer = "fire", pikeman = "stab", cavalry = "strike" }
+local ATTACK = { settler = "chop", musketeer = "fire", ranger = "fire", pikeman = "stab", cavalry = "strike" }
 local WORK = { wood = "chop", gold = "mine", food = "forage" }
 local STANDING = 8       -- the picture after the 8 steps of a walk
 -- Steps for each pixel of the way, so that feet do not slide.
-local STEPS = { settler = 8 / 11.2, musketeer = 8 / 11.2, pikeman = 8 / 11.2, cavalry = 8 / 30 }
+local STEPS = { settler = 8 / 11.2, musketeer = 8 / 11.2, pikeman = 8 / 11.2, ranger = 8 / 11.2, cavalry = 8 / 30 }
 
 -- For each action and each of 8 directions the name of its sprite. And for each tick of an
 -- action its picture.
@@ -101,7 +102,7 @@ local function pose_of(unit, busy)
     local time = state.tick + unit.id * 7
     if time % 60 == 0 or not pose.busy then turn_to(unit, busy.x - unit.x, busy.y - unit.y) end
     pose.busy = true
-    local name = "settler_" .. (busy.node and WORK[busy.kind] or busy.done and "farm" or "build")
+    local name = "settler_" .. (busy.node and WORK[busy.kind] or busy.done and unit.order ~= "repair" and "farm" or "build")
     return name, pictures[name][time % #pictures[name] + 1]
   end
   pose.busy = nil
@@ -133,7 +134,10 @@ end
 
 -- The part of each building that hides who is behind it: left, top and right, from its middle.
 -- Of a farm it is the mill.
-local HIDES = { town = { -36, -42, 36 }, house = { -19, -24, 19 }, barracks = { -20, -34, 24 }, farm = { -35, -30, -13 } }
+local HIDES = {
+  town = { -36, -42, 36 }, house = { -19, -24, 19 }, barracks = { -20, -34, 24 }, farm = { -35, -30, -13 },
+  foundry = { -22, -20, 21 }, blockhouse = { -15, -34, 17 },
+}
 local function is_hidden(unit)
   local x, y = unit.x, unit.y - 8 -- the middle of the body
   for _, building in ipairs(state.buildings) do
@@ -201,11 +205,12 @@ local function show_for(ticks, frames, sprite, x, y, more)
   state.shots[#state.shots + 1] = { id = id, start = state.tick, stop = state.tick + ticks, frames = frames, first = more.frame or 0 }
 end
 
--- `to` is what the shot flies to. `from` is a musketeer or a town center.
+-- `to` is what the shot flies to. `from` is a unit or a building.
 local function show_shot(from, to)
   local x, y, layer
   if from.columns then
-    x, y, layer = from.x, from.y - 34, OVER_MAP
+    local gun = art[from.kind].gun or { { 0, -34 } }
+    x, y, layer = from.x + gun[1][1], from.y + gun[1][2], OVER_MAP
   else
     local way = poses[from.id].way
     local cx, cy = cos(way * pi / 4), sin(way * pi / 4)

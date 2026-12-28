@@ -11,7 +11,7 @@ do
   local groups, side = { {}, {} }, 1
   for i = 0, 29 do
     for g = 1, 2 do
-      groups[g][i + 1] = Colony.add_unit(Rules.PLAYER, Rules.UNIT_ORDER[i % 4 + 1], (g == 1 and 420 or 720) + i % 6 * 14, 460 + i // 6 * 14)
+      groups[g][i + 1] = Colony.add_unit(Rules.PLAYER, Rules.UNIT_ORDER[i % 5 + 1], (g == 1 and 420 or 720) + i % 6 * 14, 460 + i // 6 * 14)
     end
   end
   local real_update = update

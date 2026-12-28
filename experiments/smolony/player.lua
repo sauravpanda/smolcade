@@ -35,6 +35,7 @@ local attacking = false
 local next_balance = 0
 local looked, acted = 0, 0 -- how often it looked for something to do, and found it
 local at_random = random(2) == 1
+local ended = false
 local charter_at, farms_seen, next_minute = {}, { 0, 0 }, 1
 
 local function hold(what, ticks) gestures[#gestures + 1] = { what, ticks } end
@@ -63,7 +64,7 @@ local function find_on_map(gesture)
   end
   for i = #first, 1, -1 do table.insert(gestures, 1, first[i]) end
 end
-local HOUSE, BARRACKS, FARM, CHARTER = 1, 2, 3, 6 -- on the page for building
+local HOUSE, BARRACKS, FARM, FOUNDRY, BLOCKHOUSE, CHARTER = 1, 2, 3, 4, 5, 6 -- on the page for building
 local ARMY, RETREAT, PAGE, SHIP = 7, 8, 9, 10
 
 local function turn_to_page(page)
@@ -71,7 +72,8 @@ local function turn_to_page(page)
 end
 
 local function put_up(button, kind, town)
-  local column, row = Rival.find_place(kind, town)
+  local column, row
+  if kind == "blockhouse" then column, row = Rival.find_guard_place(PLAYER, town) else column, row = Rival.find_place(kind, town) end
   if not column then return false end
   local size = BUILDINGS[kind]
   turn_to_page("build")
@@ -95,7 +97,8 @@ local function decide()
   end
   local fighting = false
   for _, unit in ipairs(soldiers) do fighting = fighting or unit.foe ~= nil end
-  if threat and #soldiers > 0 and not fighting and not attacking then
+  local last = state.tick >= Rules.LAST_BATTLE -- then it attacks like the rival
+  if threat and #soldiers > 0 and not fighting and not attacking and not (last and #soldiers >= Rival.LAST_WAVE) then
     press_button(ARMY)
     tap_unit(threat)
     return
@@ -110,11 +113,15 @@ local function decide()
     press_button(choice * 2)
     return
   end
-  local barracks, unfinished = {}, nil
+  local barracks, trainers, can, unfinished = {}, {}, {}, nil
   for _, building in ipairs(state.buildings) do
     if building.team == PLAYER then
       if building.kind == "barracks" then barracks[#barracks + 1] = building end
-      if not building.done then unfinished = building end
+      if not building.done then unfinished = building
+      elseif building.kind ~= "town" then
+        for _, kind in ipairs(BUILDINGS[building.kind].trains) do can[kind] = true end
+        if #BUILDINGS[building.kind].trains > 0 then trainers[#trainers + 1] = building end
+      end
     end
   end
   for _, settler in ipairs(settlers) do
@@ -147,6 +154,13 @@ local function decide()
       tap_map(unfinished)
       return
     end
+  end
+  local damaged = Rival.find_damaged(PLAYER, settlers)
+  local mender = damaged and nearest(settlers, damaged.x, damaged.y, function(s) return s.order ~= "build" end)
+  if mender then
+    tap_unit(mender)
+    tap_map(damaged)
+    return
   end
   local picker, farm = Rival.far_picker(settlers, town)
   if picker then
@@ -187,6 +201,9 @@ local function decide()
       and can_pay(side, BUILDINGS.barracks.cost) and put_up(BARRACKS, "barracks", town) then return end
     if room - people <= 2 and room < most_people(PLAYER) and can_pay(side, BUILDINGS.house.cost)
       and put_up(HOUSE, "house", town) then return end
+    if Rival.needs_blockhouse(PLAYER) and can_pay(side, BUILDINGS.blockhouse.cost) and put_up(BLOCKHOUSE, "blockhouse", town) then return end
+    if side.charter and Rival.count_buildings(PLAYER, "foundry") == 0 and can_pay(side, BUILDINGS.foundry.cost)
+      and put_up(FOUNDRY, "foundry", town) then return end
     if Rival.needs_farm(PLAYER, town) and can_pay(side, BUILDINGS.farm.cost) and put_up(FARM, "farm", town) then return end
   end
   if people < room and #town.queue < 2 and count.settler < 13 and not saving and not side.advancing
@@ -195,26 +212,24 @@ local function decide()
     press_button(1)
     return
   end
-  for _, building in ipairs(barracks) do
-    if building.done and #building.queue < 2 and people < room and (not saving or threat) then
-      local enemy = Rival.count_people(RIVAL)
-      local most, kind = 0, "pikeman"
-      for _, other in ipairs(SOLDIERS) do
-        if enemy[other] > most then most, kind = enemy[other], Rival.COUNTER[other] end
-      end
-      for i, other in ipairs(UNIT_ORDER) do
-        if other == kind and can_pay(side, UNITS[kind].cost) then turn_to_page("train") press_button(i) return end
-      end
-      for i, other in ipairs(UNIT_ORDER) do
-        -- Rather another kind than nothing, once there is plenty.
-        if i > 1 and side.stock.food > 200 and can_pay(side, UNITS[other].cost) then turn_to_page("train") press_button(i) return end
+  for _, building in ipairs(trainers) do
+    if #building.queue < 2 and people < room and (not saving or threat) then
+      local own = BUILDINGS[building.kind].trains
+      local kind = Rival.find_answer(PLAYER, can) or "pikeman"
+      -- Rather another kind than nothing, once there is plenty.
+      for _, other in ipairs({ kind, table.unpack(own) }) do
+        local here = false
+        for _, one in ipairs(own) do here = here or one == other end
+        if here and can_pay(side, UNITS[other].cost) and (other == kind or side.stock.food > 200) then
+          for i, one in ipairs(UNIT_ORDER) do if one == other then turn_to_page("train") press_button(i) return end end
+        end
       end
     end
   end
-  local rival = Rival.count_people(RIVAL)
-  local rivals = how.looks and rival.musketeer + rival.pikeman + rival.cavalry or 0
+  local _, _, enemies = Rival.count_people(RIVAL)
+  local rivals = how.looks and #enemies or 0
   if attacking then
-    if #soldiers <= max(how.wave * 0.35, rivals * 0.6) then
+    if #soldiers <= (last and 1 or max(how.wave * 0.35, rivals * 0.6)) then
       attacking = false
       press_button(ARMY)
       press_button(RETREAT)
@@ -223,6 +238,8 @@ local function decide()
       press_button(ARMY)
       tap_map(target)
     end
+  elseif last then
+    attacking = #soldiers >= Rival.LAST_WAVE
   elseif #soldiers >= how.wave and not threat then
     -- Who compares also knows that a town center is hard to take before 9:00.
     local late = state.tick > SIEGE_TIME - 30 * SECOND
@@ -231,8 +248,49 @@ local function decide()
   end
 end
 
+-- When each town center last had 90% of its health, and when the berries near it ran out.
+local last_full, first_bush, bush_gone, berries_gone = { 0, 0 }, {}, {}, {}
+local HOME = 240
+-- When the attack on each town center began that is still going on, or was the last, and the
+-- health it had then. An attack is over after 15 seconds without a hit.
+local attacked = { {}, {} }
+local function note_hit(team)
+  local last, hit = attacked[team], state.sides[team].town_hit
+  if not hit or hit == last.struck then return end
+  if not last.struck or hit - last.struck > 15 * SECOND then last.from, last.health = hit, last.seen end
+  last.struck = hit
+end
+local function watch()
+  for team = PLAYER, RIVAL do
+    local town = town_of(team)
+    if town.health >= BUILDINGS.town.health * 0.9 then last_full[team] = state.tick end
+    local last = attacked[team]
+    note_hit(team)
+    last.seen = floor(100 * town.health / BUILDINGS.town.health)
+    if not berries_gone[team] then
+      local near, left = nil, 0
+      for _, node in ipairs(state.nodes) do
+        if node.kind == "food" and distance_between(node, town) < HOME then
+          left = left + node.amount
+          if node.id == first_bush[team] then near = true end
+        end
+      end
+      if not first_bush[team] then first_bush[team], near = town.rally.node, true end
+      if not near and not bush_gone[team] then
+        bush_gone[team] = state.tick
+        print("bush " .. team .. " " .. state.tick)
+      end
+      if left == 0 then
+        berries_gone[team] = state.tick
+        print("berries " .. team .. " " .. state.tick)
+      end
+    end
+  end
+end
+
 -- Writes down what matches.mjs counts.
 local function record()
+  watch()
   for team, side in ipairs(state.sides) do
     if side.charter and not charter_at[team] then
       charter_at[team] = state.tick
@@ -242,7 +300,7 @@ local function record()
   if state.tick < next_minute * 60 * SECOND then return end
   local line, counts = {}, {}
   for team = PLAYER, RIVAL do
-    local count, settlers = Rival.count_people(team)
+    local count, settlers, soldiers = Rival.count_people(team)
     local idle, side = 0, state.sides[team]
     for _, settler in ipairs(settlers) do if settler.order == "idle" then idle = idle + 1 end end
     local people, room = population(team)
@@ -251,9 +309,9 @@ local function record()
       if building.team == team and building.kind == "farm" then farms = farms + 1 end
     end
     farms_seen[team] = max(farms_seen[team], farms)
-    counts[#counts + 1] = count.settler + count.musketeer + count.pikeman + count.cavalry
-    line[#line + 1] = string.format("%dS (%d idle) %dM %dP %dC %d/%d town %d stock %d %d %d earned %d %s %d farms", count.settler, idle, count.musketeer,
-      count.pikeman, count.cavalry, people, room, floor(town_of(team).health), side.stock.food, side.stock.wood, side.stock.gold,
+    counts[#counts + 1] = #settlers + #soldiers
+    line[#line + 1] = string.format("%dS (%d idle) %dM %dP %dC %dR %d/%d town %d stock %d %d %d earned %d %s %d farms", count.settler, idle, count.musketeer,
+      count.pikeman, count.cavalry, count.ranger, people, room, floor(town_of(team).health), side.stock.food, side.stock.wood, side.stock.gold,
       Colony.worth(side.earned), side.charter or side.advancing and "advancing" or "landing", farms)
   end
   line[#line + 1] = "acted " .. acted .. " of " .. looked
@@ -263,7 +321,19 @@ local function record()
 end
 
 function play()
-  if state.phase == "over" then return "none", 600 end
+  if state.phase == "over" then
+    if not ended then
+      ended = true
+      local loser = 3 - state.winner
+      print("fell " .. loser .. " " .. state.tick - last_full[loser] .. (town_of(loser) and (state.tick >= Rules.TIME_UP.time and " time up" or " gave up") or ""))
+      local last = attacked[loser]
+      if not town_of(loser) then
+        note_hit(loser)
+        if last.struck == state.tick then print("attack " .. state.tick - last.from .. " " .. last.health) end
+      end
+    end
+    return "none", 600
+  end
   if state.phase == "playing" then record() end
   local gesture = table.remove(gestures, 1)
   if gesture and gesture.place then

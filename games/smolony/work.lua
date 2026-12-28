@@ -9,6 +9,7 @@ local Orders = require("orders")
 local floor, min = math.floor, math.min
 local BUILDINGS, BUILD_POINTS, COVER, EARLY_SHARE, NODES, SECOND =
   Rules.BUILDINGS, Rules.BUILD_POINTS, Rules.COVER, Rules.EARLY_SHARE, Rules.NODES, Rules.SECOND
+local REPAIR = Rules.REPAIR
 local SIEGE_GROWTH, SIEGE_TIME, UNITS = Rules.SIEGE_GROWTH, Rules.SIEGE_TIME, Rules.UNITS
 local open_cell_near, thing_by_id = Map.open_cell_near, Map.thing_by_id
 local hide_bar, poses, show_bar, show_sign, show_shot =
@@ -16,6 +17,7 @@ local hide_bar, poses, show_bar, show_sign, show_shot =
 local turn_to = Looks.turn_to
 local add_points, bonus, distance_between, earn, hurt, nearest =
   Colony.add_points, Colony.bonus, Colony.distance_between, Colony.earn, Colony.hurt, Colony.nearest
+local has_builder = Colony.has_builder
 local reach_to, remove_node, tell, town_of, worth =
   Colony.reach_to, Colony.remove_node, Colony.tell, Colony.town_of, Colony.worth
 local give, head_for, send, takes_worker, walk_to_place =
@@ -40,6 +42,18 @@ local function find_source(unit, kind, x, y)
   return distance_between(farm, { x = x, y = y }) < distance_between(node, { x = x, y = y }) and farm or node
 end
 
+-- Says once that the berries near home run out, and what to do.
+local function watch_food(team)
+  local side, town, left = state.sides[team], town_of(team), 0
+  if side.food_is_low or not town then return end
+  for _, node in ipairs(state.nodes) do
+    if node.kind == "food" and distance_between(node, town) < Rules.HOME_FOOD.near then left = left + node.amount end
+  end
+  if left >= Rules.HOME_FOOD.low then return end
+  side.food_is_low = true
+  tell(team, "The berries near your town run out. " .. (side.charter and "Tap BUILD, then FARM." or "Farms need a Township: tap BUILD, then CHARTER."))
+end
+
 local function gather(unit)
   local node = thing_by_id[unit.target]
   if not node then
@@ -56,6 +70,7 @@ local function gather(unit)
   add_points(unit.team, 1)
   if node.team then node.made = (node.made or 0) + 1 return end
   node.amount = node.amount - 1
+  if node.kind == "food" and node.amount % 20 == 0 then watch_food(unit.team) end
   if node.amount == 0 then
     remove_node(node)
     emit("used up")
@@ -69,18 +84,44 @@ local function finish_building(building)
   hide_bar(building, "work")
   add_points(building.team, floor(worth(BUILDINGS[building.kind].cost) * BUILD_POINTS))
   tell(building.team, "The " .. BUILDINGS[building.kind].name .. " is ready.")
+  Colony.count_made(building.team, building.kind)
   emit("built " .. building.kind)
+end
+
+-- What a settler does after a building is built or repaired. First comes a building that nobody
+-- builds. After that, those who are at a farm work there, and others go back to what they
+-- gathered before.
+local function go_on(unit, building)
+  local next_one = nearest(state.buildings, unit.x, unit.y, function(other)
+    return other.team == unit.team and not other.done and other.health > 0 and not has_builder(other)
+  end)
+  if next_one then
+    give({ unit }, "build", next_one)
+  elseif building and takes_worker(building, unit) then
+    give({ unit }, "gather", building)
+  else
+    unit.order, unit.target = unit.job and "gather" or "idle", nil
+  end
+end
+
+local function repair(unit)
+  local building = thing_by_id[unit.target]
+  if not building or not Colony.is_damaged(building) then return go_on(unit, building) end
+  if not approach(unit, building, 13, UNITS.settler.speed) then return end
+  if state.tick - (building.struck or -REPAIR.quiet) < REPAIR.quiet then return end
+  unit.work = unit.work + 1
+  if unit.work < REPAIR.pace then return end
+  unit.work = 0
+  if not Colony.repair(building) then
+    tell(unit.team, "Not enough wood to repair the " .. BUILDINGS[building.kind].name .. ".")
+    go_on(unit, building)
+  end
 end
 
 local function build(unit)
   local building = thing_by_id[unit.target]
   if not building or building.done or building.health <= 0 then
-    -- Those who built a farm work there. Others go back to what they gathered before.
-    if building and takes_worker(building, unit) then
-      give({ unit }, "gather", building)
-    else
-      unit.order, unit.target = unit.job and "gather" or "idle", nil
-    end
+    go_on(unit, building)
     return
   end
   if not approach(unit, building, 13, UNITS.settler.speed) then return end
@@ -93,6 +134,12 @@ local function build(unit)
   if building.work >= rule.time then finish_building(building) end
 end
 
+-- What damage to buildings is multiplied by now.
+local function siege()
+  if state.tick < SIEGE_TIME then return EARLY_SHARE end
+  return 1 + SIEGE_GROWTH * ((state.tick - SIEGE_TIME) / (60 * SECOND)) ^ 2
+end
+
 local function strike(unit, foe, x, y)
   local rule = UNITS[unit.kind]
   unit.reload = rule.reload
@@ -100,10 +147,7 @@ local function strike(unit, foe, x, y)
   turn_to(unit, x - unit.x, y - unit.y)
   if rule.range > 20 then show_shot(unit, { x = x, y = y }) end
   local damage = rule.damage * (rule.strong[foe.columns and "building" or foe.kind] or 1)
-  if foe.columns then
-    damage = damage * (state.tick < SIEGE_TIME and EARLY_SHARE
-      or 1 + SIEGE_GROWTH * ((state.tick - SIEGE_TIME) / (60 * SECOND)) ^ 2)
-  end
+  if foe.columns then damage = damage * siege() end
   hurt(foe, damage, unit)
 end
 
@@ -132,6 +176,19 @@ local function find_foe(unit)
   return best
 end
 
+-- Whoever stands idle within GUARDS of the town center answers an attack on settlers or
+-- buildings, as long as the attacker is within DEFENDED of it.
+local GUARDS, DEFENDED, REMEMBERED = 300, 380, 5 * SECOND
+local function find_raider(unit)
+  local side = state.sides[unit.team]
+  if not side.raided or state.tick - side.raided > REMEMBERED then return end
+  local town, raider = town_of(unit.team), thing_by_id[side.raider]
+  if not town or not raider or raider.covered then return end
+  if (unit.post_x - town.x) ^ 2 + (unit.post_y - town.y) ^ 2 > GUARDS * GUARDS
+    or distance_between(raider, town) > DEFENDED then return end
+  return raider
+end
+
 -- Who took cover cannot be attacked.
 local function in_the_open(id)
   local thing = id and thing_by_id[id]
@@ -151,8 +208,10 @@ local function fight(unit)
     elseif not foe or foe.columns or distance_between(unit, foe) > rule.range then
       foe = find_foe(unit)
     end
-    if foe and unit.order == "idle"
-      and (foe.x - unit.post_x) ^ 2 + (foe.y - unit.post_y) ^ 2 > LEASH * LEASH then foe = nil end
+    if unit.order == "idle" then
+      if foe and (foe.x - unit.post_x) ^ 2 + (foe.y - unit.post_y) ^ 2 > LEASH * LEASH then foe = nil end
+      foe = foe or find_raider(unit)
+    end
     unit.foe = foe and foe.id
   end
   foe = foe or ordered
@@ -209,11 +268,13 @@ local function act(unit)
     gather(unit)
   elseif order == "build" then
     build(unit)
+  elseif order == "repair" then
+    repair(unit)
   elseif unit.kind ~= "settler" or order == "attack" then
     fight(unit)
   end
 end
 
 return {
-  act = act, find_source = find_source,
+  act = act, find_source = find_source, siege = siege,
 }

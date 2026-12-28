@@ -1,4 +1,4 @@
--- What buildings do: training, the charter, the town center's gun, and new buildings.
+-- What buildings do: training, the charter, guns, and new buildings.
 
 local Rules = require("rules")
 local Map = require("map")
@@ -6,8 +6,8 @@ local Looks = require("looks")
 local Colony = require("colony")
 local Orders = require("orders")
 local floor, min = math.floor, math.min
-local BUILDINGS, CHARTERS, COVER, FORAGE_EVERY, GUN, LONGEST_QUEUE =
-  Rules.BUILDINGS, Rules.CHARTERS, Rules.COVER, Rules.FORAGE_EVERY, Rules.GUN, Rules.LONGEST_QUEUE
+local BUILDINGS, CHARTERS, COVER, FORAGE_EVERY, LONGEST_QUEUE =
+  Rules.BUILDINGS, Rules.CHARTERS, Rules.COVER, Rules.FORAGE_EVERY, Rules.LONGEST_QUEUE
 local MOST_PEOPLE, PLAYER, SECOND, TOWNSHIP, UNITS =
   Rules.MOST_PEOPLE, Rules.PLAYER, Rules.SECOND, Rules.TOWNSHIP, Rules.UNITS
 local CELL, box_is_open = Map.CELL, Map.box_is_open
@@ -90,11 +90,27 @@ local function run_charter(team, town)
     if unit.team == team and unit.kind ~= "settler" then unit.health = unit.health * bonus(team, "health") end
   end
   if team == PLAYER then
-    say("You are a Township now: " .. CHARTERS[side.charter].text .. ". You can build farms.")
+    say("You are a Township now: " .. CHARTERS[side.charter].text .. ". You can build farms, foundries and blockhouses.")
   else
     say("The rival is a Township now: its " .. CHARTERS[side.charter].text .. ".")
   end
   emit("charter " .. side.charter)
+end
+
+-- Shoots at the nearest enemy. Settlers in cover help in the town center only. Town centers are
+-- out of powder from the last battle on.
+local function run_gun(building, gun)
+  if building.reload > 0 then building.reload = building.reload - 1 return end
+  if state.tick % 10 ~= 0 then return end
+  local foe = nearest(state.units, building.x, building.y, function(unit) return unit.team ~= building.team and not unit.covered end)
+  if not foe or distance_between(building, foe) > gun.range then return end
+  local covered = 0
+  for _, unit in ipairs(building.kind == "town" and state.units or {}) do
+    if unit.team == building.team and unit.covered then covered = covered + 1 end
+  end
+  building.reload = floor(gun.reload / (1 + COVER.gun * covered))
+  show_shot(building, foe)
+  hurt(foe, gun.damage, building)
 end
 
 local function run_building(building)
@@ -114,24 +130,16 @@ local function run_building(building)
       building.training = 0
       hide_bar(building, "work")
       spawn(building, kind)
+      Colony.count_made(building.team, kind)
       emit("trained " .. kind)
     end
   end
-  if building.kind ~= "town" then return end
-  run_charter(building.team, building)
-  if state.tick % FORAGE_EVERY == 0 then earn(state.sides[building.team], "food", 1) end
-  if building.reload > 0 then building.reload = building.reload - 1 return end
-  if state.tick % 10 ~= 0 then return end
-  local foe = nearest(state.units, building.x, building.y, function(unit) return unit.team ~= building.team end)
-  if foe and distance_between(building, foe) <= GUN.range then
-    local covered = 0
-    for _, unit in ipairs(state.units) do
-      if unit.team == building.team and unit.covered then covered = covered + 1 end
-    end
-    building.reload = floor(GUN.reload / (1 + COVER.gun * covered))
-    show_shot(building, foe)
-    hurt(foe, GUN.damage, building)
+  if building.kind == "town" then
+    run_charter(building.team, building)
+    if state.tick % FORAGE_EVERY == 0 then earn(state.sides[building.team], "food", 1) end
   end
+  local gun = BUILDINGS[building.kind].gun
+  if gun and (building.kind ~= "town" or state.tick < Rules.LAST_BATTLE) then run_gun(building, gun) end
 end
 
 -- Buildings keep one open cell around them, so they can never close off a way.
@@ -147,7 +155,7 @@ local function can_build(team, kind)
   for _, building in ipairs(state.buildings) do
     if building.team == team and building.kind == kind then count = count + 1 end
   end
-  if count >= (rule.most or math.huge) then return false, "You have " .. count .. " " .. rule.name .. (kind == "barracks" and "" or "s") .. ", the most there can be." end
+  if count >= (rule.most or math.huge) then return false, "You have " .. count .. " " .. (rule.many or rule.name .. "s") .. ", the most there can be." end
   local ok, missing = can_pay(side, rule.cost)
   if not ok then return false, "Not enough " .. missing .. " for a " .. rule.name .. "." end
   return true

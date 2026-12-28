@@ -30,8 +30,8 @@ const small = (make, k = 2) => make().frames(k);
 
 // Name, the shapes, how large, and how far down the middle of the model shows in 20 by 24 units.
 export const ICONS = {
-  settler: [() => looking(P.settler.walk(P.WALK), 1.32), 20.5], musketeer: [() => looking(P.musketeer.walk(P.WALK), 1.24), 20.5], pikeman: [() => looking(P.pikeman.walk(P.WALK), 1.02), 21], cavalry: [() => looking(P.cavalry.walk(P.WALK), 0.92, 0.75), 20],
-  house: [() => placed(small(T.house), [-0.6, 0], 0, 0.46), 17], barracks: [() => placed(small(T.barracks), [0, 0], 0, 0.42), 17.5], farm: [() => placed(small(T.farm), [0.6, 0], 0, 0.3), 16.5],
+  settler: [() => looking(P.settler.walk(P.WALK), 1.32), 20.5], musketeer: [() => looking(P.musketeer.walk(P.WALK), 1.24), 20.5], pikeman: [() => looking(P.pikeman.walk(P.WALK), 1.02), 21], ranger: [() => looking(P.ranger.walk(P.WALK), 1.2), 20.5], cavalry: [() => looking(P.cavalry.walk(P.WALK), 0.92, 0.75), 20],
+  house: [() => placed(small(T.house), [-0.6, 0], 0, 0.46), 17], barracks: [() => placed(small(T.barracks), [0, 0], 0, 0.42), 17.5], foundry: [() => placed(small(T.foundry), [0.4, 0], 0, 0.4), 18], blockhouse: [() => placed(small(T.blockhouse), [0, 0], 0, 0.46), 19], farm: [() => placed(small(T.farm), [0.6, 0], 0, 0.3), 16.5],
   build: [() => shown([...mallet(), ...saw()], 1.05), 18], train: [() => placed(drum(), [0, 0], 0.2, 1.2), 17.5], charter: [() => shown(scroll(), 1.15), 18], growers: [() => placed(sheaf(), [0, 0], 0, 1.18), 19],
   militia: [() => shown([...crossed(), ...placed(shield(), [0, 2])], 1.02), 18], army: [() => shown(crossed(), 1.12), 17.5], idle: [() => placed(hourglass(), [0, 0], 0.3, 1.08), 19], retreat: [() => shown(arrow(), 1.05), 18.5],
 };

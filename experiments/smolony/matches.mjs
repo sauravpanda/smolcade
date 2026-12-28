@@ -10,7 +10,7 @@ import { promisify } from "node:util";
 
 const PLAYERS = ["idle", "beginner", "average", "quick"]; // the skills in player.lua
 const LONGEST = 30 * 60 * 60; // half an hour. A match that lasts longer is a stalemate.
-const AT_ONCE = 3;
+const AT_ONCE = Number(process.env.AT_ONCE ?? 3);
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const words = process.argv.slice(2);
@@ -43,7 +43,7 @@ async function play(name, seed) {
       name, seed, log: stderr, ticks: state.tick,
       result: state.phase !== "over" ? "STALEMATE" : state.winner === 1 ? "win" : "loss",
       kills: times("kill"), waves: times("wave"), entities: Object.keys(entities).length,
-      gaveUp: times("give up") > 0, record, charters: state.sides.map((side) => side.charter),
+      gaveUp: times("give up") > 0, timeUp: times("time up") > 0, record, charters: state.sides.map((side) => side.charter), made: state.sides.map((side) => side.made),
       ships: state.sides.map((side) => side.shipments).join("/"),
     };
   } catch (error) {
@@ -71,7 +71,7 @@ for (const r of results) {
   console.log(
     `${r.name.padEnd(9)} seed ${String(r.seed).padStart(2)}  ${r.result.padEnd(5)} ${clock(r.ticks).padStart(5)}` +
       `  kills ${r.kills}, enemy waves ${r.waves}, shipments ${r.ships}` +
-      (r.record ? `, ${r.gaveUp ? "gave up" : "town fell"}, ${r.charters.map((c) => c ?? "none").join("/")}` +
+      (r.record ? `, ${r.gaveUp ? "gave up" : r.timeUp ? "time up" : "town fell"}, ${r.charters.map((c) => c ?? "none").join("/")}` +
         ` at ${r.record.charter_at.map((t) => (t ? clock(t) : "-")).join("/")}` +
         `${r.record.at_random ? " (at random)" : ""}, farms ${r.record.farms.join("/")}` : ""),
   );
@@ -122,10 +122,46 @@ for (const [limit, name] of [[1 / 2, "half"], [1 / 3, "a third of"]]) {
   }
   console.log(`under ${name} the other's people at a minute mark from 5:00 on: ${fell} colonies, still won ${share(back, fell)}`);
 }
+// What was trained and built, for the player and the rival.
+const KINDS = ["musketeer", "pikeman", "cavalry", "ranger"];
+for (const [title, teams] of [["both", [0, 1]], ["player", [0]], ["rival", [1]]]) {
+  const sums = KINDS.map((kind) => played.reduce((sum, r) => sum + teams.reduce((n, team) => n + (r.made[team][kind] ?? 0), 0), 0));
+  const all = sums.reduce((a, b) => a + b, 0);
+  const guarded = played.filter((r) => teams.some((team) => r.made[team].blockhouse));
+  console.log(`${title}: trained ${KINDS.map((kind, k) => `${Math.round((100 * sums[k]) / all)}% ${kind}`).join(", ")}; a blockhouse in ${share(guarded.length, played.length)}`);
+}
+const numbers = (pattern) => played.flatMap((r) => [...r.log.matchAll(pattern)].map((m) => m.slice(1)));
+const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1] ?? 0;
+const falls = numbers(/player: fell \d (\d+)$/gm).map(([t]) => t / 60).sort((a, b) => a - b);
+if (falls.length) {
+  console.log(`a town center fell ${falls[0].toFixed(0)} to ${falls.at(-1).toFixed(0)} s after it last had 90% of its health, ` +
+    `median ${middle(falls).toFixed(0)}, ${share(falls.filter((t) => t < 30).length, falls.length)} in less than 30`);
+}
+// The attack that took a town center: how long it was, by the health the town center had before.
+const attacks = numbers(/player: attack (\d+) (\d+)$/gm).map(([t, health]) => [t / 60, Number(health)]);
+for (const [title, some] of [["90% health or more", attacks.filter(([, health]) => health >= 90)], ["any health", attacks]]) {
+  const times = some.map(([t]) => t).sort((a, b) => a - b);
+  if (times.length) {
+    console.log(`the last attack on a town center with ${title}: ${times[0].toFixed(0)} to ${times.at(-1).toFixed(0)} s, ` +
+      `median ${middle(times).toFixed(0)}, ${share(times.filter((t) => t < 30).length, times.length)} in less than 30`);
+  }
+}
+if (attacks.length) console.log(`health before that attack: median ${middle(attacks.map(([, health]) => health))}%; town centers that fell without an attack: ${falls.length - attacks.length}`);
+// What lies unused: food, wood and gold of the player and the rival.
+for (const minute of [8, 10]) {
+  const lines = numbers(new RegExp(`player: ${minute} min: (.*)`, "g")).map(([line]) => [...line.matchAll(/stock (\d+) (\d+) (\d+)/g)].map((m) => m.slice(1).map(Number)));
+  const text = (team) => [0, 1, 2].map((k) => middle(lines.map((line) => line[team][k]))).join(", ") + ` (together ${middle(lines.map((line) => line[team].reduce((a, b) => a + b)))})`;
+  if (lines.length) console.log(`unused at ${minute}:00, medians of food, wood, gold: player ${text(0)}, rival ${text(1)}`);
+}
+for (const [word, title] of [["bush", "the first berry bush"], ["berries", "all berries near home"]]) {
+  const times = numbers(new RegExp(`player: ${word} \\d (\\d+)`, "g")).map(([t]) => Number(t));
+  const early = played.reduce((sum, r) => sum + [...r.log.matchAll(new RegExp(`player: ${word} (\\d) (\\d+)`, "g"))].filter(([, team, t]) => Number(t) < (r.record.charter_at[team - 1] ?? Infinity)).length, 0);
+  console.log(`${title} used up: median ${clock(middle(times))}, before the charter in ${share(early, played.length * 2)} colonies`);
+}
 const ends = played.map((r) => r.ticks);
 console.log(
   `length: ${share(ends.filter((t) => t >= 36000 && t <= 54000).length, ends.length)} in 10 to 15 min, ` +
     `${ends.filter((t) => t < 32400).length} before 9:00, longest ${clock(Math.max(0, ...ends))}; ` +
-    `gave up: ${share(played.filter((r) => r.gaveUp).length, played.length)}`,
+    `gave up: ${share(played.filter((r) => r.gaveUp).length, played.length)}, time up: ${share(played.filter((r) => r.timeUp).length, played.length)}`,
 );
 if (results.some((r) => !["win", "loss"].includes(r.result))) process.exitCode = 1;
