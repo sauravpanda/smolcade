@@ -28,10 +28,11 @@ async function play(name, seed) {
       maxBuffer: 1 << 28,
     });
     const { state, events, entities } = JSON.parse(stdout);
-    const record = { at_random: false, people: [], charter_at: [null, null], farms: [0, 0] };
+    const record = { at_random: false, people: [], charter_at: [null, null], province_at: [null, null], farms: [0, 0] };
     for (const line of stderr.split("\n")) {
-      const [, what, ...rest] = line.match(/player: (charter|minute) (\S+) (\S+) ?(\S*) ?(\S*) ?(\S*)/) ?? [];
+      const [, what, ...rest] = line.match(/player: (charter|province|minute) (\S+) (\S+) ?(\S*) ?(\S*) ?(\S*)/) ?? [];
       if (what === "charter") record.charter_at[rest[0] - 1] = Number(rest[1]);
+      if (what === "province") record.province_at[rest[0] - 1] = Number(rest[1]);
       if (what === "minute") {
         record.people.push(rest.slice(0, 2).map(Number));
         record.farms = rest.slice(2, 4).map(Number);
@@ -43,7 +44,8 @@ async function play(name, seed) {
       name, seed, log: stderr, ticks: state.tick,
       result: state.phase !== "over" ? "STALEMATE" : state.winner === 1 ? "win" : "loss",
       kills: times("kill"), waves: times("wave"), entities: Object.keys(entities).length,
-      gaveUp: times("give up") > 0, timeUp: times("time up") > 0, record, charters: state.sides.map((side) => side.charter), made: state.sides.map((side) => side.made),
+      gaveUp: times("give up") > 0, timeUp: times("time up") > 0, record, charters: state.sides.map((side) => side.charter), provinces: state.sides.map((side) => side.province), damage: state.sides.map((side) => side.town_damage ?? {}),
+      upgrades: state.sides.map((side) => Object.entries(side.upgrades ?? {}).sort((a, b) => a[1] - b[1]).map(([kind]) => kind)), made: state.sides.map((side) => side.made),
       ships: state.sides.map((side) => side.shipments).join("/"),
     };
   } catch (error) {
@@ -72,7 +74,9 @@ for (const r of results) {
     `${r.name.padEnd(9)} seed ${String(r.seed).padStart(2)}  ${r.result.padEnd(5)} ${clock(r.ticks).padStart(5)}` +
       `  kills ${r.kills}, enemy waves ${r.waves}, shipments ${r.ships}` +
       (r.record ? `, ${r.gaveUp ? "gave up" : r.timeUp ? "time up" : "town fell"}, ${r.charters.map((c) => c ?? "none").join("/")}` +
-        ` at ${r.record.charter_at.map((t) => (t ? clock(t) : "-")).join("/")}` +
+        ` at ${r.record.charter_at.map((t) => (t ? clock(t) : "-")).join("/")}, ` +
+        `${r.provinces.map((c) => c ?? "none").join("/")} at ${r.record.province_at.map((t) => (t ? clock(t) : "-")).join("/")}, ` +
+        `${r.upgrades.map((list) => list.join("+") || "none").join("/")}, guns ${r.made.map((m) => m.gun ?? 0).join("/")}` +
         `${r.record.at_random ? " (at random)" : ""}, farms ${r.record.farms.join("/")}` : ""),
   );
   if (minutes) console.log(r.log);
@@ -89,6 +93,7 @@ for (const name of new Set(results.map((r) => r.name))) {
   );
 }
 
+const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1] ?? 0;
 // Over all matches: which charter wins, and who comes back from few people.
 const share = (some, all) => `${some} of ${all}` + (all ? ` (${Math.round((100 * some) / all)}%)` : "");
 const played = results.filter((r) => r.record && r.name !== "idle" && ["win", "loss"].includes(r.result));
@@ -97,14 +102,35 @@ for (const [title, some] of [
   ["all", played],
   ["player chose at random", played.filter((r) => r.record.at_random)],
 ]) {
-  const differ = some.filter((r) => r.charters[0] && r.charters[1] && r.charters[0] !== r.charters[1]);
-  const militia = differ.filter((r) => r.charters[winner(r)] === "militia").length;
-  console.log(`charters differ, ${title}: militia won ${share(militia, differ.length)}`);
-  for (const charter of ["growers", "militia"]) {
-    const own = some.filter((r) => r.charters[0] === charter);
-    console.log(`  player with ${charter} won ${share(own.filter((r) => r.result === "win").length, own.length)}`);
+  for (const [what, names] of [["charters", ["militia", "growers"]], ["provinces", ["gunners", "harbour"]]]) {
+    const differ = some.filter((r) => r[what][0] && r[what][1] && r[what][0] !== r[what][1]);
+    console.log(`${what} differ, ${title}: ${names[0]} won ${share(differ.filter((r) => r[what][winner(r)] === names[0]).length, differ.length)}`);
+    for (const name of names) {
+      const own = some.filter((r) => r[what][0] === name);
+      console.log(`  player with ${name} won ${share(own.filter((r) => r.result === "win").length, own.length)}`);
+    }
   }
 }
+// Upgrades: what is taken by choice (the rival always chooses), and who wins with a random one.
+const UPGRADES = ["powder", "points", "tools"];
+const free = played.flatMap((r) => [...(r.record.at_random ? [] : [r.upgrades[0]]), r.upgrades[1]]);
+for (const [title, lists] of [["all", free], ["the first", free.map((list) => list.slice(0, 1))]]) {
+  const all = lists.flat();
+  console.log(`upgrades chosen freely, ${title}: ${UPGRADES.map((kind) => `${kind} ${share(all.filter((one) => one === kind).length, all.length)}`).join(", ")}`);
+}
+for (const kind of UPGRADES) {
+  const own = played.filter((r) => r.record.at_random && r.upgrades[0][0] === kind);
+  console.log(`  player whose first, random upgrade was ${kind} won ${share(own.filter((r) => r.result === "win").length, own.length)}`);
+}
+const later = played.flatMap((r) => r.record.province_at).filter(Boolean).sort((a, b) => a - b);
+console.log(`Province: ${share(later.length, played.length * 2)} colonies` + (later.length ? `, median ${clock(later[later.length >> 1])}` : "") +
+  `; matches with a siege gun: ${share(played.filter((r) => r.made.some((made) => made.gun)).length, played.length)}`);
+// Who did the damage to a town center that fell to an attack.
+const taken = played.filter((r) => /player: attack /.test(r.log)).map((r) => {
+  const damage = r.damage[1 - winner(r)];
+  return (damage.gun ?? 0) / Object.values(damage).reduce((a, b) => a + b, 0);
+});
+if (taken.length) console.log(`siege guns did half or more of the damage to ${share(taken.filter((part) => part >= 0.5).length, taken.length)} town centers that fell, median ${Math.round(100 * middle([...taken]))}%`);
 const reached = played.flatMap((r) => [0, 1].map((team) => r.record.charter_at[team])).filter(Boolean).sort((a, b) => a - b);
 console.log(
   `Township: ${share(reached.length, played.length * 2)} colonies` +
@@ -123,7 +149,7 @@ for (const [limit, name] of [[1 / 2, "half"], [1 / 3, "a third of"]]) {
   console.log(`under ${name} the other's people at a minute mark from 5:00 on: ${fell} colonies, still won ${share(back, fell)}`);
 }
 // What was trained and built, for the player and the rival.
-const KINDS = ["musketeer", "pikeman", "cavalry", "ranger"];
+const KINDS = ["musketeer", "pikeman", "cavalry", "ranger", "gun"];
 for (const [title, teams] of [["both", [0, 1]], ["player", [0]], ["rival", [1]]]) {
   const sums = KINDS.map((kind) => played.reduce((sum, r) => sum + teams.reduce((n, team) => n + (r.made[team][kind] ?? 0), 0), 0));
   const all = sums.reduce((a, b) => a + b, 0);
@@ -131,7 +157,6 @@ for (const [title, teams] of [["both", [0, 1]], ["player", [0]], ["rival", [1]]]
   console.log(`${title}: trained ${KINDS.map((kind, k) => `${Math.round((100 * sums[k]) / all)}% ${kind}`).join(", ")}; a blockhouse in ${share(guarded.length, played.length)}`);
 }
 const numbers = (pattern) => played.flatMap((r) => [...r.log.matchAll(pattern)].map((m) => m.slice(1)));
-const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1] ?? 0;
 const falls = numbers(/player: fell \d (\d+)$/gm).map(([t]) => t / 60).sort((a, b) => a - b);
 if (falls.length) {
   console.log(`a town center fell ${falls[0].toFixed(0)} to ${falls.at(-1).toFixed(0)} s after it last had 90% of its health, ` +

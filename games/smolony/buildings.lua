@@ -6,6 +6,7 @@ local Looks = require("looks")
 local Colony = require("colony")
 local Orders = require("orders")
 local floor, min = math.floor, math.min
+local PROVINCE, UPGRADES = Rules.PROVINCE, Rules.UPGRADES
 local BUILDINGS, CHARTERS, COVER, FORAGE_EVERY, LONGEST_QUEUE =
   Rules.BUILDINGS, Rules.CHARTERS, Rules.COVER, Rules.FORAGE_EVERY, Rules.LONGEST_QUEUE
 local MOST_PEOPLE, PLAYER, SECOND, TOWNSHIP, UNITS =
@@ -22,17 +23,19 @@ local give, go_to = Orders.give, Orders.go_to
 -- Queues a unit. Returns false and why not if the colony cannot have it now.
 local function train(building, kind)
   local side = state.sides[building.team]
-  if side.advancing and building.kind == "town" then return false, "No new settlers until you are a Township." end
-  local ok, missing = can_pay(side, UNITS[kind].cost)
+  if side.advancing and building.kind == "town" then return false, "No new settlers until you are a " .. side.advancing.step.name .. "." end
+  if UNITS[kind].province and not side.province then return false, "A " .. UNITS[kind].name .. " needs a Province. Tap BUILD, then PROVINCE." end
+  local cost, need = Colony.price_of(building.team, kind), Colony.heads(kind)
+  local ok, missing = can_pay(side, cost)
   if not ok then return false, "Not enough " .. missing .. "." end
   local people, room = population(building.team)
-  if people >= most_people(building.team) then
+  if people + need > most_people(building.team) then
     return false, "Your colony is full: " .. people .. " people."
       .. (side.charter and "" or " A Township has room for " .. MOST_PEOPLE .. ".")
   end
-  if people >= room then return false, "Build a house first: no room for more people." end
+  if people + need > room then return false, "Build a house first: no room for more people." end
   if #building.queue >= LONGEST_QUEUE then return false, "That building is busy. It trains " .. LONGEST_QUEUE .. " at most." end
-  pay(side, UNITS[kind].cost)
+  pay(side, cost)
   building.queue[#building.queue + 1] = kind
   emit("train " .. kind)
   return true
@@ -52,25 +55,74 @@ local function spawn(building, kind)
   return unit
 end
 
--- The charter.
+-- Upgrades.
+
+-- How many upgrades a colony has or makes, and whether this is one of them.
+local function count_upgrades(team, wanted)
+  local count, found = 0, false
+  for kind in pairs(state.sides[team].upgrades) do count, found = count + 1, found or kind == wanted end
+  for _, building in ipairs(state.buildings) do
+    for _, kind in ipairs(building.team == team and building.queue or {}) do
+      if UPGRADES[kind] then count, found = count + 1, found or kind == wanted end
+    end
+  end
+  return count, found
+end
+
+-- Can the colony make this upgrade? If not, also why not.
+local function can_upgrade(team, kind)
+  local side = state.sides[team]
+  if not side.charter then return false, "An upgrade needs a Township." end
+  local count, found = count_upgrades(team, kind)
+  if found then return false, "You have " .. UPGRADES[kind].name .. " already, or it is in work." end
+  if count >= 2 then return false, "You have chosen two upgrades, the most there can be." end
+  if count >= 1 and not side.province then return false, "A second upgrade needs a Province. Tap BUILD, then PROVINCE." end
+  local ok, missing = can_pay(side, UPGRADES[kind].cost)
+  if not ok then return false, "Not enough " .. missing .. " for " .. UPGRADES[kind].name .. "." end
+  return true
+end
+
+local function upgrade(building, kind)
+  if not BUILDINGS[building.kind].upgrades or not building.done then return false, "Upgrades are made in a foundry." end
+  local ok, why = can_upgrade(building.team, kind)
+  if not ok then return false, why end
+  if #building.queue >= LONGEST_QUEUE then return false, "That building is busy. It trains " .. LONGEST_QUEUE .. " at most." end
+  pay(state.sides[building.team], UPGRADES[kind].cost)
+  building.queue[#building.queue + 1] = kind
+  tell(building.team, "The foundry works on " .. UPGRADES[kind].name .. ".")
+  emit("upgrade " .. kind)
+  return true
+end
+
+-- The charters.
+
+-- What a colony can become next, or nil.
+local function next_step(side)
+  return not side.charter and TOWNSHIP or not side.province and PROVINCE or nil
+end
 
 local function can_advance(team)
   local side = state.sides[team]
-  if side.charter or side.advancing then return false, "Your colony has its charter." end
-  local ok, missing = can_pay(side, TOWNSHIP.cost)
-  if not ok then return false, "Not enough " .. missing .. " for a charter." end
+  local step = next_step(side)
+  if not step then return false, "Your colony has both charters." end
+  if side.advancing then return false, "Your colony becomes a " .. step.name .. " already." end
+  local ok, missing = can_pay(side, step.cost)
+  if not ok then return false, "Not enough " .. missing .. " for a " .. step.name .. "." end
   if #town_of(team).queue > 0 then return false, "The town center must finish training its settlers first." end
   return true
 end
 
--- Pays for the step to a Township. `charter` is the advantage it chooses.
+-- Pays for the step to a Township or a Province. `charter` is the advantage it chooses.
 local function advance(team, charter)
+  local side = state.sides[team]
+  if CHARTERS[charter].province and not side.charter then return false, "A Province must be a Township first." end
+  if side.charter and not CHARTERS[charter].province then return false, "Your colony has its first charter." end
   local ok, why = can_advance(team)
   if not ok then return false, why end
-  local side = state.sides[team]
-  pay(side, TOWNSHIP.cost)
-  side.advancing = { charter = charter, at = state.tick + TOWNSHIP.time }
-  tell(team, "Your colony becomes a Township in " .. TOWNSHIP.time // SECOND .. " seconds.")
+  local step = next_step(side)
+  pay(side, step.cost)
+  side.advancing = { charter = charter, at = state.tick + step.time, step = { name = step.name, time = step.time } }
+  tell(team, "Your colony becomes a " .. step.name .. " in " .. step.time // SECOND .. " seconds.")
   emit("advance")
   return true
 end
@@ -80,11 +132,23 @@ local function run_charter(team, town)
   if not side.advancing then return end
   local left = side.advancing.at - state.tick
   if left > 0 then
-    if left % 10 == 0 then show_bar(town, "work", 1 - left / TOWNSHIP.time) end
+    if left % 10 == 0 then show_bar(town, "work", 1 - left / side.advancing.step.time) end
     return
   end
   hide_bar(town, "work")
-  side.charter, side.advancing = side.advancing.charter, nil
+  local charter = side.advancing.charter
+  side.advancing = nil
+  if CHARTERS[charter].province then
+    side.province = charter
+    if team == PLAYER then
+      say("You are a Province now: " .. CHARTERS[charter].text .. ". Your foundry can make siege guns and a second upgrade.")
+    else
+      say("The rival is a Province now: its " .. CHARTERS[charter].text .. ".")
+    end
+    emit("province " .. charter)
+    return
+  end
+  side.charter = charter
   -- Soldiers who are here already gain the same share.
   for _, unit in ipairs(state.units) do
     if unit.team == team and unit.kind ~= "settler" then unit.health = unit.health * bonus(team, "health") end
@@ -110,7 +174,8 @@ local function run_gun(building, gun)
   end
   building.reload = floor(gun.reload / (1 + COVER.gun * covered))
   show_shot(building, foe)
-  hurt(foe, gun.damage, building)
+  local arms = BUILDINGS[building.kind].arms
+  hurt(foe, gun.damage * (arms and bonus(building.team, arms) or 1), building)
 end
 
 local function run_building(building)
@@ -118,7 +183,7 @@ local function run_building(building)
   local kind = building.queue[1]
   if kind then
     building.training = building.training + 1
-    local time = UNITS[kind].time
+    local time = UPGRADES[kind] and UPGRADES[kind].time or select(2, Colony.price_of(building.team, kind))
     if building.training % 10 == 0 then
       show_bar(building, "work", min(1, building.training / time))
     end
@@ -129,9 +194,15 @@ local function run_building(building)
       table.remove(building.queue, 1)
       building.training = 0
       hide_bar(building, "work")
-      spawn(building, kind)
-      Colony.count_made(building.team, kind)
-      emit("trained " .. kind)
+      if UPGRADES[kind] then
+        state.sides[building.team].upgrades[kind] = state.tick
+        tell(building.team, "Upgrade ready: " .. UPGRADES[kind].name .. ". Now " .. table.concat(UPGRADES[kind].lines, " ") .. ".")
+        emit("upgraded " .. kind)
+      else
+        spawn(building, kind)
+        Colony.count_made(building.team, kind)
+        emit("trained " .. kind)
+      end
     end
   end
   if building.kind == "town" then
@@ -176,7 +247,7 @@ local function start_building(team, kind, column, row, settlers)
 end
 
 return {
-  train = train, spawn = spawn, can_advance = can_advance, advance = advance,
+  can_upgrade = can_upgrade, count_upgrades = count_upgrades, upgrade = upgrade, next_step = next_step, train = train, spawn = spawn, can_advance = can_advance, advance = advance,
   run_building = run_building, can_place = can_place, can_build = can_build,
   start_building = start_building,
 }

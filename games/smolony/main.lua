@@ -40,7 +40,7 @@ local run_shipments = Shipments.run_shipments
 local function new_side()
   local side = {
     stock = {}, earned = {}, spent = {}, points = 0, shipments = 0, arrivals = {},
-    next_alarm = 0, alarms = 0, buildings_lost = 0, repaired = 0, made = {}, brain = Rival.new_brain(),
+    next_alarm = 0, alarms = 0, buildings_lost = 0, upgrades = {}, town_damage = {}, repaired = 0, made = {}, brain = Rival.new_brain(),
   }
   for _, good in ipairs(GOODS) do
     side.stock[good], side.earned[good], side.spent[good] = START[good], START[good], 0
@@ -82,7 +82,7 @@ local function who_gives_up()
   for _, rule in ipairs(GIVE_UP) do if state.tick >= rule.from then share = rule.share end end
   if not share then return end
   local people = { 0, 0 }
-  for _, unit in ipairs(state.units) do people[unit.team] = people[unit.team] + 1 end
+  for _, unit in ipairs(state.units) do people[unit.team] = people[unit.team] + Colony.heads(unit.kind) end
   local few = people[PLAYER] < people[RIVAL] and PLAYER or RIVAL
   local needs = math.ceil(people[3 - few] * share)
   if people[few] >= needs then state.hopeless = nil return end
@@ -185,7 +185,7 @@ end
 smolony = {
   UNITS = UNITS, BUILDINGS = BUILDINGS, CARDS = CARDS, add_unit = add_unit, add_building = add_building,
   add_points = add_points, population = population, can_place = can_place, thing = function(id) return thing_by_id[id] end, town_of = town_of, remove_node = Colony.remove_node,
-  TOWNSHIP = TOWNSHIP, advance = advance, COVER = COVER, GIVE_UP = GIVE_UP, workers_of = workers_of,
+  TOWNSHIP = TOWNSHIP, advance = advance, train = Buildings.train, upgrade = Buildings.upgrade, price_of = Colony.price_of, points_needed = Shipments.points_needed, COVER = COVER, GIVE_UP = GIVE_UP, workers_of = workers_of,
 }
 
 state.phase = "title"

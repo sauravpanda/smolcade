@@ -10,8 +10,8 @@ import { foot, marks } from "./sprites.mjs";
 
 const folder = fileURLToPath(new URL(".", import.meta.url));
 // What is colored has images of its own, so that the player need not keep the others twice.
-const FILES = ["settlers.png", "soldiers.png", "buildings.png", "land.png", "screen.png"];
-const imageOf = ({ s, tinted }) => (s.group === "people" ? (s.name.startsWith("settler") ? "settlers.png" : "soldiers.png") : tinted ? "buildings.png" : s.group === "screen" ? "screen.png" : "land.png");
+const FILES = ["settlers.png", "soldiers.png", "guns.png", "buildings.png", "land.png", "screen.png"];
+const imageOf = ({ s, tinted }) => (s.group === "people" ? (s.name.startsWith("settler") ? "settlers.png" : s.name.startsWith("gun") ? "guns.png" : "soldiers.png") : tinted ? "buildings.png" : s.group === "screen" ? "screen.png" : "land.png");
 
 function encode({ bytes, mask }, tinted) {
   const out = Buffer.from(bytes);

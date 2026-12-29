@@ -14,7 +14,8 @@ local BUILDINGS, CARDS, CHARTERS, CHARTER_ORDER, COVER, GIVE_UP =
   Rules.BUILDINGS, Rules.CARDS, Rules.CHARTERS, Rules.CHARTER_ORDER, Rules.COVER, Rules.GIVE_UP
 local GOODS, MOST_PEOPLE, PLAYER, RIVAL, SECOND, TEAM_COLORS =
   Rules.GOODS, Rules.MOST_PEOPLE, Rules.PLAYER, Rules.RIVAL, Rules.SECOND, Rules.TEAM_COLORS
-local TOWNSHIP, UNITS, UNIT_ORDER = Rules.TOWNSHIP, Rules.UNITS, Rules.UNIT_ORDER
+local PROVINCE_ORDER, UNITS, UNIT_ORDER, UPGRADES, UPGRADE_ORDER =
+  Rules.PROVINCE_ORDER, Rules.UNITS, Rules.UNIT_ORDER, Rules.UPGRADES, Rules.UPGRADE_ORDER
 local BAR, BAR_TOP, BUTTON_H, BUTTON_W, BUTTON_Y =
   Rules.BAR, Rules.BAR_TOP, Rules.BUTTON_H, Rules.BUTTON_W, Rules.BUTTON_Y
 local CELL, COLS, ROWS, thing_by_id = Map.CELL, Map.COLS, Map.ROWS, Map.thing_by_id
@@ -251,6 +252,7 @@ local function tap_map(x, y)
     else
       select_units({})
       state.building = thing.id
+      if BUILDINGS[thing.kind].upgrades then state.message_until = 0 end -- the line shows prices instead
       draw_selection()
     end
   elseif thing and thing.rock and #units == #settlers and not building then
@@ -317,7 +319,11 @@ end
 
 -- Trains in the building that is free soonest, or in the selected one.
 local function train_anywhere(kind)
-  local best
+  local best, side = nil, state.sides[PLAYER]
+  if UNITS[kind].province and side.charter and not side.province then
+    say("A " .. UNITS[kind].name .. " needs a Province. Tap BUILD, then PROVINCE.")
+    return
+  end
   for _, building in ipairs(state.buildings) do
     if building.team == PLAYER and building.done then
       for _, other in ipairs(BUILDINGS[building.kind].trains) do
@@ -388,23 +394,26 @@ end
 
 -- The button for the charter, and the two wide ones to choose with.
 local function charter_button(side)
-  if side.charter then
-    return { title = CHARTERS[side.charter].name, note = "your", more = "charter", icon = "icon_" .. side.charter, ready = true,
-      run = function() say("Your charter: " .. CHARTERS[side.charter].text .. ".") end }
+  if side.province then
+    return { title = CHARTERS[side.province].name, note = "your", more = "charter", icon = "icon_" .. side.province, ready = true,
+      run = function() say("Your charters: " .. CHARTERS[side.charter].text .. ", and " .. CHARTERS[side.province].text .. ".") end }
   end
   if side.advancing then
-    return { title = "CHARTER", note = "ready in", more = (side.advancing.at - state.tick) // SECOND + 1 .. " s", icon = "icon_charter",
+    return { title = side.advancing.step.name:upper(), note = "ready in", more = (side.advancing.at - state.tick) // SECOND + 1 .. " s", icon = "icon_charter",
       run = function() say("The town center trains nobody until then.") end }
   end
-  local one, two = price(TOWNSHIP.cost)
-  local ok = can_pay(side, TOWNSHIP.cost)
-  return { title = "CHARTER", note = one, more = two, icon = "icon_charter", ready = ok, special = ok,
-    run = function() state.choosing, state.placing = "charter", nil end }
+  local step = Buildings.next_step(side)
+  local ok, missing = can_pay(side, step.cost)
+  local one, two = price(step.cost)
+  -- A Province costs three goods, and there are two lines. The line of text says the rest.
+  if side.charter then one, two = ok and "can be" or "needs", ok and "yours!" or step.cost[missing] .. " " .. missing end
+  return { title = side.charter and "PROVINCE" or "CHARTER", note = one, more = two, icon = side.charter and "icon_province" or "icon_charter", ready = ok, special = ok,
+    run = function() state.choosing, state.placing, state.message_until = "charter", nil, 0 end }
 end
 
 local function charter_choices()
   local list = {}
-  for i, charter in ipairs(CHARTER_ORDER) do
+  for i, charter in ipairs(state.sides[PLAYER].charter and PROVINCE_ORDER or CHARTER_ORDER) do
     local ok = can_advance(PLAYER)
     list[i * 2] = {
       title = CHARTERS[charter].name, note = CHARTERS[charter].lines[1], more = CHARTERS[charter].lines[2], icon = "icon_" .. charter, wide = true, ready = ok, special = ok,
@@ -415,6 +424,38 @@ local function charter_choices()
     }
   end
   list[10] = { title = "LATER", note = "", ready = true, run = function() state.choosing = nil end }
+  return list
+end
+
+-- The foundry that is selected, if it can make upgrades.
+local function selected_foundry()
+  local building = state.building and thing_by_id[state.building]
+  return building and building.done and building.team == PLAYER and BUILDINGS[building.kind].upgrades and building or nil
+end
+
+local function upgrade_choices(foundry)
+  local list, side = {}, state.sides[PLAYER]
+  for i, kind in ipairs(UPGRADE_ORDER) do
+    local rule, ok = UPGRADES[kind], Buildings.can_upgrade(PLAYER, kind)
+    local count, found = Buildings.count_upgrades(PLAYER, kind)
+    local one, two = rule.lines[1], rule.lines[2]
+    if side.upgrades[kind] then
+      one, two = "yours", " "
+    elseif found then
+      one, two = "in work", " "
+    elseif count >= 2 then
+      one, two = "you have two,", "the most there can be"
+    elseif count >= 1 and not side.province then
+      one, two = "a second one", "needs a Province"
+    end
+    list[i * 2] = {
+      title = rule.name:upper(), note = one, more = two, icon = "icon_" .. kind, wide = true, ready = ok or side.upgrades[kind] ~= nil, special = ok,
+      run = function()
+        local done, why = Buildings.upgrade(foundry, kind)
+        if done then select_units({}) else say(side.upgrades[kind] and "You have it: " .. table.concat(rule.lines, " ") .. "." or why) end
+      end,
+    }
+  end
   return list
 end
 
@@ -442,8 +483,10 @@ local function menu()
     list[10] = { title = "LATER", note = "", ready = true, run = function() state.choosing = nil end }
     return list
   end
-  local list, building_page = {}, state.page == "build"
-  for i, kind in ipairs(building_page and {} or UNIT_ORDER) do
+  local foundry, building_page = selected_foundry(), state.page == "build"
+  local list = foundry and upgrade_choices(foundry) or {}
+  if foundry then building_page = false end
+  for i, kind in ipairs((building_page or foundry) and {} or UNIT_ORDER) do
     local waiting, trainer, needs = 0, false, trainer_of(kind)
     for _, building in ipairs(state.buildings) do
       if building.team == PLAYER then
@@ -452,12 +495,17 @@ local function menu()
       end
     end
     -- What is not open yet says what it needs instead of its price.
-    local one, two = price(UNITS[kind].cost)
-    if not trainer then one, two = "needs a", BUILDINGS[needs].charter and not side.charter and "Township" or needs end
+    local cost = Colony.price_of(PLAYER, kind)
+    local one, two = price(cost)
+    if UNITS[kind].province and not side.province then
+      one, two, trainer = "needs a", "Province", false
+    elseif not trainer then
+      one, two = "needs a", BUILDINGS[needs].charter and not side.charter and "Township" or needs
+    end
     if kind == "settler" and side.advancing then trainer = false end
     list[i] = {
       title = UNITS[kind].name:upper() .. (waiting > 0 and " +" .. waiting or ""), icon = "icon_" .. kind,
-      ready = trainer and can_pay(side, UNITS[kind].cost), note = one, more = two,
+      ready = trainer and can_pay(side, cost), note = one, more = two,
       run = function() train_anywhere(kind) end,
     }
   end
@@ -479,12 +527,15 @@ local function menu()
   else
     list[8] = { title = "IDLE", note = "select", more = "settlers", icon = "icon_idle", ready = true, run = select_idle }
   end
-  if building_page then
+  if foundry then
+    list[9] = { title = "TRAIN", note = "back to", more = "people", icon = "icon_train", ready = true, run = function() state.page = "train" select_units({}) end }
+  elseif building_page then
     list[9] = { title = "TRAIN", note = "back to", more = "people", icon = "icon_train", ready = true, run = turn_page }
   else
     -- It shines when there is something new to find behind it.
-    local new = not side.charter and not side.advancing and can_pay(side, TOWNSHIP.cost)
-    list[9] = { title = "BUILD", note = new and "charter" or "houses", more = new and "ready!" or "and more", icon = "icon_build", ready = true, special = new, run = turn_page }
+    local step = Buildings.next_step(side)
+    local new = step and not side.advancing and can_pay(side, step.cost)
+    list[9] = { title = "BUILD", note = new and step.name or "houses", more = new and "ready!" or "and more", icon = "icon_build", ready = true, special = new, run = turn_page }
   end
   list[10] = {
     title = "SHIPMENT", icon = "icon_ship", note = side.offer and "ready!" or floor(100 * side.points / points_needed(side)) .. "%",
@@ -503,8 +554,10 @@ end
 
 local function describe_selection()
   if state.choosing == "charter" then
-    return "A Township has room for " .. MOST_PEOPLE .. " people, farms, foundries and blockhouses. It costs " .. TOWNSHIP.cost.food .. " food, "
-      .. TOWNSHIP.cost.gold .. " gold and " .. TOWNSHIP.time // SECOND .. " s without new settlers."
+    local step, parts = Buildings.next_step(state.sides[PLAYER]) or Rules.PROVINCE, {}
+    for _, good in ipairs(GOODS) do if step.cost[good] then parts[#parts + 1] = step.cost[good] .. " " .. good end end
+    return (step == Rules.PROVINCE and "A Province has siege guns and a second upgrade." or "A Township has room for " .. MOST_PEOPLE .. " people, farms, foundries and blockhouses.")
+      .. " It costs " .. table.concat(parts, ", ") .. " and " .. step.time // SECOND .. " s without new settlers."
   end
   if state.boxing then return "Drag a box around units to select them." end
   if state.placing then
@@ -517,6 +570,11 @@ local function describe_selection()
         .. (has_builder(building) and "Select more settlers and tap it to build faster." or "Nobody builds it: select a settler and tap it.")
     end
     local text = BUILDINGS[building.kind].name .. ", health " .. floor(building.health)
+    if building == selected_foundry() then
+      local working = building.queue[1] and (UPGRADES[building.queue[1]] or UNITS[building.queue[1]])
+      return working and "The foundry works on: " .. working.name .. (#building.queue > 1 and ", and " .. #building.queue - 1 .. " more." or ".")
+        or "An upgrade costs 100 wood, 100 gold and 40 s. One as a Township, a second as a Province."
+    end
     if Colony.is_damaged(building) then return text .. " of " .. BUILDINGS[building.kind].health .. ". Select settlers and tap it to repair it for wood." end
     if BUILDINGS[building.kind].gives and building.done then
       return text .. ". Settlers at work: " .. workers_of(building) .. " of " .. BUILDINGS[building.kind].workers .. ". Select settlers and tap it to send them."
@@ -528,7 +586,7 @@ local function describe_selection()
   local count, parts = {}, {}
   for _, unit in ipairs(selected_units()) do count[unit.kind] = (count[unit.kind] or 0) + 1 end
   for _, kind in ipairs(UNIT_ORDER) do
-    if count[kind] then parts[#parts + 1] = count[kind] .. " " .. kind .. (count[kind] > 1 and kind ~= "cavalry" and "s" or "") end
+    if count[kind] then parts[#parts + 1] = count[kind] .. " " .. UNITS[kind].name .. (count[kind] > 1 and kind ~= "cavalry" and "s" or "") end
   end
   if #parts == 0 then
     local idle = 0
