@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Play Wickwork - Smolcade</title>
+<meta name="description" content="The lighthouse is dark. Dig, melt and join until it shines again.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%208%208%22%3E%3Cpath%20fill%3D%22%2314202b%22%20d%3D%22M0%200h8v8H0z%22%2F%3E%3Cpath%20fill%3D%22%234cc9f0%22%20d%3D%22M1%201h2v3H1z%22%2F%3E%3Cpath%20fill%3D%22%23ffc62e%22%20d%3D%22M4%204h1v1H4z%22%2F%3E%3Cpath%20fill%3D%22%23f72585%22%20d%3D%22M5%205h2v2H5z%22%2F%3E%3C%2Fsvg%3E">
+<link rel="canonical" href="https://smolcade.com/games/factory">
+<meta property="og:site_name" content="Smolcade">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Play Wickwork - Smolcade">
+<meta property="og:description" content="The lighthouse is dark. Dig, melt and join until it shines again.">
+<meta property="og:url" content="https://smolcade.com/games/factory/play">
+<meta property="og:image" content="https://smolcade.com/static/factory-pictures-6051e64528/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Wickwork: Belts loop all over a green bay, past diggers, kilns and benches, and carry beacons to a pier by the lighthouse">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/static/pages-d52fc520db/site.css">
+<link rel="stylesheet" href="/static/pages-d52fc520db/play.css">
+<script type="module" src="/static/pages-d52fc520db/play.js"></script>
+</head>
+<body class="play" style="--ground: #bdb6ff">
+<nav id="back"><a href="/games/factory">Back to Wickwork</a><button type="button" id="full" hidden>Full screen</button></nav>
+<main id="stage"><h1 class="hidden">Wickwork</h1><canvas id="screen" width="0" height="0" role="img" aria-label="Wickwork"></canvas></main>
+<div id="pad" role="group" aria-label="Direction buttons" hidden></div>
+<div id="actions" role="group" aria-label="Action buttons" hidden></div>
+<div id="loading">
+  <div class="inside">
+    <svg class="letters" viewBox="0 0 38 5" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h1v1h-1zM4 0h1v1h-1zM0 1h1v1h-1zM4 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM4 2h1v1h-1zM0 3h2v1h-2zM3 3h2v1h-2zM0 4h1v1h-1zM4 4h1v1h-1zM6 0h1v1h-1zM6 1h1v1h-1zM6 2h1v1h-1zM6 3h1v1h-1zM6 4h1v1h-1zM9 0h3v1h-3zM8 1h1v1h-1zM8 2h1v1h-1zM8 3h1v1h-1zM9 4h3v1h-3zM13 0h1v1h-1zM16 0h1v1h-1zM13 1h1v1h-1zM15 1h1v1h-1zM13 2h2v1h-2zM13 3h1v1h-1zM15 3h1v1h-1zM13 4h1v1h-1zM16 4h1v1h-1zM18 0h1v1h-1zM22 0h1v1h-1zM18 1h1v1h-1zM22 1h1v1h-1zM18 2h1v1h-1zM20 2h1v1h-1zM22 2h1v1h-1zM18 3h2v1h-2zM21 3h2v1h-2zM18 4h1v1h-1zM22 4h1v1h-1zM25 0h2v1h-2zM24 1h1v1h-1zM27 1h1v1h-1zM24 2h1v1h-1zM27 2h1v1h-1zM24 3h1v1h-1zM27 3h1v1h-1zM25 4h2v1h-2zM29 0h3v1h-3zM29 1h1v1h-1zM32 1h1v1h-1zM29 2h3v1h-3zM29 3h1v1h-1zM31 3h1v1h-1zM29 4h1v1h-1zM32 4h1v1h-1zM34 0h1v1h-1zM37 0h1v1h-1zM34 1h1v1h-1zM36 1h1v1h-1zM34 2h2v1h-2zM34 3h1v1h-1zM36 3h1v1h-1zM34 4h1v1h-1zM37 4h1v1h-1z"/></svg>
+    <progress id="progress" max="1" value="0" aria-label="Loading"></progress>
+    <p id="status" role="status">Loading</p>
+    <button type="button" id="go" hidden>Start</button>
+    <dl>
+      <div><dt>Lay a belt</dt><dd class="keys">Drag from a machine to where its goods should go</dd><dd class="touch">Drag from a machine to where its goods should go</dd></div>
+      <div><dt>Set down a machine</dt><dd class="keys">Click it below, then click the map or a belt</dd><dd class="touch">Tap it below, then tap the map or a belt</dd></div>
+      <div><dt>Turn, improve or remove</dt><dd class="keys">Click a machine, then a button</dd><dd class="touch">Tap a machine, then a button</dd></div>
+      <div><dt>Cross two belts</dt><dd class="keys">Drag straight across</dd><dd class="touch">Drag straight across</dd></div>
+    </dl>
+  </div>
+</div>
+<noscript><p class="message">The game needs JavaScript.</p></noscript>
+<script type="application/json" id="setup">{"engine":"/static/engine-458cf5a141/","at":"/static/factory-6dd3c37ddf/","files":[["art.lua",1544],["flow.lua",11054],["game.json",2500],["hand.lua",5581],["land.avif",331963],["looks.lua",8570],["main.lua",2801],["rules.lua",4079],["screen.avif",102266],["screen.lua",14362],["works.avif",663899],["works.lua",11662]],"wasmBytes":732118,"wait":false,"buttons":{"pad":[],"actions":[]}}</script>
+</body>
+</html>

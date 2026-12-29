@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Play Kettle Clash - Smolcade</title>
+<meta name="description" content="Two kettles, one kitchen table. Win by hand, or write the script that wins for you.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%208%208%22%3E%3Cpath%20fill%3D%22%2314202b%22%20d%3D%22M0%200h8v8H0z%22%2F%3E%3Cpath%20fill%3D%22%234cc9f0%22%20d%3D%22M1%201h2v3H1z%22%2F%3E%3Cpath%20fill%3D%22%23ffc62e%22%20d%3D%22M4%204h1v1H4z%22%2F%3E%3Cpath%20fill%3D%22%23f72585%22%20d%3D%22M5%205h2v2H5z%22%2F%3E%3C%2Fsvg%3E">
+<link rel="canonical" href="https://smolcade.com/games/arena">
+<meta property="og:site_name" content="Smolcade">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Play Kettle Clash - Smolcade">
+<meta property="og:description" content="Two kettles, one kitchen table. Win by hand, or write the script that wins for you.">
+<meta property="og:url" content="https://smolcade.com/games/arena/play">
+<meta property="og:image" content="https://smolcade.com/static/arena-pictures-8ca3585872/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Kettle Clash: An orange cooking pot fires a drop at a blue coffee pot, past sugar cubes on a kitchen table">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/static/pages-d52fc520db/site.css">
+<link rel="stylesheet" href="/static/pages-d52fc520db/play.css">
+<script type="module" src="/static/pages-d52fc520db/play.js"></script>
+</head>
+<body class="play" style="--ground: #ff9f66">
+<nav id="back"><a href="/games/arena">Back to Kettle Clash</a><button type="button" id="full" hidden>Full screen</button></nav>
+<main id="stage"><h1 class="hidden">Kettle Clash</h1><canvas id="screen" width="0" height="0" role="img" aria-label="Kettle Clash"></canvas></main>
+<div id="pad" role="group" aria-label="Direction buttons" hidden></div>
+<div id="actions" role="group" aria-label="Action buttons" hidden></div>
+<div id="loading">
+  <div class="inside">
+    <svg class="letters" viewBox="0 0 55 5" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h1v1h-1zM3 0h1v1h-1zM0 1h1v1h-1zM2 1h1v1h-1zM0 2h2v1h-2zM0 3h1v1h-1zM2 3h1v1h-1zM0 4h1v1h-1zM3 4h1v1h-1zM5 0h4v1h-4zM5 1h1v1h-1zM5 2h3v1h-3zM5 3h1v1h-1zM5 4h4v1h-4zM10 0h3v1h-3zM11 1h1v1h-1zM11 2h1v1h-1zM11 3h1v1h-1zM11 4h1v1h-1zM14 0h3v1h-3zM15 1h1v1h-1zM15 2h1v1h-1zM15 3h1v1h-1zM15 4h1v1h-1zM18 0h1v1h-1zM18 1h1v1h-1zM18 2h1v1h-1zM18 3h1v1h-1zM18 4h4v1h-4zM23 0h4v1h-4zM23 1h1v1h-1zM23 2h3v1h-3zM23 3h1v1h-1zM23 4h4v1h-4zM32 0h3v1h-3zM31 1h1v1h-1zM31 2h1v1h-1zM31 3h1v1h-1zM32 4h3v1h-3zM36 0h1v1h-1zM36 1h1v1h-1zM36 2h1v1h-1zM36 3h1v1h-1zM36 4h4v1h-4zM42 0h2v1h-2zM41 1h1v1h-1zM44 1h1v1h-1zM41 2h4v1h-4zM41 3h1v1h-1zM44 3h1v1h-1zM41 4h1v1h-1zM44 4h1v1h-1zM47 0h3v1h-3zM46 1h1v1h-1zM47 2h2v1h-2zM49 3h1v1h-1zM46 4h3v1h-3zM51 0h1v1h-1zM54 0h1v1h-1zM51 1h1v1h-1zM54 1h1v1h-1zM51 2h4v1h-4zM51 3h1v1h-1zM54 3h1v1h-1zM51 4h1v1h-1zM54 4h1v1h-1z"/></svg>
+    <progress id="progress" max="1" value="0" aria-label="Loading"></progress>
+    <p id="status" role="status">Loading</p>
+    <button type="button" id="go" hidden>Start</button>
+    <dl>
+      <div><dt>Choose and start</dt><dd class="keys">Click, or arrow keys, X and Z</dd><dd class="touch">Tap</dd></div>
+      <div><dt>Walk</dt><dd class="keys">Arrow keys or WASD</dd><dd class="touch">Direction pad</dd></div>
+      <div><dt>Shoot</dt><dd class="keys">Z or Space, or hold the mouse button to aim</dd><dd class="touch">Shoot button, or touch the table</dd></div>
+      <div><dt>Lid</dt><dd class="keys">Hold X while you stand</dd><dd class="touch">Lid / dash button while you stand</dd></div>
+      <div><dt>Dash</dt><dd class="keys">X while you walk</dd><dd class="touch">Lid / dash button while you walk</dd></div>
+    </dl>
+  </div>
+</div>
+<noscript><p class="message">The game needs JavaScript.</p></noscript>
+<script type="application/json" id="setup">{"engine":"/static/engine-458cf5a141/","at":"/static/arena-8e938d098d/","files":[["bot_drizzle.lua",2261],["bot_earl.lua",2877],["bot_percolator.lua",1878],["bot_potlid.lua",1282],["bot_simmer.lua",504],["bot_teaspoon.lua",1009],["bot_whistler.lua",1170],["bots.lua",8808],["game.json",3309],["kettles.avif",827275],["kitchen.webp",206126],["main.lua",5836],["maps.lua",4732],["rules.lua",14146],["screen.lua",14429]],"wasmBytes":732118,"wait":false,"buttons":{"pad":["up","down","left","right"],"actions":[["b","Lid / dash"],["a","Shoot"]]}}</script>
+</body>
+</html>

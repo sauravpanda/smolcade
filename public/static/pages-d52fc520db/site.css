@@ -66,7 +66,7 @@ button:disabled { opacity: 0.5; cursor: default; background: none; color: var(--
 .shelf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(14px, 2.4vw, 28px); }
 .shelf li:first-child { grid-column: 1 / -1; }
 .shelf a { display: flex; flex-direction: column; height: 100%; background: var(--ground); text-decoration: none; }
-.shelf img { width: 100%; }
+.shelf img, .more img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: 50% var(--focus); }
 .label { display: block; padding: 16px 20px 20px; }
 .label strong { display: block; font-size: 1.5rem; line-height: 1.2; }
 .shelf li:first-child strong { font-size: 2.2rem; }
@@ -102,7 +102,9 @@ button:disabled { opacity: 0.5; cursor: default; background: none; color: var(--
 .pitch .lead { flex: 1 1 320px; font-weight: 600; }
 .play:not(body) { display: inline-block; padding: 14px 52px; background: var(--ink); color: #fff; font-size: 1.6rem; line-height: 1.3; font-weight: 700; text-decoration: none; }
 .play:not(body):hover { background: var(--paper); color: var(--ink); }
-.large img { width: 100%; }
+/* A picture that is nearly square would fill more than the window. */
+.large { display: block; background: var(--back); }
+.large img { width: min(100%, 640px * var(--ratio)); margin-inline: auto; }
 .columns { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 40px 56px; margin-top: clamp(36px, 5vw, 56px); }
 .columns p { margin-top: 12px; max-width: 60ch; }
 .facts { margin-block: 20px; }
@@ -115,12 +117,18 @@ thead th { border: 0; }
 /* On a phone, how to play with keys is of no use. */
 @media (pointer: coarse) and (max-width: 950px) { table .keys { display: none; } }
 .game section:not(.columns > section) { margin-top: clamp(40px, 6vw, 64px); }
+.extra { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 56px; padding: clamp(22px, 4vw, 44px); background: var(--ink); color: #fff; }
+.extra :focus-visible { outline-color: #fff; box-shadow: none; }
+.extra p { margin-top: 14px; }
+.extra a { font-weight: 700; }
+.extra figure { margin: 0; }
+.extra figcaption { font-weight: 700; }
+.extra pre { margin: 10px 0 0; padding: 16px 18px; overflow-x: auto; background: #fff; color: var(--ink); }
 .shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 2vw, 24px); margin-top: 18px; }
 .shots img { width: 100%; }
-.more { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 2vw, 24px); margin-top: 18px; }
+.more { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 2vw, 24px); margin-top: 18px; }
 .more a { display: block; background: var(--ink); color: #fff; font-weight: 700; text-decoration: none; }
 .more span { display: block; padding: 10px 14px 12px; }
-.more img { width: 100%; }
 .names { margin-top: 20px; font-size: 1.4rem; font-weight: 700; }
 .names a { display: inline-block; padding-block: 6px; }
 
@@ -136,7 +144,7 @@ thead th { border: 0; }
 .dark ~ .bottom { border-top: 2px solid #3b4a58; }
 
 @media (max-width: 759px) {
-  .shelf, .shots, .columns, .findings > div { grid-template-columns: minmax(0, 1fr); }
+  .shelf, .shots, .columns, .extra, .findings > div { grid-template-columns: minmax(0, 1fr); }
   .more { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .shelf li:first-child strong { font-size: 1.8rem; }
   .play:not(body) { width: 100%; text-align: center; }
