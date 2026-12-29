@@ -1,0 +1,10 @@
+// Your team goes into Local.xcconfig, which git ignores: DEVELOPMENT_TEAM = ABCDE12345
+#include? "Local.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = com.smolcade.app
+MARKETING_VERSION = 0.1.0
+// Every upload to TestFlight needs a new number here.
+CURRENT_PROJECT_VERSION = 1
+
+// The oldest iOS on which the engine was seen to run. It needs WebAssembly with exnref.
+IPHONEOS_DEPLOYMENT_TARGET = 18.6

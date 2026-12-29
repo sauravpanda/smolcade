@@ -4,11 +4,18 @@
 //   controls  rows for the start page: what it does, keys and mouse, touch
 //   pad       directions on the on-screen pad
 //   actions   the other on-screen buttons, as [button, label]
+//   picture   a file in pictures/, 16:9 and at least 640 x 360. A list without it works too
+//   hold      how to hold a phone: "sideways", or "either" if both ways are good (the default)
+//   featured  true for the game that a list shows first and larger
+//
+// bundle.mjs writes the same list to games.json, for programs that cannot read this file.
 
 export const GAMES = {
   pong: {
     title: "Pong",
     about: "Keep the ball away from your side, on the left.",
+    picture: "pong.png",
+    hold: "sideways",
     controls: [["Move", "Up and Down, W and S, or hold the mouse button", "Touch or drag"]],
     pad: [],
     actions: [],
@@ -16,6 +23,8 @@ export const GAMES = {
   platformer: {
     title: "Platformer",
     about: "Collect every coin. Jump on the enemy, and mind the gap.",
+    picture: "platformer.png",
+    hold: "either",
     controls: [
       ["Walk", "Left and Right, or A and D", "Arrow buttons"],
       ["Jump", "Up or W", "Jump button"],
@@ -27,6 +36,8 @@ export const GAMES = {
   shooter: {
     title: "Shooter",
     about: "Survive waves of enemies among the walls.",
+    picture: "shooter.png",
+    hold: "either",
     controls: [
       ["Walk", "Arrow keys or WASD", "Direction pad"],
       ["Shoot the way you walk", "Z or Space", "A button"],
@@ -39,6 +50,9 @@ export const GAMES = {
   smolony: {
     title: "Smolony",
     about: "Gather, build, train and take the rival town center. A match lasts about 10 to 15 minutes.",
+    picture: "smolony.jpg",
+    hold: "sideways",
+    featured: true,
     controls: [
       ["Look around", "Drag the land, arrow keys or WASD, or click the small map", "Drag the land, or touch the small map"],
       ["Closer or further away", "ZOOM button", "ZOOM button"],
@@ -57,6 +71,8 @@ export const GAMES = {
   lawn: {
     title: "Lawn",
     about: "Mow the grass, or sow some more.",
+    picture: "lawn.png",
+    hold: "either",
     controls: [
       ["Drive", "Arrow keys or WASD", "Direction pad"],
       ["Sow", "Z or Space", "A button"],

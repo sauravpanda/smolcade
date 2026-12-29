@@ -159,6 +159,7 @@ The browser must support the standard WebAssembly exception instructions (`exnre
 - [EXPERIMENTS.md](EXPERIMENTS.md): what we measured, how, and how sure we are
 - [PLAN.md](PLAN.md): what comes next
 - [benchmark](benchmark/README.md): Smolcade against Phaser
+- [apps/ios](apps/ios/README.md): the games as an iPhone app
 
 ## Licence
 
