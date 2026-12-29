@@ -186,6 +186,7 @@ local function show_thing(thing, tile, clock)
     local item = thing.items[1]
     if not (item and item.p >= 32) then set(look.body, "frame", clock) end
     show_goods(thing.items, tile, nil, GOODS_ON)
+    show_bubble(look, thing, c)
   elseif kind ~= "pier" then
     local layer = MACHINES + (tile - 1) // COLUMNS * 4
     if not look then
@@ -208,7 +209,7 @@ end
 
 function Looks.draw()
   round = round + 1
-  local clock = state.tick // 2 % 8
+  local clock = state.tick * R.PACE // 2 % 8 -- the slats go as fast as the goods
   for tile = 1, COLUMNS * ROWS do
     local thing = state.things[tile]
     if thing then show_thing(thing, tile, clock) elseif parts[tile] then drop(tile) end

@@ -29,8 +29,8 @@ end
 put("u_top", "top", 0, 0, LAYER)
 put("u_bottom", "bottom", 0, BAR, LAYER)
 local goal_icon = put("u_goal", "good", 24, 22, LAYER + 2, { scale = 1.9 })
-local goal_name = text("u_goal_name", 48, 4, 236, 17, LIGHT)
-local goal_have = text("u_goal_have", 288, 4, 80, 17, WARM)
+local goal_name = text("u_goal_name", 48, 4, 222, 17, LIGHT)
+local goal_have = text("u_goal_have", 272, 4, 98, 17, WARM)
 create("u_bar_back", { x = 50, y = 26, w = 316, h = 10, color = "#0d1420", layer = LAYER + 1 })
 local goal_bar = create("u_bar", { x = 51, y = 27, w = 0, h = 8, color = "#ffb93f", layer = LAYER + 2 })
 put("u_coin", "coin", 392, 22, LAYER + 2)
@@ -109,6 +109,7 @@ function Screen.describe(thing)
   local kind = thing.kind
   if kind == "belt" then return "A belt. It takes from behind and from both sides." end
   if kind == "crossing" then return "Two belts cross here. They do not mix." end
+  if thing.why and kind == "splitter" then return "Splitter: nothing beside it takes " .. NAMES[thing.items[1].kind] .. " now." end
   if kind == "splitter" then return "It shares goods among all belts and machines beside it." end
   local name = MACHINES[kind].name
   if thing.why == "full" then return name .. ": full. Its front leads nowhere, or the way is blocked." end

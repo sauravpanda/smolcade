@@ -67,6 +67,13 @@ local function empty(thing)
   end
 end
 
+-- Does the neighbour at `side` lead into this tile?
+local function fed_from(tile, side)
+  local other = state.things[BESIDE[tile][side]]
+  return other and (other.dir == back(side) or other.kind == "splitter" or other.lanes and other.lanes[side % 2 + 1].dir == back(side)) or false
+end
+local function is_fed(tile) return fed_from(tile, 1) or fed_from(tile, 2) or fed_from(tile, 3) or fed_from(tile, 4) end
+
 -- Returns the coins that came back, or nil if there is nothing to remove.
 function Works.take_away(tile)
   local thing = state.things[tile]
@@ -95,15 +102,6 @@ function Works.can_place(kind, tile)
   return true
 end
 
--- Does anything lead into this belt?
-local function is_fed(belt)
-  for side = 1, 4 do
-    local other = state.things[BESIDE[belt.tile][side]]
-    if other and (other.dir == back(side) or other.kind == "splitter" or other.lanes and other.lanes[side % 2 + 1].dir == back(side)) then return true end
-  end
-  return false
-end
-
 -- Which way a new machine looks: like the belt it replaces, to the pier, on from a belt that ends
 -- here, or to a belt that starts here. Never onto a belt in use, if there is another way.
 local function best_way(tile)
@@ -114,7 +112,7 @@ local function best_way(tile)
     local next_to = BESIDE[tile][side]
     local other = state.things[next_to]
     if other and other.kind == "pier" then return side end
-    if other and other.kind == "belt" and other.dir ~= back(side) and not is_fed(other) then starts = starts or side end
+    if other and other.kind == "belt" and other.dir ~= back(side) and not is_fed(next_to) then starts = starts or side end
     if other and other.dir == back(side) and not state.things[BESIDE[tile][back(side)]] then on = back(side) end
     if not other and is_land(next_to) then free = free or side end
   end
@@ -130,7 +128,7 @@ function Works.place(kind, tile)
   state.coins = state.coins - cost
   local thing = { kind = kind, tile = tile, paid = cost, level = 1 }
   if kind == "splitter" then
-    thing.items, thing.last = {}, 4
+    thing.items, thing.last, thing.still = {}, 4, 0
   else
     thing.dir, thing.has, thing.out, thing.done, thing.busy, thing.still = dir, {}, {}, 0, 0, 0
   end
@@ -226,7 +224,9 @@ function Works.stroke_to(side)
   -- One value for each step, false if there is nothing to undo.
   stroke.before[#path] = thing and not new[here] and thing.dir or false
   if thing and thing.kind == "belt" then
-    if straight and not new[here] and thing.dir % 2 ~= side % 2 then cross(here, side) else turn_belt(thing, side) end
+    -- A corner that nothing feeds from behind has no line to cross: it turns.
+    local crosses = straight and not new[here] and thing.dir % 2 ~= side % 2 and fed_from(here, back(thing.dir))
+    if crosses then cross(here, side) else turn_belt(thing, side) end
   elseif thing and thing.kind == "crossing" then
     local lane = thing.lanes[side % 2 + 1]
     if straight and lane.dir ~= side then

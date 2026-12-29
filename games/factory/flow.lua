@@ -9,7 +9,7 @@
 -- inside the machine or splitter that gave it.
 
 local R = require("rules")
-local COLUMNS, ROWS, DX, DY, LENGTH, GAP = R.COLUMNS, R.ROWS, R.DX, R.DY, R.LENGTH, R.GAP
+local COLUMNS, ROWS, DX, DY, LENGTH, GAP, PACE = R.COLUMNS, R.ROWS, R.DX, R.DY, R.LENGTH, R.GAP, R.PACE
 local GOODS, HOLDS, OUT, RECIPES, MACHINES, SPEED = R.GOODS, R.HOLDS, R.OUT, R.RECIPES, R.MACHINES, R.SPEED
 local Flow = {}
 
@@ -170,7 +170,7 @@ local function advance(items, last)
   local limit = last
   for i = 1, #items do
     local item = items[i]
-    if item.p < limit then item.p = item.p + 1 end
+    if item.p < limit then item.p = item.p + PACE end
     limit = item.p - GAP
   end
 end
@@ -256,6 +256,14 @@ function Flow.step()
   for tile = 1, COLUMNS * ROWS do
     local thing = things[tile]
     if thing and thing.kind ~= "digger" then pull(thing) end
+  end
+  for tile = 1, COLUMNS * ROWS do
+    local thing = things[tile]
+    if thing and thing.kind == "splitter" then
+      -- What it holds in the middle now found nobody who takes it.
+      local held = thing.items[1] and thing.items[1].p >= GAP
+      thing.why, thing.still = held and "full" or nil, held and thing.still + 1 or 0
+    end
   end
   return events
 end

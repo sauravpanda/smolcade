@@ -224,7 +224,7 @@ test("two and three belts join in turns", function()
   books_are_right()
 end)
 
-test("a full belt carries nearly two goods a second", function()
+test("a full belt carries more than three goods a second", function()
   start()
   drag({ 5, 5 }, { 14, 5 })
   for _ = 1, 1200 do
@@ -235,8 +235,8 @@ test("a full belt carries nearly two goods a second", function()
     end
     step(1)
   end
-  -- 20 seconds, of which it takes 9.6 to cross 9 tiles.
-  assert(state.delivered.wax >= 17, "delivered " .. state.delivered.wax)
+  -- 20 seconds, of which it takes 4.8 to cross 9 tiles.
+  assert(state.delivered.wax >= 46, "delivered " .. state.delivered.wax)
   books_are_right()
 end)
 
@@ -281,6 +281,21 @@ test("a splitter feeds machines beside it, only with what they can use", functio
   for i = 1, 8 do load_belt(5, 5, i % 2 == 0 and "wax" or "glass") step(100) end
   step(900)
   assert(state.delivered.glass == 4 and state.delivered.wax + state.used.wax == 4 and state.used.wax >= 2)
+  books_are_right()
+end)
+
+test("a splitter that nobody takes from says so", function()
+  start()
+  set_down("splitter", 7, 5)
+  drag({ 5, 5 }, { 7, 5 })
+  load_belt(6, 5, "wax")
+  step(200)
+  tap(7, 5)
+  step(1)
+  assert(entities["b" .. tile(7, 5)].frame == 1 and entities.u_line.text:find("nothing beside it takes wax"))
+  drag({ 7, 5 }, { 7, 8 })
+  step(60)
+  assert(not exists("b" .. tile(7, 5)))
   books_are_right()
 end)
 
@@ -330,6 +345,13 @@ test("a new machine does not look onto a belt in use", function()
   assert(thing(5, 5).dir ~= RIGHT)
   set_down("kiln", 6, 2)
   assert(thing(6, 2).dir == DOWN, "to a belt that starts there")
+end)
+
+test("a drag straight on through a corner turns it", function()
+  start()
+  drag({ 5, 2 }, { 5, 5 }, { 8, 5 })
+  drag({ 5, 4 }, { 5, 8 })
+  assert(thing(5, 5).kind == "belt" and thing(5, 5).dir == DOWN and thing(6, 5).dir == RIGHT)
 end)
 
 test("a belt may cross itself, and goods survive a belt that becomes a crossing", function()

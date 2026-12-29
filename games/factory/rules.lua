@@ -8,8 +8,8 @@ R.TOP, R.BOTTOM = 66, 386        -- the map on the screen lies between the bars
 -- Directions: 1 right, 2 down, 3 left, 4 up.
 R.DX, R.DY = { 1, 0, -1, 0 }, { 0, 1, 0, -1 }
 
--- A good goes 64 steps to cross a tile, one each tick, and keeps 32 from the next.
-R.LENGTH, R.GAP, R.ON_BELT = 64, 32, 2
+-- A good goes 64 steps to cross a tile, PACE each tick, and keeps 32 from the next.
+R.LENGTH, R.GAP, R.ON_BELT, R.PACE = 64, 32, 2, 2
 
 R.GOODS = { "wax", "sand", "ore", "candle", "glass", "copper", "lamp", "mirror", "lantern", "beacon" }
 R.NAMES = {

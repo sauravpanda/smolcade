@@ -10,8 +10,8 @@ one more lamp along the shore. The last one lights the lighthouse, and that is t
 upright and a sideways phone both show a tile at about 25 pixels. The pier (three tiles) is on the right, the
 three fields of wax, sand and ore lie apart. Which field is which changes from game to game, as do the rocks.
 
-**What moves.** Belts carry at most 2 goods per tile, so a full map has at most 300 goods. That is what keeps
-it below 1000 entities. A belt takes from behind and from both sides, in turns.
+**What moves.** Belts carry at most 2 goods per tile and crossings 4. The land has 130 tiles, so even a map full
+of crossings has at most 520 goods and stays below 1000 entities. A belt takes from behind and from both sides, in turns.
 
 | Machine | What it does |
 |---|---|

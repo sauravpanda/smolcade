@@ -214,7 +214,7 @@ end
 -- ---- Thinking
 
 local seed_wait
-local goal, stage, roots, found, tries, choice, checked, built = 0, "think", nil, nil, 0, nil, 0, nil
+local goal, stage, roots, found, tries, choice, checked, built, built_at = 0, "think", nil, nil, 0, nil, 0, nil, 0
 local mess_until = skill == "messy" and 7200 or 0
 
 local function choose()
@@ -326,7 +326,7 @@ local function think()
     end
     return wait(1)
   elseif stage == "check" then
-    if stands(built) then stage = "run" return end
+    if stands(built) then stage, built_at = "run", state.tick return end
     -- A slip of the finger: once more, all of it.
     checked = checked + 1
     print("slip at goal " .. goal .. ", tick " .. state.tick)
@@ -335,9 +335,10 @@ local function think()
   elseif stage == "run" then
     -- A machine that got something wrong, or nothing for long: all of it once more.
     for _, thing in pairs(state.things) do
-      if built and thing.has and thing.still > 900 and (thing.why == "wrong" or thing.why == "waits" and thing.still > 3600) then
+      if built and state.tick - built_at > 2400 and thing.has and thing.still > 900 and (thing.why == "wrong" or thing.why == "waits" and thing.still > 2400) then
         print("stuck at goal " .. goal .. ", tick " .. state.tick .. ": " .. thing.kind .. " " .. thing.why .. " " .. (thing.what or ""))
         build(built)
+        stage = "check"
         return
       end
     end
