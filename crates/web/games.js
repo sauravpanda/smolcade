@@ -66,6 +66,19 @@ export const GAMES = {
     pad: [],
     actions: [],
   },
+  arena: {
+    title: "Kettle Clash",
+    about: "Two kettles fight, each driven by a small script. Pick two and watch, or take a side yourself.",
+    controls: [
+      ["Choose and start", "Click, or arrow keys, X and Z", "Tap"],
+      ["Walk", "Arrow keys or WASD", "Direction pad"],
+      ["Shoot", "Z or Space, or hold the mouse button to aim", "Shoot button, or touch the table"],
+      ["Lid", "Hold X while you stand", "Lid / dash button while you stand"],
+      ["Dash", "X while you walk", "Lid / dash button while you walk"],
+    ],
+    pad: ["up", "down", "left", "right"],
+    actions: [["b", "Lid / dash"], ["a", "Shoot"]],
+  },
   lawn: {
     title: "Lawn",
     about: "Mow the grass, or sow some more.",
