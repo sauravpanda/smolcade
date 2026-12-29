@@ -117,7 +117,7 @@ Share pictures and the site map name `https://smolcade.com`, so links on X show 
 
 ## The painted games
 
-The PNG files of Smolony take 16.0 MB. The build makes them smaller and leaves `games/` as it is. The player finds the parts in a
+The PNG files of Smolony take 18.8 MB. The build makes them smaller and leaves `games/` as it is. The player finds the parts in a
 team's color by their exact shade of magenta, so we compared the pictures after coloring them blue. The table shows how far a
 color channel (0 to 255) is off, in 1 of 100 cases, and at worst:
 

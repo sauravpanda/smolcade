@@ -23,17 +23,17 @@ export const SITE_GAMES = {
     color: "#b4d169",
     line: "Two towns, one valley. Take theirs before they take yours.",
     about:
-      "A strategy game against the computer. Send settlers for berries, wood and gold, build up your town, train an army and march on the town center of your rival.",
+      "A strategy game against the computer. Send settlers for berries, wood and gold, build up your town, and bring soldiers and siege guns to the town center of your rival.",
     length: "10 to 15 minutes, and never more than 20",
     painted: true,
     wait: true,
     hold: "sideways",
-    play: { player: "experiments/smolony/player.lua", skill: "quick", seed: 8 },
+    play: { player: "experiments/smolony/player.lua", skill: "quick", seed: 82037 },
     shots: [
-      { tick: 27200, alt: "Blue soldiers on foot and on horseback attack a town of red houses" },
-      { tick: 8500, alt: "A blue town center with a house and a barracks, and one more building going up" },
-      { tick: 28900, alt: "Cavalry rides past a windmill and a wheat field at the edge of the blue town" },
-      { tick: 39100, alt: "The red town center is on fire while blue pikemen surround it" },
+      { tick: 39060, alt: "Blue siege guns fire at a red town center, which is burning" },
+      { tick: 29820, alt: "A blue town center with a golden dome, with houses, barracks and soldiers around it" },
+      { tick: 31920, alt: "Blue soldiers with a siege gun fight red soldiers outside the red town" },
+      { tick: 36120, alt: "Red soldiers attack the blue town, and blue soldiers defend it" },
     ],
   },
   arena: {
