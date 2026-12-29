@@ -10,7 +10,7 @@ Measured from 24 December 2026 on, on one Apple M1 Max running macOS 27.0.1.
 | Did the random spin fix endless rallies? | Yes | Stuck games fell from 98.3% to 0% |
 | Do error messages help fix typos? | Mostly | All 1,000 typos caught; 75.6% got the right suggestion |
 | Does the browser build match the native version? | Yes, after fixing the maths | Pong: 0 of 200 differed. All-maths script: 100 of 100 differed before the fix, 0 of 100 after |
-| Is the strategy game Smolony balanced? | Yes, for simulated players | 420 matches with today's rules, all three levels inside their targets. Whether it is fun is not tested |
+| Is the strategy game Smolony balanced? | Mostly, for simulated players | 420 matches with today's rules. Two of three levels inside their targets, the best one a point below. One choice, Gunners, is a little too strong. Whether it is fun is not tested |
 | Is the bot arena Kettle Clash fair? | Yes | 0 of 1,260 matches changed when the bots swapped sides. The best bot wins 75% |
 | Can the factory game Wickwork be finished? | Yes, by simulated players | 128 of 128 games. No person has finished it yet |
 | Do agents do better with Smolcade than Phaser? | **No sign of it so far** | Four pilots, no full run. In the latest, success was about equal, and Smolcade used 20% more tokens |
@@ -531,6 +531,50 @@ minutes. On an upright phone a tile is only about 26 pixels wide. A new game nee
 No person has finished the game yet.
 
 To repeat the reviewer's part: `node experiments/factory/games.mjs 12 --from 70001`.
+
+## 20. Smolony with a Province, siege guns and upgrades
+
+**Why it matters.** A Township can now become a Province, which makes siege guns. There are also three upgrades. Soldiers
+alone now need long to take a town center. The computer opponent uses all of it at the same prices.
+
+**What we did.** The rules were tuned on seeds 1 to 120. Then the author played seeds 11001 to 11100 and the reviewer
+seeds 82001 to 82040, with each player. The rules were not changed after that.
+
+| Player | Author | Reviewer | Together (95% range) | Target |
+|---|---|---|---|---|
+| beginner | 37 of 100 | 14 of 40 | 51 of 140, 36% (29% to 45%) | 25 to 50% |
+| average | 62 of 100 | 23 of 40 | 85 of 140, 61% (52% to 68%) | 50 to 70% |
+| quick | 67 of 100 | 30 of 40 | 97 of 140, 69% (61% to 76%) | 70 to 90%: **a point below** |
+
+Doing nothing lost all 40 matches.
+
+| Question | Author | Reviewer | Together (95% range) | Target |
+|---|---|---|---|---|
+| Took 10 to 15 minutes | 228 of 300 | 83 of 120 | 74% (70% to 78%) | 75%: **a point below** |
+| Militia beat Growers, picked at random | 42 of 82 | 11 of 30 | 47% (38% to 57%) | 40 to 60% |
+| Gunners beat Harbour, picked at random | 45 of 74 | 22 of 29 | 65% (55% to 74%) | 40 to 60%: **missed** |
+| Siege guns did half the damage or more | 122 of 218 | 46 of 91 | 54% (49% to 60%) | most |
+| Won after falling under half the other's people | 1 of 105 | 0 of 57 | 1% (0% to 3%) | 15%, but only by step 4 |
+
+No match took more than 20 minutes.
+
+**Can Gunners be made weaker by changing one number?** The author tried twice, on copies of the game where one side always has
+Gunners and the other Harbour. These used tuning seeds:
+
+| Rules | Gunners won |
+|---|---|
+| As they are | 213 of 361, 59% |
+| Smaller discount on siege guns | 223 of 363, 61% |
+| Fewer points for the shipments of Harbour | 227 of 360, 63% |
+
+Each is accurate to about 5 points, so there is no sign that either helped, and the rules stayed as they were.
+
+**In plain words.** Siege guns matter, better players still win more often, and matches end in time. Gunners is the better of
+two choices that should be equal, and whoever falls far behind still loses.
+
+**What this cannot show:** whether the game is fun, or whether guns and walls feel fair. No person has played these rules
+in a test. To repeat the reviewer's part: `node experiments/smolony/matches.mjs 40 beginner average quick --from 82001`.
+More details: [experiments/smolony](experiments/smolony/README.md).
 
 ## Not proven yet
 

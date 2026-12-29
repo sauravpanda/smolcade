@@ -84,7 +84,7 @@ If neither holds, change the design before adding features.
 - Sprites and sound: neither game needs them to work, so they wait. Sprites would help
   most in the shooter, where you cannot see which way the player aims.
 
-## 5. Smolony, a real-time strategy game: new look and two of five deeper steps done
+## 5. Smolony, a real-time strategy game: new look and three of five deeper steps done
 
 `games/smolony` is a random map against one computer opponent, played by touch or mouse.
 The first version needed no change of the engine. It showed these gaps, worst first:
@@ -111,12 +111,16 @@ The deeper rules come in five steps:
 1. Done: Township, two charters, farms, cover, giving up.
 2. Done: a foundry, rangers and blockhouses, repairs, and a new ending: a siege, a last battle, and a
    limit of 20 minutes.
-3. Province, siege guns and upgrades.
+3. Done: Province, siege guns and three upgrades. Soldiers alone now need long for a town center.
 4. A river with fords, and landing places to fight over.
 5. Packs of shipments to choose from.
 
-Known weak spots: a colony that falls far behind almost never comes back, goods pile up late in a match (step 3
-should give them a use), and the Militia charter may be too strong. A few people should play it before step 3 is balanced.
+Known weak spots:
+
+- A colony that falls far behind almost never comes back. Giving up after 12:00 may be one reason, not tested.
+- Gunners beats Harbour about 6 times in 10. Two changes of numbers did not help, so Harbour probably needs a different
+  advantage. Step 5 changes shipments, which are what Harbour is about, so decide it there.
+- No person has played these rules in a test. A few should, before step 4 is balanced.
 
 How the game was measured: [experiments/smolony](experiments/smolony/README.md).
 

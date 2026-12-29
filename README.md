@@ -23,7 +23,7 @@ a screen. People play the same game in a browser. The engine is written in Rust.
 - **Errors say what to do.** In a test with 1,000 typos in names,
   [every error gave the right line and listed the valid names](EXPERIMENTS.md#4-do-error-messages-help-fix-typos).
 - **Scripts can play whole matches.** That is how Smolony was balanced:
-  [420 matches](EXPERIMENTS.md#17-smolony-with-three-new-things-to-build-and-a-new-ending) at three levels of skill.
+  [420 matches](EXPERIMENTS.md#20-smolony-with-a-province-siege-guns-and-upgrades) at three levels of skill.
 - **The browser plays the same game.** Firefox, and Safari on a Mac and in iPhone simulators, matched the native engine in
   [every game compared](EXPERIMENTS.md#12-real-browsers). Touch, mouse and keyboard work.
 - **The manual is one page.** [GAMES.md](GAMES.md) is all an agent has to read.
