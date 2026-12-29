@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>One moment of Wickwork</title>
+<!-- Plays a recorded input as fast as it can, then shows that moment. Serve the repository and open
+     /experiments/factory/shot.html?ticks=6000&seed=1&input=/target/factory/seed1.txt&scale=2
+     The input is what `sim --player ... --json` reports; `held=` takes one in the address. -->
+<style>body { margin: 0; background: #000 } canvas { display: block }</style>
+<canvas id="screen"></canvas>
+<script type="module">
+  import { loadGame } from "/crates/web/smolcade.js";
+  import { draw, loadArt } from "/crates/web/player.js";
+  const query = new URLSearchParams(location.search), folder = query.get("game") ?? "/games/factory";
+  const get = (path) => fetch(path, { cache: "no-store" });
+  const json = await (await get(`${folder}/game.json`)).text();
+  const [wasm, main, art] = await Promise.all([
+    get("/target/wasm32-unknown-unknown/web/smolcade_web.wasm").then((r) => r.arrayBuffer()),
+    get(`${folder}/main.lua`).then((r) => r.text()),
+    loadArt(JSON.parse(json), (file) => `${folder}/${file}`),
+  ]);
+  const game = await loadGame(wasm, json, main, BigInt(query.get("seed") ?? 1), async (file) => (await get(`${folder}/${file}`)).text());
+  const BITS = { none: 0, up: 1, down: 2, left: 4, right: 8, a: 16, b: 32 };
+  const input = query.get("held") ?? (query.has("input") ? await (await get(query.get("input"))).text() : "");
+  const ticks = Number(query.get("ticks") ?? 60);
+  let done = 0;
+  for (const [, what, count] of input.matchAll(/([^:]+):(\d+),?(?!\d+:)/g)) {
+    const parts = what.split("+"), at = parts.find((part) => part[0] === "@");
+    const bits = parts.reduce((sum, part) => sum | (BITS[part] ?? 0), 0), pointer = at ? at.slice(1).split(",").map(Number) : null;
+    for (let i = 0; i < count && done < ticks; i++, done++) game.tick(bits, pointer);
+  }
+  for (; done < ticks; done++) game.tick(0, null);
+  const canvas = document.getElementById("screen"), scene = game.scene(), scale = Number(query.get("scale") ?? 2) * devicePixelRatio;
+  canvas.width = scene.size[0] * scale; canvas.height = scene.size[1] * scale;
+  canvas.style.width = `${canvas.width / devicePixelRatio}px`;
+  draw(canvas, art, scene);
+  document.title = `done ${scene.entities.length}`;
+</script>
