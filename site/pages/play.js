@@ -92,7 +92,7 @@ try {
   };
   if (setup.wait) {
     byId("progress").hidden = true;
-    byId("status").textContent = "Ready. The match begins when you start it.";
+    byId("status").textContent = "Ready. The game begins when you start it.";
     byId("go").hidden = false;
     byId("go").addEventListener("click", start, { once: true });
     byId("go").focus({ preventScroll: true });

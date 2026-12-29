@@ -59,8 +59,12 @@ const footer = () => `<footer class="bottom">
 
 const picture = (game, i, { sizes, lazy = true, alt = game.shots[i].alt }) => {
   const at = `${game.pictures}${i + 1}`;
-  return `<img src="${at}.webp" srcset="${at}-small.webp 640w, ${at}.webp 1280w" sizes="${sizes}" width="1280" height="720" alt="${escape(alt)}"${lazy ? ' loading="lazy"' : ' fetchpriority="high"'} decoding="async">`;
+  return `<img src="${at}.webp" srcset="${at}-small.webp 640w, ${at}.webp 1280w" sizes="${sizes}" width="1280" height="${Math.round((1280 * game.size[1]) / game.size[0])}" alt="${escape(alt)}"${lazy ? ' loading="lazy"' : ' fetchpriority="high"'} decoding="async">`;
 };
+
+// What the styles need to know about a game. A picture that is not wide is cut to a wide one in lists.
+const look = ({ color, focus = 0, size, background = "#101820" }) =>
+  `--ground: ${color}; --focus: ${focus * 100}%; --ratio: ${(size[0] / size[1]).toFixed(4)}; --back: ${background}`;
 
 const FINDINGS = [
   ["The same input always gives the same game.", "We ran 100 games of Pong ten times each. 0 of 900 reruns differed.", "On one Mac, with one game.", "1-does-the-same-game-always-replay-the-same-way"],
@@ -106,14 +110,14 @@ ${header()}
 <section class="games wide" id="games" aria-labelledby="games-title">
   <h2 id="games-title">Play the games</h2>
   <ul class="shelf">
-${list([first, ...others], (game, i) => `    <li style="--ground: ${game.color}">
+${list([first, ...others], (game, i) => `    <li style="${look(game)}">
       <a href="/games/${game.name}">
         ${picture(game, 0, { sizes: i ? "(min-width: 760px) 46vw, 95vw" : "(min-width: 1180px) 1100px, 95vw", alt: "" })}
         <span class="label"><strong>${escape(game.title)}</strong><span>${escape(game.line)}</span></span>
       </a>
     </li>`)}
   </ul>
-  <p>AI agents wrote these games and their tests, and made the pictures of Smolony.</p>
+  <p>AI agents wrote these games and their tests, and made their pictures.</p>
 </section>
 
 <section class="dark" id="why" aria-labelledby="why-title">
@@ -164,6 +168,20 @@ ${list(controls, ([action, keys, touch]) => `    <tr><th scope="row">${escape(ac
   </tbody>
 </table></div>`;
 
+const extraPart = ({ title, text, code, codeSays, link: [says, file] }) => `  <section class="extra" aria-labelledby="extra">
+    <div>
+      <h2 id="extra">${escape(title)}</h2>
+${list(text, (paragraph) => `      <p>${paragraph}</p>`)}
+      <p><a href="${REPO}/blob/main/${file}">${escape(says)}</a></p>
+    </div>
+    <figure>
+      <figcaption>${escape(codeSays)}</figcaption>
+      <pre tabindex="0"><code>${escape(code)}</code></pre>
+    </figure>
+  </section>
+
+`;
+
 export function gamePage({ pages, games, wasmBytes }, game) {
   const others = games.filter((other) => other !== game);
   const play = `/games/${game.name}/play`;
@@ -172,7 +190,7 @@ export function gamePage({ pages, games, wasmBytes }, game) {
     path: `/games/${game.name}`, color: game.color, pages,
     share: { at: `${game.pictures}share.jpg`, alt: `${game.title}: ${game.shots[0].alt}` },
   })}
-<body class="ground" style="--ground: ${game.color}">
+<body class="ground" style="${look(game)}">
 ${header()}
 <main id="main" class="game wide">
   <h1>${lettersSvg(game.title, "letters")}<span class="hidden">${escape(game.title)}</span></h1>
@@ -187,8 +205,8 @@ ${header()}
       <h2 id="about">The game</h2>
       <p>${escape(game.about)}</p>
       <dl class="facts">
-        <div><dt>A match</dt><dd>${escape(game.length)}</dd></div>
-        <div><dt>Players</dt><dd>One</dd></div>
+        <div><dt>How long</dt><dd>${escape(game.length)}</dd></div>
+        <div><dt>Players</dt><dd>${escape(game.players ?? "One")}</dd></div>
         <div><dt>To load</dt><dd>${megabytes(game.bytes + wasmBytes)} at most</dd></div>
         <div><dt>Source</dt><dd><a href="${REPO}/tree/main/games/${game.name}">${game.lines.toLocaleString("en-US")} lines of Lua</a></dd></div>
       </dl>
@@ -199,8 +217,8 @@ ${header()}
     </section>
   </div>
 
-  <section aria-labelledby="pictures">
-    <h2 id="pictures">From a match</h2>
+${game.extra ? extraPart(game.extra) : ""}  <section aria-labelledby="pictures">
+    <h2 id="pictures">From the game</h2>
     <ul class="shots">
 ${list(game.shots.slice(1), (_, i) => `      <li>${picture(game, i + 1, { sizes: "(min-width: 760px) 31vw, 95vw" })}</li>`)}
     </ul>
@@ -209,7 +227,7 @@ ${list(game.shots.slice(1), (_, i) => `      <li>${picture(game, i + 1, { sizes:
   <section aria-labelledby="more">
     <h2 id="more">More games</h2>
     <ul class="more">
-${list(others, (other) => `      <li style="--ground: ${other.color}"><a href="/games/${other.name}">${picture(other, 0, { sizes: "(min-width: 760px) 23vw, 46vw", alt: "" })}<span>${escape(other.title)}</span></a></li>`)}
+${list(others, (other) => `      <li style="${look(other)}"><a href="/games/${other.name}">${picture(other, 0, { sizes: "(min-width: 760px) 23vw, 46vw", alt: "" })}<span>${escape(other.title)}</span></a></li>`)}
     </ul>
   </section>
 </main>

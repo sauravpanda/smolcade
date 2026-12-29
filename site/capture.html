@@ -24,11 +24,12 @@ function readInput(text) {
 }
 
 // The preview of shared links: the picture with the title on it, in the size that X wants.
-function preview(picture, title, color) {
+function preview(picture, title, color, focus) {
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [1200, 630];
   const context = canvas.getContext("2d");
-  context.drawImage(picture, 0, 0, 1200, 675);
+  const height = (1200 * picture.height) / picture.width;
+  context.drawImage(picture, 0, (630 - height) * focus, 1200, height);
   const { runs, width } = squares(title);
   const size = Math.min(20, Math.floor(1000 / width));
   const [left, top] = [2.5 * size, 630 - 7.5 * size];
@@ -42,7 +43,7 @@ function preview(picture, title, color) {
 const send = (path, body) => fetch(path, { method: "POST", body });
 
 try {
-  const { game: name, seed, input, ticks, width, height, type, title, color } = await (await fetch("/job")).json();
+  const { game: name, seed, input, ticks, width, height, type, title, color, focus } = await (await fetch("/job")).json();
   const folder = `${GAMES_FOLDER}${name}/`;
   const text = async (file) => (await fetch(folder + file)).text();
   const json = await text("game.json");
@@ -67,7 +68,7 @@ try {
     await send(`/picture/${tick}`, await new Promise((done) => canvas.toBlob(done, type)));
     if (title && tick === ticks[0]) {
       draw(canvas, art, game.scene()); // WebGL forgets the picture once it was shown
-      const share = preview(canvas, title, color);
+      const share = preview(canvas, title, color, focus);
       await send("/share", await new Promise((done) => share.toBlob(done, "image/jpeg", 0.88)));
     }
   };

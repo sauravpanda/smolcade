@@ -55,7 +55,8 @@ node site/build.mjs && site/publish.sh
 ```
 
 It pushes the built site to the branch `site-build`, which holds nothing but the built files. That is because the engine
-needs WASI SDK, which the host does not have. Then, in the [Replit project](https://replit.com/@sauravgopinathp/Smolcade):
+needs WASI SDK, which the host does not have. Then, in the Replit project Smolcade in the
+owner's account:
 
 1. Open the Shell and run `./update.sh`. It takes the files from `site-build`. **After a new game it stops** and lists the
    rewrites that are missing, because Replit lets no script edit them. Ask Replit's Agent to "add these production rewrites
@@ -114,9 +115,9 @@ Share pictures and the site map name `https://smolcade.com`, so links on X show 
   works without the label. Without compression, pages are larger than `site/serve.mjs` shows, as that one compresses.
 - The site loads nothing from other sites, and sets no cookies.
 
-## Smolony's pictures
+## The painted games
 
-The PNG files take 16.0 MB. The build makes them smaller and leaves `games/smolony` as it is. The player finds the parts in a
+The PNG files of Smolony take 16.0 MB. The build makes them smaller and leaves `games/` as it is. The player finds the parts in a
 team's color by their exact shade of magenta, so we compared the pictures after coloring them blue. The table shows how far a
 color channel (0 to 255) is off, in 1 of 100 cases, and at worst:
 
@@ -128,3 +129,16 @@ color channel (0 to 255) is off, in 1 of 100 cases, and at worst:
 
 Lossy WebP keeps color at half the resolution, which smears the edges of the uniforms. AVIF can keep all of it. Every browser
 that can run the engine can show AVIF.
+
+The two other painted games, packed the same way. Only the kettles take a team's color, so they are compared in blue and in
+orange, and the rest as it is:
+
+| Picture | PNG | Packed | 1 in 100 | Worst |
+|---|---|---|---|---|
+| Kettle Clash, `kettles.png` | 2.79 MB | 0.83 MB | 14 | 68 |
+| Kettle Clash, `kitchen.png` | 0.34 MB | 0.21 MB, lossless | 0 | 0 |
+| Wickwork, `land.png` | 2.68 MB | 0.33 MB | 9 | 58 |
+| Wickwork, `works.png` | 2.33 MB | 0.66 MB | 10 | 44 |
+| Wickwork, `screen.png` | 0.95 MB | 0.10 MB | 7 | 90 |
+
+The kettles are the furthest off in 1 of 100 cases, but side by side with the originals we saw no difference.

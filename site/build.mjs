@@ -125,7 +125,8 @@ const games = await Promise.all(
       throw new Error(`No picture ${error.path}. Take them with: node site/capture.mjs ${name}`);
     });
     // `hold` may move to games.js, for all who show the games. Then that one counts.
-    const game = { name, ...GAMES[name], ...entry, hold: GAMES[name].hold ?? entry.hold, lines };
+    const { size, background } = JSON.parse(files["game.json"]);
+    const game = { name, size, background, ...GAMES[name], ...entry, hold: GAMES[name].hold ?? entry.hold, lines };
     if (entry.painted) await packPictures(files["game.json"], files);
     const order = Object.keys(files).sort();
     game.files = order.map((file) => [file, files[file].length]);

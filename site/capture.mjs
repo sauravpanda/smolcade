@@ -96,9 +96,11 @@ for (const name of names) {
   const input = await record(name, play, Math.max(...ticks));
   const out = every ? folder ?? join(root, "target/look", name) : join(root, "site/pictures", name);
   await mkdir(out, { recursive: true });
-  const size = every ? { width: 640, height: 360 } : { width: 1280, height: 720 };
+  const [wide, high] = JSON.parse(await readFile(join(root, "games", name, "game.json"), "utf8")).size;
+  const width = every ? 640 : 1280;
+  const size = { width, height: Math.round((width * high) / wide) };
   const job = { game: name, seed: play.seed, input, ticks, ...size, type: every ? "image/jpeg" : "image/png" };
-  if (!every) Object.assign(job, { title: GAMES[name].title, color: SITE_GAMES[name].color });
+  if (!every) Object.assign(job, { title: GAMES[name].title, color: SITE_GAMES[name].color, focus: SITE_GAMES[name].focus ?? 0 });
   await film(job, async (tick, picture) => {
     if (every) return writeFile(join(out, `${tick.padStart(6, "0")}.jpg`), picture);
     if (tick === "share") return writeFile(join(out, "share.jpg"), picture);
@@ -108,7 +110,7 @@ for (const name of names) {
     // Flat colors stay sharp and small without loss. Painted pictures do not.
     const how = SITE_GAMES[name].painted ? ["-q", "82", "-m", "6"] : ["-lossless", "-z", "9"];
     const pack = (to, ...more) => run("cwebp", ["-quiet", ...how, ...more, png, "-o", join(out, to)]);
-    await Promise.all([pack(`${shot}.webp`), pack(`${shot}-small.webp`, "-resize", "640", "360")]);
+    await Promise.all([pack(`${shot}.webp`), pack(`${shot}-small.webp`, "-resize", "640", "0")]);
     await rm(png);
   });
   console.log(`${name}: ${ticks.length} pictures in ${out}`);

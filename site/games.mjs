@@ -5,9 +5,14 @@
 //   color    the ground of its page. Dark text has to be easy to read on it
 //   line     one line that makes you want to play
 //   about    what it is, for the page, for search engines and for shared links
-//   length   how long a match takes. Only what was measured or follows from the rules
+//   length   how long a game takes. Only what was measured or follows from the rules
 //   painted  true if it has pictures, so that they are packed smaller
 //   wait     true if it should wait for a click once it has loaded
+//   focus    for a game that is not wide: which part of its picture stays in a wide frame, from
+//            0 (top) to 1 (bottom)
+//   players  who plays, if it is not one person
+//   extra    a part of its page about what is special: title, text, and maybe code and a link.
+//            The text is HTML
 //   hold     "sideways" if a phone has to be turned to play it well
 //   play     the simulated player for the pictures: a Lua file, its skill, and the random seed
 //   shots    what to take a picture of: the tick (60 a second), and what it shows. The first
@@ -29,6 +34,62 @@ export const SITE_GAMES = {
       { tick: 8500, alt: "A blue town center with a house and a barracks, and one more building going up" },
       { tick: 28900, alt: "Cavalry rides past a windmill and a wheat field at the edge of the blue town" },
       { tick: 39100, alt: "The red town center is on fire while blue pikemen surround it" },
+    ],
+  },
+  arena: {
+    color: "#ff9f66",
+    line: "Two kettles, one kitchen table. Win by hand, or write the script that wins for you.",
+    about:
+      "Shoot boiling drops, hide behind your lid, or ram the other kettle. Choose two of the seven bots and watch them fight, or take a side yourself.",
+    length: "90 seconds at most",
+    players: "One, or none: bots fight each other too",
+    painted: true,
+    focus: 0.3,
+    play: { player: "experiments/arena/chooser.lua", skill: "potlid,percolator,1", seed: 1 },
+    shots: [
+      { tick: 3080, alt: "An orange cooking pot fires a drop at a blue coffee pot, past sugar cubes on a kitchen table" },
+      { tick: 1, alt: "The menu: eight kettles to choose from, and a big FIGHT button" },
+      { tick: 4400, alt: "The edge of the table glows hot, and both kettles crowd into the cool middle" },
+      { tick: 5280, alt: "Percolator wins, with a count of shots, rams and blocks for both sides" },
+    ],
+    extra: {
+      title: "Write a bot of your own",
+      text: [
+        "A bot is one Lua file. Ten times a second it gets to see both kettles, the walls and the drops in the air. It answers where to walk, where to aim, and whether to shoot, shield or dash.",
+        "One page explains all of it. To test that page, we gave it to an AI agent and nothing else. The bot it wrote is not in the game, because it wins too often.",
+        "This website plays with the bots that come with the game. To add yours, get the source code. Only run bots that you have read.",
+      ],
+      code: `return {
+  name = "Hothead",
+  about = "Walks up and shoots.",
+  think = function(view)
+    local foe = view.foe
+    local dx, dy = view.way(foe.x, foe.y)
+    return {
+      move = { dx, dy },
+      aim = { foe.x, foe.y },
+      act = "shoot",
+    }
+  end,
+}`,
+      codeSays: "A complete bot",
+      link: ["Read how to write a bot", "games/arena/BOTS.md"],
+    },
+  },
+  factory: {
+    color: "#bdb6ff",
+    line: "The lighthouse is dark. Dig, melt and join until it shines again.",
+    about:
+      "A small factory on a bay. Lay belts from the fields to your machines and on to the pier, and deliver what each of nine goals asks for, from wax to beacons.",
+    length: "Simulated players needed 11 to 33 minutes",
+    painted: true,
+    focus: 0.45,
+    play: { player: "experiments/factory/player.lua", skill: "quick", seed: 101 },
+    shots: [
+      { tick: 37950, alt: "Belts loop all over a green bay, past diggers, kilns and benches, and carry beacons to a pier by the lighthouse" },
+      { tick: 6600, alt: "Three lines of belts bring glass from a field of sand to the pier" },
+      { tick: 26400, alt: "One line joins sand, wax and ore into lanterns" },
+      { tick: 39600, alt: "The lighthouse is lit, and a sign says THE LIGHT IS LIT" },
     ],
   },
   platformer: {
