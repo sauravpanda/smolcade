@@ -54,6 +54,18 @@ export const GAMES = {
     pad: [],
     actions: [],
   },
+  factory: {
+    title: "Wickwork",
+    about: "Dig, melt and join until the lighthouse shines. A small factory game of about 15 to 25 minutes.",
+    controls: [
+      ["Lay a belt", "Drag from a machine to where its goods should go", "Drag from a machine to where its goods should go"],
+      ["Set down a machine", "Click it below, then click the map or a belt", "Tap it below, then tap the map or a belt"],
+      ["Turn, improve or remove", "Click a machine, then a button", "Tap a machine, then a button"],
+      ["Cross two belts", "Drag straight across", "Drag straight across"],
+    ],
+    pad: [],
+    actions: [],
+  },
   arena: {
     title: "Kettle Clash",
     about: "Two kettles fight, each driven by a small script. Pick two and watch, or take a side yourself.",
