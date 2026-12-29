@@ -47,7 +47,7 @@ for i = 1, 6 do
   buttons[i] = {
     body = put("u_b" .. i, "button", x + SLOT / 2, BAR + 31, LAYER + 1),
     icon = put("u_i" .. i, "icon", x + 25, BAR + 25, LAYER + 2),
-    name = text("u_n" .. i, x + 4, BAR + 43, SLOT - 8, 12, LIGHT),
+    name = text("u_n" .. i, x + 6, BAR + 43, SLOT - 12, 12, LIGHT),
     note = text("u_c" .. i, x + 42, BAR + 17, 32, 15, WARM),
   }
 end
@@ -127,6 +127,9 @@ function Screen.describe(thing)
   if kind == "kiln" then return thing.why and "Kiln: waits for wax, sand or ore." or "It makes " .. NAMES[thing.making or "glass"] .. "." end
   if kind == "bench" then
     local recipe = Flow.recipe_of(thing)
+    for _, have in ipairs(R.GOODS) do
+      if thing.why and (thing.has[have] or 0) > 0 then return "Bench: has " .. NAMES[have] .. ", waits for something that fits." end
+    end
     if thing.why or not recipe then return "Bench: waits for two goods that fit together." end
     return "It makes " .. NAMES[recipe.makes] .. " from " .. list(recipe.needs) .. "."
   end
@@ -190,7 +193,7 @@ end
 
 local function hint()
   local goal = GOALS[state.goal]
-  if state.goal > 1 then return goal and goal.hint or "The bay is bright. Build on as you like." end
+  if state.goal > 1 then return goal and (state.have > 0 and goal.later or goal.hint) or "The bay is bright. Build on as you like." end
   local digger = first_digger()
   if not digger then return "Tap the blinking wax to set down a digger." end
   if state.delivered.wax > 0 then return goal.hint end
@@ -231,12 +234,12 @@ local function draw_help()
   end
   set(pointer, "visible", help_hand ~= nil)
   if help_hand then
-    -- First along the row, then along the column, like a belt.
+    -- Along the row to the shore, along the shore, and onto the pier.
     local from, to = CENTER[help_hand], CENTER[Works.PIER[2]]
-    local along, down = to.x - from.x, to.y - from.y
-    local way = max(0, min(1, (state.tick % 150 - 20) / 100)) * (math.abs(along) + math.abs(down))
-    local x = from.x + min(way, along)
-    local y = from.y + (way > along and (down > 0 and 1 or -1) * (way - along) or 0)
+    local along, down = to.x - R.TILE - from.x, to.y - from.y
+    local way = max(0, min(1, (state.tick % 150 - 20) / 100)) * (along + math.abs(down) + R.TILE)
+    local x = from.x + min(way, along) + max(0, way - along - math.abs(down))
+    local y = from.y + (down > 0 and 1 or -1) * max(0, min(way - along, math.abs(down)))
     pointer.x, pointer.y = x - art.hand.x, y - art.hand.y
   end
 end
@@ -280,7 +283,7 @@ function Screen.pop(tile, kind)
   state.last_pop = (state.last_pop or 0) + 1
   local c = CENTER[tile]
   local e = create("z_pop" .. state.last_pop, {
-    x = c.x - 20, y = c.y - 24, w = 40, h = 13, text = "+" .. R.PRICE[kind], color = WARM, layer = Looks.MARKS + 5, vy = -0.35,
+    x = c.x + 12, y = c.y - 10, w = 40, h = 16, text = "+" .. R.PRICE[kind], color = LIGHT, layer = Looks.MARKS + 5, vy = -0.35,
   })
   pops[#pops + 1] = { e = e, ends = state.tick + 50 }
 end
@@ -295,10 +298,11 @@ end
 
 -- ---- Words over the map
 
-local panel = put("x_panel", "panel", W / 2, 226, LAYER + 10)
-local big = text("x_big", 60, 118, 360, 40, WARM, LAYER + 11)
+local panel = put("x_panel", "panel", W / 2, 214, LAYER + 10)
+panel.y, panel.h = 106, 206
+local big = text("x_big", 60, 120, 360, 40, WARM, LAYER + 11)
 local lines = {}
-for i = 1, 5 do lines[i] = text("x_line" .. i, 56, 148 + i * 25, 368, 17, LIGHT, LAYER + 11) end
+for i = 1, 5 do lines[i] = text("x_line" .. i, 66, 144 + i * 25, 348, 16, LIGHT, LAYER + 11) end
 
 function Screen.words(title, ...)
   local rows = { ... }

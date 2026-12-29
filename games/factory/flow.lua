@@ -98,6 +98,7 @@ Flow.leads_away = leads_away
 
 -- The good that `giver` would hand over at its side `side` now, and where it would start.
 local function offer(giver, side)
+  if giver.tile == state.at_finger then return nil end
   local what = giver.kind
   if what == "belt" or what == "crossing" then
     local lane = what == "belt" and giver or giver.lanes[side % 2 + 1]
@@ -236,6 +237,10 @@ end
 -- One tick of the whole factory. Returns what was delivered and what went into machines.
 function Flow.step()
   events = { delivered = {}, swallowed = {} }
+  -- Where a finger lays a belt right now, nothing goes on from the tile before the last: it may
+  -- be about to cross the last one, and must not leave goods on it.
+  local path = state.stroke and state.stroke.path
+  state.at_finger = path and path[#path - 1]
   local things = state.things
   for tile = 1, COLUMNS * ROWS do
     local thing = things[tile]

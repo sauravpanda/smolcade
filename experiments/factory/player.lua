@@ -230,7 +230,7 @@ local function build(layout)
   held = state.tool
   if state.selected then button(6) held = nil end
   sweep()
-  for _, kind in ipairs({ "digger", "kiln", "bench", "smith" }) do
+  for _, kind in ipairs({ "kiln", "bench", "smith" }) do
     for _, machine in ipairs(layout.machines) do
       if machine.kind == kind then
         pick(kind)
@@ -238,7 +238,16 @@ local function build(layout)
       end
     end
   end
-  for _, way in ipairs(layout.ways) do drag(way) end
+  -- Diggers last, each with its belt, so that none digs onto the belt of another.
+  for _, way in ipairs(layout.ways) do
+    for _, machine in ipairs(layout.machines) do
+      if machine.kind == "digger" and machine.tile == way[1] then
+        pick("digger")
+        tap(machine.tile)
+      end
+    end
+    drag(way)
+  end
 end
 
 -- Does everything stand as planned? Dirs and kinds only.
@@ -302,12 +311,12 @@ local function think()
     for tile = 1, 150 do LAND[tile] = Works.is_land(tile) or nil end
     stage = "search"
   elseif stage == "search" then
-    for _ = 1, 4 do
+    for _ = 1, 10 do
       local layout = try_plan(roots)
       tries = tries + 1
       if layout and (not found or layout.length < found.length) then found = layout end
     end
-    if tries >= 120 and found then
+    if tries >= 100 and found then
       build(found)
       built, stage, checked = found, "check", 0
     elseif tries > 4000 then
@@ -324,6 +333,14 @@ local function think()
     build(built)
     if checked > 3 then stage, choice = "choose", nil end
   elseif stage == "run" then
+    -- A machine that got something wrong, or nothing for long: all of it once more.
+    for _, thing in pairs(state.things) do
+      if built and thing.has and thing.still > 900 and (thing.why == "wrong" or thing.why == "waits" and thing.still > 3600) then
+        print("stuck at goal " .. goal .. ", tick " .. state.tick .. ": " .. thing.kind .. " " .. thing.why .. " " .. (thing.what or ""))
+        build(built)
+        return
+      end
+    end
     if built and improve(built) then return end
     if choice ~= 1 and choose() then
       local _, i = choose()

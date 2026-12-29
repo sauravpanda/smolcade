@@ -95,21 +95,30 @@ function Works.can_place(kind, tile)
   return true
 end
 
--- Which way a new machine looks: on, if a belt ends here; else to the pier or a belt that starts here.
+-- Does anything lead into this belt?
+local function is_fed(belt)
+  for side = 1, 4 do
+    local other = state.things[BESIDE[belt.tile][side]]
+    if other and (other.dir == back(side) or other.kind == "splitter" or other.lanes and other.lanes[side % 2 + 1].dir == back(side)) then return true end
+  end
+  return false
+end
+
+-- Which way a new machine looks: like the belt it replaces, to the pier, on from a belt that ends
+-- here, or to a belt that starts here. Never onto a belt in use, if there is another way.
 local function best_way(tile)
   local there = state.things[tile]
   if there then return there.dir end
-  local from
+  local starts, free, on
   for side = 1, 4 do
-    local other = state.things[BESIDE[tile][side]]
+    local next_to = BESIDE[tile][side]
+    local other = state.things[next_to]
     if other and other.kind == "pier" then return side end
-    if other and other.dir == back(side) then from = side end
+    if other and other.kind == "belt" and other.dir ~= back(side) and not is_fed(other) then starts = starts or side end
+    if other and other.dir == back(side) and not state.things[BESIDE[tile][back(side)]] then on = back(side) end
+    if not other and is_land(next_to) then free = free or side end
   end
-  for side = 1, 4 do
-    local other = state.things[BESIDE[tile][side]]
-    if other and other.kind == "belt" and other.dir ~= back(side) and #other.items == 0 and side ~= from then return side end
-  end
-  return from and back(from) or 1
+  return starts or on or free or 1
 end
 
 function Works.place(kind, tile)
@@ -160,7 +169,20 @@ end
 
 -- state.stroke is one drag: the tiles it went over, which of them it made new, and how the
 -- others were before, so that dragging back undoes it.
-function Works.start_stroke(tile) state.stroke = { path = { tile }, new = {}, before = {} } end
+function Works.start_stroke(tile)
+  state.stroke = { path = { tile }, new = {}, before = {} }
+  if state.things[tile] or not is_land(tile) then return end
+  -- A belt that starts right beside a digger that leads nowhere starts at the digger. Not at other
+  -- machines, which such a belt may as well be meant to feed.
+  for side = 1, 4 do
+    local machine = state.things[BESIDE[tile][side]]
+    if machine and machine.kind == "digger" and not state.things[BESIDE[machine.tile][machine.dir]] then
+      state.stroke.path = { machine.tile }
+      Works.stroke_to(back(side))
+      return
+    end
+  end
+end
 
 -- Turns a belt that is crossed straight on into a crossing of both.
 local function cross(tile, side)

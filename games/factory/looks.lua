@@ -193,7 +193,6 @@ local function show_thing(thing, tile, clock)
       parts[tile] = look
     end
     set(look.chute, "frame", thing.dir - 1)
-    set(look.chute, "layer", thing.dir == 4 and layer - 1 or layer + 1)
     -- Frame 0 is at rest. A better machine moves faster.
     local frame = 0
     if thing.making then

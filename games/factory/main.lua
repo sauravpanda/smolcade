@@ -38,7 +38,7 @@ local function run()
       for _, kind in ipairs(R.GOODS) do count = count + state.delivered[kind] end
       emit("win")
       Screen.words("THE LIGHT IS LIT", "The fog lifts, and every boat finds its way home.",
-        "You did it in " .. Screen.time() .. " and sent " .. count .. " goods.", "", "Tap to build on.")
+        "You did it in " .. Screen.time() .. " and sent " .. count .. " goods.", "Tap to build on.")
     else
       local opens = goal.opens
       local more = opens == "faster" and "You can now make machines FASTER."
@@ -55,7 +55,7 @@ wickwork = { rules = R, flow = Flow, works = Works, screen = Screen, looks = Loo
 new_game()
 state.phase, state.wait, state.idle = "title", 0, 0
 Screen.words("WICKWORK", "Fog lies over the bay. Make light!", "Dig wax, sand and ore. Turn them into lamps,",
-  "and send them to the pier until the lighthouse shines.", "", "Tap to begin.")
+  "and send them to the pier until the lighthouse shines.", "Drag to lay belts. Tap to build.", "Tap to begin.")
 
 function update()
   if state.phase == "playing" then

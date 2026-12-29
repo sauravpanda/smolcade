@@ -82,13 +82,13 @@ local function tap(tile)
     state.selected = nil
     say("The pier takes everything and pays for it.")
   elseif there and (not tool or there.kind ~= "belt" or tool == "digger" and not state.fields[tile]) then
-    state.selected, state.tool = tile, nil
+    state.selected, state.tool, state.message_until = tile, nil, 0
   elseif tool then
     state.selected = nil
     local thing, why = Works.place(tool, tile)
     if not thing then return say(why) end
     emit("place")
-    if state.goal > 1 then say("Drag from it to where its goods should go.") end
+    if state.goal > 1 and thing.dir and not state.things[Flow.BESIDE[tile][thing.dir]] then say("Drag from it to where its goods should go.") end
   elseif state.selected then
     state.selected = nil
   elseif state.fields[tile] then

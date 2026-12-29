@@ -23,7 +23,7 @@ function lost(state) {
   const now = {};
   const add = (kind, n = 1) => { now[kind] = (now[kind] ?? 0) + n; };
   for (const thing of Object.values(state.things)) {
-    for (const item of [...(thing?.items ?? []), ...Object.values(thing?.lanes ?? {}).flatMap((lane) => lane.items ?? [])]) add(item.kind);
+    for (const item of [...Object.values(thing?.items ?? {}), ...Object.values(thing?.lanes ?? {}).flatMap((lane) => Object.values(lane.items ?? {}))]) add(item.kind);
     for (const [kind, n] of Object.entries(thing?.has ?? {})) add(kind, n);
     for (const kind of Object.values(thing?.out ?? {})) add(kind);
   }

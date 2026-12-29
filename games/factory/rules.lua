@@ -17,7 +17,7 @@ R.NAMES = {
   lamp = "lamps", mirror = "mirrors", lantern = "lanterns", beacon = "beacons",
 }
 -- What the pier pays.
-R.PRICE = { wax = 1, sand = 1, ore = 1, candle = 3, glass = 3, copper = 3, lamp = 8, mirror = 8, lantern = 14, beacon = 40 }
+R.PRICE = { wax = 1, sand = 1, ore = 1, candle = 3, glass = 3, copper = 3, lamp = 5, mirror = 5, lantern = 8, beacon = 25 }
 
 R.RECIPES = {
   kiln = {
@@ -54,25 +54,34 @@ R.START_COINS = 30
 R.MINUTE = 3600
 
 -- `within` means: so many in any one minute. `opens` is the new machine or ability.
+-- `hint` shows until the first one arrives, then `later`.
 R.GOALS = {
   { good = "wax", count = 8, pays = 20, opens = "kiln", place = "the harbour master",
     hint = "Good! More diggers on the same belt bring more wax." },
   { good = "candle", count = 15, pays = 30, opens = "splitter", place = "the fishers' windows",
-    hint = "Pick KILN and tap your belt. It melts wax into candles." },
-  { good = "glass", count = 20, pays = 60, opens = "bench", place = "the chapel",
-    hint = "A kiln melts sand into glass. Belts may cross and join." },
-  { good = "lamp", count = 15, pays = 60, opens = "faster", place = "the boat shed",
-    hint = "Lead candles and glass to a BENCH, and its front to the pier." },
-  { good = "lamp", count = 16, within = true, pays = 80, place = "the night market",
-    hint = "Find what stands still. Tap a machine to make it FASTER." },
-  { good = "mirror", count = 25, pays = 100, place = "the harbour wall",
-    hint = "A bench makes mirrors from copper and glass. Ore gives copper." },
-  { good = "lantern", count = 25, pays = 150, opens = "smith", place = "the fishing fleet",
-    hint = "A bench makes lanterns from lamps and copper." },
-  { good = "lantern", count = 16, within = true, pays = 200, place = "the storm watch",
-    hint = "A splitter shares one belt between two machines." },
-  { good = "beacon", count = 12, pays = 500, place = "the lighthouse",
-    hint = "The lightsmith needs a lantern, a mirror and a candle for each." },
+    hint = "Pick KILN and tap your belt. It melts wax into candles.",
+    later = "Wax piles up? Then add a second kiln, or lead some past it." },
+  { good = "glass", count = 20, pays = 40, opens = "bench", place = "the chapel",
+    hint = "A kiln melts sand into glass. Belts may cross and join.",
+    later = "More diggers and kilns side by side bring more." },
+  { good = "lamp", count = 15, pays = 40, opens = "faster", place = "the boat shed",
+    hint = "Lead candles and glass to a BENCH, and its front to the pier.",
+    later = "Tap a machine to see how much of its time it works." },
+  { good = "lamp", count = 16, within = true, pays = 50, place = "the night market",
+    hint = "Find what stands still. Tap a machine to make it FASTER.",
+    later = "Too slow? Find what stands still, or what never rests." },
+  { good = "mirror", count = 25, pays = 60, place = "the harbour wall",
+    hint = "A bench makes mirrors from copper and glass. Ore gives copper.",
+    later = "A second line, or faster machines, saves waiting." },
+  { good = "lantern", count = 25, pays = 100, opens = "smith", place = "the fishing fleet",
+    hint = "A bench makes lanterns from lamps and copper.",
+    later = "The slowest machine sets the pace. Which one never rests?" },
+  { good = "lantern", count = 16, within = true, pays = 100, place = "the storm watch",
+    hint = "A splitter shares one belt between two machines.",
+    later = "Two benches side by side, or faster ones?" },
+  { good = "beacon", count = 12, pays = 250, place = "the lighthouse",
+    hint = "The lightsmith needs a lantern, a mirror and a candle for each.",
+    later = "The bay is almost bright." },
 }
 
 return R
