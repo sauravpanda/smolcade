@@ -76,4 +76,12 @@ for (const name of folders) {
     await copyFile(join(root, "games", name, file), join(out, "games", name, file));
   }
 }
+await mkdir(join(out, "pictures"));
+for (const [name, { picture }] of Object.entries(GAMES)) {
+  if (picture) await copyFile(join(here, "pictures", picture), join(out, "pictures", picture));
+  else console.warn(`${name} has no picture in crates/web/games.js.`);
+}
+// The list of games for programs that cannot read games.js, such as the iPhone app.
+const list = Object.entries(GAMES).map(([name, game]) => ({ name, ...game }));
+await writeFile(join(out, "games.json"), `${JSON.stringify(list, null, 2)}\n`);
 console.log(`${folders.length} games in ${out}`);
