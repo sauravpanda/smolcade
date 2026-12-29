@@ -9,6 +9,10 @@ down.
 |---|---|---|
 | ![The list of games](screenshots/large-menu.jpg) | ![Smolony on a small iPhone](screenshots/small-smolony.jpg) | ![The pause panel](screenshots/large-paused.png) |
 
+| Wickwork | Kettle Clash |
+|---|---|
+| ![A first factory on a small iPhone](screenshots/small-wickwork.jpg) | ![A match on a small iPhone](screenshots/small-kettle-clash.jpg) |
+
 It needs iOS 18.6 or newer. The engine uses WebAssembly exceptions with `exnref`, and 18.6 is the oldest
 version on which we saw it run. Every iPhone that has iOS 18 can update to it.
 
@@ -116,13 +120,17 @@ for 90 days.
 **Beta app description**
 
 > Smolcade is a handful of small games. The largest is Smolony: gather, build, train an army and take
-> the rival town in 10 to 15 minutes. The others are short: Pong, Platformer, Shooter and Lawn.
+> the rival town in 10 to 15 minutes. In Wickwork you build a factory until the lighthouse shines, in
+> 15 to 25 minutes. In Kettle Clash two kettles fight, and you can be one of them. The others are
+> short: Pong, Platformer, Shooter and Lawn.
 > Everything works without internet.
 
 **What to test**
 
 > - Play one whole match of Smolony. Was anything too small to hit, or slow? Did the phone get warm?
-> - Try the small games upright and sideways.
+> - Lay a few belts in Wickwork. Do they go where you want them?
+> - In Kettle Clash choose "You" and fight. Do your thumbs find the buttons?
+> - Try the other games upright and sideways. Only Smolony and Pong always lie sideways.
 > - Take a call or change to another app in the middle of a game, then come back.
 > - Pause with the button at the top left. "All games" is in there.
 >
@@ -157,7 +165,7 @@ Mac's processor and graphics chip, so speed, heat and battery on a real iPhone a
 
 | | |
 |---|---|
-| App, Release build for a phone | 17.9 MB, 16.8 MB compressed |
+| App, Release build for a phone | 27.4 MB, 26.1 MB compressed |
 | Start of Smolony, from the tap to the first picture | iPhone SE, iOS 18.6: 1.5 to 2.8 s. iPhone 18 Pro Max, iOS 27: 4.9 s |
 | Smolony in the first 20 seconds of a match | 60 frames per second; the work for a frame takes 1 to 2 ms, and 2 to 5 ms in the slowest 1% (16.7 are allowed) |
 | Memory in a match of Smolony | 86 MB: the app 29, the page 44, its graphics 13 |
@@ -179,8 +187,13 @@ TEST_RUNNER_MEASURE=1 apps/ios/build.sh --test "iPhone 16"
 - Once, just after the simulator itself had started, Smolony showed black in place of its pictures, and the pause
   button was invisible but worked. "Start again" repaired it. Eight more starts, the first right after a restart of the
   simulator, were all fine, so the cause is unknown. Watch for it on a real phone.
-- By hand we played Smolony, Pong, Platformer and Shooter on an iPhone SE, and Smolony and Lawn on an iPad. On the large
-  iPhone we looked at the list, Smolony, the pause and the licences. The tests started every game on all three.
+- Wickwork's tiles are 25 points on an iPhone SE held upright and 27 sideways. Taps and belts hit them in the simulator,
+  also from the very edge of the screen, but nobody has tried it with a real finger.
+- Kettle Clash names keys in its own help ("Z shoots. X: lid"), also on a phone. The pause panel names the buttons.
+  Better words need a change in the game.
+- By hand we played Smolony, Pong, Platformer, Shooter, Wickwork (its first two goals) and Kettle Clash on an iPhone SE, and Smolony and Lawn on an iPad. On the large
+  iPhone we looked at the list, Smolony, the pause and the licences. The tests started every game on
+  both iPhones, and on the iPad every game but Wickwork and Kettle Clash, which came later.
 - We did not switch the network off. Instead, a test shows that a page cannot reach the internet, and the running app
   had no network connection open.
 - An iPhone Duo was not tried.
