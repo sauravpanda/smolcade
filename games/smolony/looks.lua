@@ -23,14 +23,14 @@ local ACTIONS = {
   settler_build = { 8, 10, 4, 12, hit = 22 }, settler_forage = { 14, 12, 12, 16 }, settler_farm = { 12, 8, 14, 12, 10 },
   musketeer_fire = { 14, 30, 10, 18, 40, 40, hit = 44 }, pikeman_stab = { 14, 14, 5, 10, 18, hit = 31 },
   ranger_fire = { 14, 34, 10, 18, 44, 44, hit = 48 },
-  cavalry_strike = { 12, 14, 5, 10, 14, hit = 29 },
+  cavalry_strike = { 12, 14, 5, 10, 14, hit = 29 }, gun_fire = { 26, 34, 8, 22, 50, hit = 60 },
 }
 local FALL = { 6, 8, 8, 7, 180 }
-local ATTACK = { settler = "chop", musketeer = "fire", ranger = "fire", pikeman = "stab", cavalry = "strike" }
+local ATTACK = { settler = "chop", musketeer = "fire", ranger = "fire", pikeman = "stab", cavalry = "strike", gun = "fire" }
 local WORK = { wood = "chop", gold = "mine", food = "forage" }
 local STANDING = 8       -- the picture after the 8 steps of a walk
 -- Steps for each pixel of the way, so that feet do not slide.
-local STEPS = { settler = 8 / 11.2, musketeer = 8 / 11.2, pikeman = 8 / 11.2, ranger = 8 / 11.2, cavalry = 8 / 30 }
+local STEPS = { settler = 8 / 11.2, musketeer = 8 / 11.2, pikeman = 8 / 11.2, ranger = 8 / 11.2, gun = 8 / 11.2, cavalry = 8 / 30 }
 
 -- For each action and each of 8 directions the name of its sprite. And for each tick of an
 -- action its picture.
@@ -212,10 +212,16 @@ local function show_shot(from, to)
     local gun = art[from.kind].gun or { { 0, -34 } }
     x, y, layer = from.x + gun[1][1], from.y + gun[1][2], OVER_MAP
   else
-    local way = poses[from.id].way
+    local way, big = poses[from.id].way, from.kind == "gun"
     local cx, cy = cos(way * pi / 4), sin(way * pi / 4)
-    x, y, layer = from.x + cx * 12, from.y - 10 + cy * 9, floor(from.y) + (cy < -0.1 and -1 or 1)
-    show_for(6, 2, "flash", x + cx * 5, y + cy * 4, { layer = layer, frame = way * 2 })
+    local reach = big and 17 or 12
+    x, y, layer = from.x + cx * reach, from.y - 10 + cy * (big and 13 or 9), floor(from.y) + (cy < -0.1 and -1 or 1)
+    show_for(6, 2, "flash", x + cx * 5, y + cy * 4, { layer = layer, frame = way * 2, scale = big and 1.8 or 1 })
+    if big then
+      for i = 1, 3 do show_for(70 + i * 12, 9, "gunsmoke", x + cx * i * 4, y + cy * i * 3, { layer = layer, vx = cx * 0.12 + 0.04, vy = cy * 0.09 - 0.05, scale = 1.2 + i * 0.25 }) end
+      show_for(12, 1, "ball", x, y, { layer = OVER_MAP, vx = (to.x - x) / 12, vy = (to.y - 8 - y) / 12, scale = 1.7 })
+      return
+    end
   end
   show_for(60, 9, "gunsmoke", x, y, { layer = layer, vx = 0.05, vy = -0.05 })
   local ticks = 6
@@ -260,6 +266,11 @@ local function leave_body(unit)
   leave(sprites[unit.kind .. "_fall"][poses[unit.id].way], unit, {})
 end
 
+-- The picture of a building. The town center of a Province has one of its own.
+local function sprite_of(building)
+  return building.kind == "town" and state.sides[building.team].province and "province" or building.kind
+end
+
 local function leave_ruin(building)
   local foot = art[building.kind].foot
   for i = 1, ceil(building.columns * 2.5) do
@@ -267,7 +278,7 @@ local function leave_ruin(building)
     show_for(60 + i * 4, 12, "blacksmoke", building.x + foot[1] + (foot[3] - foot[1]) * along, building.y + foot[2] + (foot[4] - foot[2]) * down - 4,
       { scale = 1.6, vy = -0.1, layer = floor(building.y) + 3 + i % 3 })
   end
-  leave(building.kind, building, { frame = art[building.kind].frames - 1, layer = RUINS })
+  leave(sprite_of(building), building, { frame = art[sprite_of(building)].frames - 1, layer = RUINS })
 end
 
 local function update_remains()
@@ -310,11 +321,14 @@ end
 
 -- Its stage, flags, sails, smoke and fires.
 local function show_building(building)
-  local look, rule, a, tick = looks[building.id], BUILDINGS[building.kind], art[building.kind], state.tick
+  local look, rule, a, tick = looks[building.id], BUILDINGS[building.kind], art[sprite_of(building)], state.tick
   local x, y, layer = building.x, building.y, floor(building.y)
   local share = building.health / rule.health
   local stage = building.done and (share < 0.5 and DAMAGED or DONE) or building.work > rule.time / 2 and HALF or STARTED
   local frame = stage - (building.kind == "town" and DONE or STARTED) -- a town center is never built
+  if building.kind == "town" and look.body.sprite ~= sprite_of(building) then
+    look.body.sprite, look.body.w, look.body.h, look.body.x, look.body.y = sprite_of(building), a.w, a.h, x - a.x, y - a.y
+  end
   if look.body.frame ~= frame then look.body.frame = frame end
   if not building.done then return end
   if not look.flag1 and not look.sails then

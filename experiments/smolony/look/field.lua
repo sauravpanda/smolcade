@@ -10,6 +10,7 @@ local ROWS = {
   { "settler", "walk", "chop", "mine", "build", "forage", "farm", "fall" },
   { "musketeer", "walk", "fire", "fall", "pikeman", "walk", "stab", "fall" },
   { "cavalry", "walk", "strike", "fall", "ranger", "walk", "fire", "fall" },
+  { "gun", "walk", "fire", "fall" },
 }
 local function label(name, text, x, y, w, more)
   local e = { x = x, y = y, w = w, h = 6, text = text, color = "#fff6dc", layer = 900 }
@@ -24,7 +25,7 @@ function F.start()
     local kind, column = nil, 0
     for _, word in ipairs(row) do
       if P.art[word .. "_walk_0"] then kind = word else
-        local x, y = 34 + column * 50, 446 + (r - 1) * 80
+        local x, y = 34 + column * (r == 4 and 70 or 50), 446 + (r - 1) * 80 + (r == 4 and 58 or 0)
         for i, team in ipairs({ "BLUE", "RED" }) do
           F.shown[#F.shown + 1] = People.add(kind, team, x + (i - 1) * 8, y + (i - 1) * 32, { action = word, job = "show" })
         end
@@ -39,6 +40,7 @@ function F.start()
       B.add(kind, team, ({ 436, 520, 604, 702 })[i], ({ 520, 612 })[k], 2, times)
     end
   end
+  B.add("province", "BLUE", 296, 772, 2, { 1, 1, 240, 240, 240 })
   for i, kind in ipairs({ "foundry", "blockhouse" }) do
     for k, team in ipairs({ "BLUE", "RED" }) do
       B.add(kind, team, 430 + (i - 1) * 156 + (k - 1) * 78, 762, 2, { 200, 200, 240, 240, 240 })
@@ -74,7 +76,7 @@ end
 
 -- ---- The buttons and bars, which stay on the screen. They exist only while they show.
 
-local TOP, LOW = 16, 284
+local TOP, LOW = 16, 246
 local function fixed(name, x, y, w, h, more)
   local e = { x = x, y = y, w = w, h = h, fixed = true, layer = 1000 }
   for k, v in pairs(more) do e[k] = v end
@@ -85,7 +87,7 @@ local function text(name, words, x, y, w, h, more)
   more = more or {}
   fixed(name, x, y, w, h, { text = words, color = more.color or "#fff6dc", layer = more.layer or 1003 })
 end
-local ICONS = { "settler", "musketeer", "pikeman", "cavalry", "ranger", "house", "barracks", "farm", "foundry", "blockhouse", "build", "train", "charter", "growers", "militia", "army", "idle", "retreat", "ship" }
+local ICONS = { "settler", "musketeer", "pikeman", "cavalry", "ranger", "house", "barracks", "farm", "foundry", "blockhouse", "build", "train", "charter", "growers", "militia", "province", "gunners", "harbour", "gun", "powder", "points", "tools", "army", "idle", "retreat", "ship" }
 local function show_bars()
   fixed("top", 0, 0, 640, TOP, { sprite = "board" })
   fixed("low", 0, LOW, 640, 360 - LOW, { sprite = "board" })

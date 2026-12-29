@@ -63,7 +63,7 @@ local function gather(unit)
   end
   if not approach(unit, node, 13, UNITS.settler.speed) then return end
   local rule = node.team and BUILDINGS[node.kind] or NODES[node.kind]
-  unit.work = unit.work + bonus(unit.team, "gathering")
+  unit.work = unit.work + bonus(unit.team, "gathering") * (unit.job ~= "food" and bonus(unit.team, "tools") or 1)
   if unit.work < rule.pace then return end
   unit.work = unit.work - rule.pace
   earn(state.sides[unit.team], unit.job, 1)
@@ -83,7 +83,7 @@ local function finish_building(building)
   building.done = true
   hide_bar(building, "work")
   add_points(building.team, floor(worth(BUILDINGS[building.kind].cost) * BUILD_POINTS))
-  tell(building.team, "The " .. BUILDINGS[building.kind].name .. " is ready.")
+  tell(building.team, "The " .. BUILDINGS[building.kind].name .. " is ready." .. (BUILDINGS[building.kind].upgrades and " Tap it to choose an upgrade." or ""))
   Colony.count_made(building.team, building.kind)
   emit("built " .. building.kind)
 end
@@ -147,14 +147,32 @@ local function strike(unit, foe, x, y)
   turn_to(unit, x - unit.x, y - unit.y)
   if rule.range > 20 then show_shot(unit, { x = x, y = y }) end
   local damage = rule.damage * (rule.strong[foe.columns and "building" or foe.kind] or 1)
+  if rule.arms then damage = damage * bonus(unit.team, rule.arms) end
   if foe.columns then damage = damage * siege() end
+  if foe.kind == "town" and not rule.siege then damage = damage * Rules.WALLS.damage end
   hurt(foe, damage, unit)
 end
 
 local LEASH = 170        -- how far an idle soldier chases from its post
 
+-- A siege gun shoots at blockhouses within its range first, then at what it was told to attack,
+-- then at any building, and only then at people.
+local function find_mark(unit)
+  local range, best, best_distance = UNITS[unit.kind].range, nil, nil
+  for _, building in ipairs(state.buildings) do
+    if building.team ~= unit.team and (unit.order ~= "attack" or building.kind == "blockhouse") then
+      local distance = reach_to(unit, building) + (building.kind == "blockhouse" and 0 or 1000)
+      if distance % 1000 <= range and (not best or distance < best_distance) then best, best_distance = building, distance end
+    end
+  end
+  if best or unit.order == "attack" then return best end
+  best = nearest(state.units, unit.x, unit.y, function(other) return other.team ~= unit.team and not other.covered end)
+  return best and distance_between(unit, best) <= range and best or nil
+end
+
 -- The nearest enemy that a soldier would turn on by itself.
 local function find_foe(unit)
+  if UNITS[unit.kind].siege then return find_mark(unit) end
   local sight = UNITS[unit.kind].sight
   local best, best_distance = nil, sight * sight
   for _, other in ipairs(state.units) do
@@ -210,7 +228,7 @@ local function fight(unit)
     end
     if unit.order == "idle" then
       if foe and (foe.x - unit.post_x) ^ 2 + (foe.y - unit.post_y) ^ 2 > LEASH * LEASH then foe = nil end
-      foe = foe or find_raider(unit)
+      foe = foe or not rule.siege and find_raider(unit) or nil
     end
     unit.foe = foe and foe.id
   end

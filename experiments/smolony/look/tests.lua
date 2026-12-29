@@ -51,9 +51,9 @@ end)
 
 test("every building goes through all its stages", function()
   step(1300)
-  for _, kind in ipairs({ "town", "house", "barracks", "farm", "foundry", "blockhouse" }) do
+  for _, kind in ipairs({ "town", "house", "barracks", "farm", "foundry", "blockhouse", "province" }) do
     for _, stage in ipairs({ "started", "half built", "done", "damaged", "ruin" }) do
-      if kind ~= "town" or stage ~= "started" and stage ~= "half built" then
+      if kind ~= "town" and kind ~= "province" or stage ~= "started" and stage ~= "half built" then
         assert(event_count(kind .. " " .. stage) > 0, kind .. " is never " .. stage)
       end
     end

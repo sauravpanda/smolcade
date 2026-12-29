@@ -10,60 +10,99 @@
 
 `player.lua` plays by touch only, through the same buttons as a person. `idle` never does
 anything, `beginner` acts every 4 seconds, `average` every 1.5 and `quick` every 0.5. The last
-two compare the armies before they attack or retreat, and know that a town center is hard to take
-before 9:00. `quick` builds a third barracks. All but `idle` become a Township and build farms, a foundry and blockhouses. In
-about half the matches they pick the charter at random, else they choose as the rival does.
+two compare the armies before they attack or retreat, know that a town center is hard to take
+before 9:00, and in the siege attack once they have 2 guns and an escort. `quick` builds a third barracks and
+attacks nobody before 8:30. All but `idle` become a Township and then a Province, and build farms, a foundry, blockhouses
+and siege guns. In about half the matches they pick both charters and the upgrades at random, else by a rule: when
+ahead in soldiers Growers and Gunners, when behind Militia and Harbour. The rival picks its charters at random.
 
 After a change of the rules, tune on some seeds and measure on others. Check that no match is a
 stalemate, that `idle` always loses, and how often the others win.
 
-On seeds 10001 to 10100, which were not used for tuning (those were 1 to 120):
+On seeds 11001 to 11100, which were not used for tuning (those were 1 to 120) and were played once:
 
 | Player | Won | Target | Length | Median | Under 10 min | 10 to 15 | Over 15 |
 |---|---|---|---|---|---|---|---|
 | idle (40 seeds) | 0 of 40 | 0 | 10:00 | 10:00 | 0 | 40 | 0 |
-| beginner | 43 of 100 | 25 to 50% | 10:32 to 20:00 | 13:49 | 0 | 74 | 26 |
-| average | 57 of 100 | 50 to 70% | 10:08 to 18:52 | 13:39 | 0 | 88 | 12 |
-| quick | 79 of 100 | 70 to 90% | 9:36 to 17:43 | 13:16 | 1 | 88 | 11 |
+| beginner | 37 of 100 | 25 to 50% | 10:00 to 20:00 | 14:21 | 0 | 68 | 32 |
+| average | 62 of 100 | 50 to 70% | 9:41 to 19:54 | 13:54 | 2 | 78 | 20 |
+| quick | **67 of 100** | 70 to 90% | 9:48 to 20:00 | 13:39 | 1 | 82 | 17 |
 
-With 100 matches a share is accurate to about 10 points. On 80 of the tuning seeds, with the same rules, the three
-won 34, 66 and 84%. The rules were not changed after the fresh seeds were played.
+With 100 matches a share is accurate to about 10 points. `quick` is below its target. On the tuning seeds it
+won 59 of 80 (74%) with the same rules, and that was after its way to play had been chosen on those seeds. Neither the rules
+nor the players were changed after the fresh seeds were played.
 
 Over the 300 matches without `idle`:
 
 | | Result | Target |
 |---|---|---|
-| Took 10 to 15 minutes | 250 (83%), none under 9:00 or over 20:00 | 75%, none over 20:00 |
-| Town centers that fell without an attack | 0 of 275 | 0 |
-| The attack that took a town center lasted | 20 to 84 s, median 22 | median 20 s or more |
-| Health of that town center when it began | median 43% | |
-| Matches that ended at 20:00, because the time was up | 1 (0.3%) | under 3% |
-| Matches that ended by giving up | 24 (8%) | |
-| Soldiers trained: musketeer, pikeman, cavalry, ranger | 33, 32, 17, 18% | 10 to 45% each |
-| The same, by the player only | 31, 41, 13, 15% | |
-| The same, by the rival only | 36, 21, 21, 22% | |
-| Matches with a blockhouse | 246 (82%): the player's in 183, the rival's in 192 | half |
-| Charters differ: Militia won | 92 of 178 (52%) | 40 to 60% |
-| The same, where the player chose at random | 44 of 75 (59%) | |
-| **Comebacks:** under half the other's people at a minute mark from 5:00 on, and won | 1 of 89 (1%) | 15% by milestone 4 |
+| Took 10 to 15 minutes | 228 (76%), none under 9:00 or over 20:00 | 75%, none over 20:00 |
+| Median Province | 7:52, reached by 503 of 600 colonies (84%) | 7:30 to 8:30 |
+| Siege guns did half or more of the damage to a town center that fell | 122 of 218 (56%) | most |
+| Matches with a siege gun | 253 (84%) | |
+| Charters differ: Militia won, player chose at random | 42 of 82 (51%) | 40 to 60% |
+| The same, all matches | 67 of 142 (47%) | |
+| Provinces differ: Gunners won, player chose at random | **45 of 74 (61%)** | 40 to 60% |
+| The same, all matches | **80 of 123 (65%)** | |
+| Free choices of an upgrade: powder, points, tools | 25, 29, 46% | at most 60% each |
+| Goods unused at 10:00, player and rival (medians) | 499, 359 (step 2: 749, 790 on tuning seeds) | clearly fewer |
+| Town centers that fell without an attack | 0 of 218 | 0 |
+| The attack that took a town center lasted | 20 to 79 s, median 28 | median 20 s or more |
+| Matches that ended at 20:00, because the time was up | 8 (3%) | under 3% |
+| Matches that ended by giving up | 74 (25%, step 2: 8%) | |
+| Trained: musketeer, pikeman, cavalry, ranger, siege gun | 36, 30, 16, 12, 6% | soldiers 10 to 45% each |
+| **Comebacks:** under half the other's people at a minute mark from 5:00 on, and won | 1 of 105 (1%) | 15% by milestone 4 |
 
-So whoever falls under half the other's people is as good as beaten. The rival never chooses its charter at
-random: it takes Growers when it is not behind in soldiers, so the charter numbers also show who was ahead.
+In "all matches" half the players choose by who is ahead, so those numbers also show who was ahead.
+Gunners is a little too strong. With sturdier, faster guns and up to 4 for each side it won 26 of 32 on the tuning seeds, so
+neither was kept. They were changed together, so it is not known which of the two did it.
 
-Step 2 as it was first had 4 comebacks in 48 (8%). What made them rarer is not clear. On seeds 1 to 40, with one rule
-taken away at a time:
+**Two tries to make Gunners weaker changed nothing.** Few matches have a random choice and different provinces, and in "all
+matches" the players take Gunners when they are ahead. So copies of the game were played where the provinces always differ, on
+seeds 1 to 80 with three players, half of the matches with Gunners for the player and half for the rival:
 
-| | Comebacks |
+| | Gunners won | Siege guns made, Gunners and Harbour | Shipments, Gunners and Harbour |
+|---|---|---|---|
+| The rules as they are | 213 of 361 (59%) | 3.4, 2.4 | 9.9, 11.7 |
+| Guns cost and take 15% less, not 25% | 223 of 363 (61%) | 2.8, 2.3 | 10.0, 11.7 |
+| Shipments need 40% fewer points, not 30% | 227 of 360 (63%) | 3.4, 2.4 | 10.1, 12.8 |
+
+Each share is accurate to about 5 points, so the three are the same. The rules were left as they are. One or two more shipments
+do not seem to help a colony win. Why is not known.
+
+**Why there are almost no comebacks.** In the 100 matches of `quick`, by how many people the smaller colony had for each one
+of the larger, at a minute mark from 9:00 on:
+
+| The smaller colony had | It still won |
 |---|---|
-| The rules as they are | 1 of 39 |
-| Groups do not wait for their slowest | 1 of 36 |
-| Idle soldiers do not answer attacks on their town | 2 of 34 |
-| Neither | 0 of 33 |
+| 80% or more | 41 of 86 (48%) |
+| 65 to 80% | 21 of 74 (28%) |
+| 50 to 65% | 8 of 45 (18%) |
+| under half | 1 of 29 (3%) |
 
-So neither of these two rules explains it. Nor does the wear: comebacks were already 0 of 47 before it and before the stronger rival.
-The numbers are small, and part of the 8% may have been luck.
+So a small gap can be made up and a large one cannot. One reason is in the rules: from 12:00 on a colony with under
+half the other's people for 45 seconds gives up, and that is what counts here as being behind. Step 2 was measured the same way. This
+does not explain the matches lost before 12:00, and was not tested by changing the rule.
 
-## What a play-test changed
+## Province, siege guns and upgrades
+
+What differs from the plan, and why:
+
+| | Plan | Now | Why |
+|---|---|---|---|
+| Siege gun: range | 120 | 150, from the edge of the building | The larger map. It is more than the blockhouse (132) and the town center (145) |
+| Walls | none | Soldiers do 70% of their damage to a town center, and at most 40% of what it can lose in any time (50% in the last battle) | A town center cannot lose its health in less than 45 seconds. In the siege soldiers alone reached that, so guns changed nothing |
+| Siege guns of one side | no limit | the rival and the simulated players make at most 3 | See above. A person may make more |
+
+The stricter the walls are for soldiers, the more the guns do, but the longer matches last. On the tuning
+seeds guns did half the damage or more in 43 to 70% of the sieges, depending on this.
+
+- The rival pays the same as the player for the Province, upgrades and guns, and gets nothing for free.
+- Both keep two places for people free for the next gun. Before, soldiers filled them all and no gun could be made.
+- While they save for something, they train only from what is left over. Before, they trained nothing, and goods piled up.
+- Cavalry and rangers do twice their damage to a siege gun, and it shoots at buildings before anything else.
+
+## What a play-test changed (step 2)
 
 Claude played seed 1 by taps, with time stopped while it thought, and lost at 11:23. Before is version 1 (main) and step 2 as it was first, on seeds 1 to 40 with three
 players. After is on the same seeds.
@@ -156,11 +195,11 @@ These are not distances. They were changed for the balance, or to stay within th
 
 | | Most | Limit |
 |---|---|---|
-| Entities in the 100 matches of `quick` | 544 | 1,000 |
-| Entities with 60 units and all buildings burning, 4 maps | 760 | 1,000 |
-| Work of one tick there | 440,000 | 5,000,000 |
-| Work of one tick in the 100 matches of `quick` | 610,000 | 5,000,000 |
-| Work of the tick that makes a map, 300 maps | 1,500,000 | 5,000,000 |
+| Entities in the 100 matches of `quick` | 533 | 1,000 |
+| Entities in whole matches with 60 people, siege guns and all buildings burning, 8 maps | 773 | 1,000 |
+| Work of one tick there | 470,000 | 5,000,000 |
+| Work of one tick in the 100 matches of `quick` | 680,000 | 5,000,000 |
+| Work of the tick that makes a map, 100 maps | 1,510,000 | 5,000,000 |
 
 A simulated player shows length, balance and errors. It cannot show whether the game is
 fun or easy to understand.
