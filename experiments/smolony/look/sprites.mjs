@@ -21,8 +21,8 @@ const solid = (name, width, height, anchor, frames, model, more = {}) => {
 const SIZE = 1.12; // people are a little larger than true, so that they stand out
 // One row for each direction, clockwise on the screen from the right. Each row is cut to its own size.
 const facing = (shapes, way) => { const a = (way * Math.PI) / 4; return placed(shapes, [0, 0], Math.atan2(Math.sin(a) / DOWN, Math.cos(a)), SIZE); };
-const people = (name, w, h, anchor, poses, model) =>
-  solid(name, w, h, anchor, 8 * poses, (i) => facing(model(i % poses), Math.floor(i / poses)), { columns: poses, rows: true, density: 4 });
+const people = (name, w, h, anchor, poses, model, density = 4) =>
+  solid(name, w, h, anchor, 8 * poses, (i) => facing(model(i % poses), Math.floor(i / poses)), { columns: poses, rows: true, density });
 people("settler_walk", 29, 25, [10, 18], P.WALK + 1, P.settler.walk);
 people("settler_chop", 44, 40, [18, 24], P.CHOP, P.settler.chop);
 people("settler_mine", 44, 40, [18, 24], P.MINE, P.settler.mine);
@@ -42,6 +42,9 @@ people("ranger_fall", 62, 52, [27, 29], P.FALL, P.ranger.fall);
 people("cavalry_walk", 56, 48, [20, 32], P.WALK + 1, P.cavalry.walk);
 people("cavalry_strike", 60, 52, [22, 35], P.STRIKE, P.cavalry.strike);
 people("cavalry_fall", 72, 58, [32, 36], P.FALL, P.cavalry.fall);
+people("gun_walk", 66, 58, [30, 34], P.WALK + 1, P.gun.walk, 3.4);
+people("gun_fire", 72, 62, [32, 36], P.SHOOT, P.gun.fire, 3.4);
+people("gun_fall", 80, 68, [38, 38], P.FALL, P.gun.fall, 3); // large, so a little coarser, to save memory
 
 // ---- Buildings: started, half built, done, damaged, and what is left
 
@@ -51,6 +54,7 @@ const building = (name, w, h, anchor, make, frames = [0, 1, 2, 3, 4]) => {
   solid(name, w, h, anchor, frames.length, (i) => (plan ??= make()).frames(frames[i]), { columns: 3, plan: () => (plan ??= make()) });
 };
 building("town", 128, 118, [48, 81], T.town, [2, 3, 4]);
+building("province", 128, 126, [48, 89], T.province, [2, 3, 4]);
 building("house", 72, 62, [28, 40], T.house);
 building("barracks", 80, 72, [34, 49], T.barracks);
 building("farm", 110, 86, [44, 58], T.farm);

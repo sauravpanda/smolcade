@@ -11,7 +11,7 @@ function B.start() state.buildings = {} end
 function B.add(kind, team, x, y, stage, times)
   local b = { kind = kind, team = team, x = x, y = y, stage = -1, times = times, left = times and times[stage + 1], id = #state.buildings + 1, extra = {} }
   -- The town center is never built, so its pictures begin with the finished one.
-  b.first = kind == "town" and DONE or STARTED
+  b.first = (kind == "town" or kind == "province") and DONE or STARTED
   b.e = P.put(kind, x, y, { color = P[team] })
   state.buildings[b.id] = b
   B.set(b, stage)

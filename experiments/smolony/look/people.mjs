@@ -283,6 +283,62 @@ export const cavalry = {
     return [...placed(mount, [0, 5.5 * f * 0.3, 1.9 * Math.min(1, t)], [0, 0, t]), ...placed(lost, [-0.6 - 7.4 * f, -1 - 6.5 * f, [6.3, 5.4, 2.6, 0.4, 0.1][k]], [0.5 * f, -t, 0]), ...sabre([6 * f + 2, -7 * f - 2, Math.max(0.5, 12 - k * 4)], 1.6 * (1 - f))];
   },
 };
+
+// ---- The siege gun and its crew of two. It points along +x, like everyone.
+
+const GUN_SIZE = 1.3;
+// A wheel with 8 spokes, so that it looks the same after an eighth of a turn.
+const wheel = (y, roll) => {
+  const spoke = (i, r) => { const a = (i / 8) * TAU - roll; return [Math.cos(a) * r, y, 4.2 + Math.sin(a) * r]; };
+  return [...range(8).flatMap((i) => [rod(spoke(i, 3.7), spoke(i + 1, 3.7), 0.62, 0.62, M.paleWood), rod(spoke(i, 4.2), spoke(i + 1, 4.2), 0.3, 0.3, M.iron), rod([0, y, 4.2], spoke(i, 3.6), 0.4, 0.34, M.paleWood)]), rod([0, y - 0.9, 4.2], [0, y + 0.9, 4.2], 1.0, 1.0, M.iron)];
+};
+// The painted sides of the carriage show the color of the colony.
+const cannon = (roll = 0) => [
+  rod([-4.4, 0, 6.0], [2.0, 0, 6.7], 1.85, 1.65, M.iron, { melt: 0.3 }), rod([2.0, 0, 6.7], [9.2, 0, 7.5], 1.45, 1.1, M.iron), rod([8.6, 0, 7.43], [9.6, 0, 7.55], 1.5, 1.5, M.iron), ball([9.75, 0, 7.57], [0.2, 0.75, 0.75], M.dark), ball([-5.6, 0, 5.85], 0.85, M.iron), cone([-4.8, 0, 5.95], [1.95, 1.95, 0.4], M.brass, { turn: [0, Math.PI / 2, 0] }),
+  ...[[-2.8, 2.0], [2.2, 1.75], [6.4, 1.45]].map(([x, r]) => cone([x, 0, 6.0 + (x + 4.4) * 0.11], [r, r, 0.35], M.brass, { turn: [0, Math.PI / 2, 0] })),
+  ...[-1, 1].flatMap((s) => [rod([2.6, s * 1.9, 4.9], [-3.2, s * 1.8, 4.3], 1.0, 0.95, M.cloth), rod([-3.2, s * 1.8, 4.3], [-9.8, s * 0.7, 0.9], 0.95, 0.75, M.cloth)]), rod([-10.6, -0.9, 0.8], [-10.6, 0.9, 0.8], 0.75, 0.75, M.iron), rod([0, -3.6, 4.2], [0, 3.6, 4.2], 0.6, 0.6, M.wood),
+  ...wheel(3.3, roll), ...wheel(-3.3, roll),
+];
+const at = (shapes, x, y, way = 0) => placed(shapes, [x, y, 0], way);
+const siegeGun = (roll, back = 0) => placed(cannon(roll), [2.5 - back, 0, 0], 0, GUN_SIZE);
+const rammer = (from, to) => [rod(from, to, 0.24, 0.24, M.paleWood), rod(mid(from, to, 0.9), to, 0.75, 0.75, linen)];
+const burning = (hand) => [rod(add(hand, [-1.5, 0, -1.2]), add(hand, [3.2, 0, 2.2]), 0.22, 0.2, M.paleWood), ball(add(hand, [3.4, 0, 2.35]), 0.5, M.ember)];
+export const SHOOT = 5;
+export const gun = {
+  // Two men push it by the wheels. One round of their steps is three eighths of a turn.
+  walk: (k) => {
+    const w = walking(k), roll = (k % WALK / WALK) * TAU * 3 / 8, push = (s) => soldier(k === WALK ? { feet: [[1.2, 0], [-1.6, 0]], bob: -0.2 } : w, [[3.6, 1.2, 8.4], [3.6, -1.2, 8.4]], [], k === WALK ? 0.1 : 0.26 + 0.03 * s);
+    return [...siegeGun(roll), ...at(push(1), -6.2, 6.6), ...at(push(-1), -6.2, -6.6)];
+  },
+  // Aims, shoots, jumps back, and is loaded again.
+  fire: (k) => {
+    const back = [0, 0, 1.6, 2.6, 1.0][k], still = { feet: [[1.0, 0], [-1.0, 0]], bob: -0.2 }, low = { feet: [[1.6, 0], [-1.6, 0.1]], bob: -0.9 };
+    const loader = [
+      () => at(soldier(still, [[2.2, 1.9, 9.4], [2.2, -1.9, 8]], rammer([2.2, 2.0, 2.0], [2.2, 1.9, 17.5])), 4, -9.5),
+      () => at(soldier(low, [[1.4, 1.5, 13.2], [1.4, -1.5, 13.2]], []), 2, -9.5, 0.3), // hands on the ears
+      () => at(soldier(low, [[1.4, 1.5, 13.2], [1.4, -1.5, 13.2]], [], -0.08), 2, -9.8, 0.3),
+      () => at(soldier(still, [[2.4, 1.2, 10.6], [2.6, -1.0, 9.8]], rammer([1.6, 2.6, 8.8], [3.4, -8.5, 10.6])), 7, -9.5, 0.9),
+      () => at(soldier(still, [[3.2, 1.0, 9.8], [3.6, -0.6, 9.6]], rammer([2.0, 7.5, 9.8], [3.6, -5.5, 9.4]), 0.12), 14, -7.5, 1.9),
+    ][k]();
+    const shooter = [
+      () => at(soldier(low, [[3.0, 1.0, 9.0], [3.2, -1.0, 9.2]], [], 0.22), -9.5, 5.2, -0.35),
+      () => at(soldier(still, [[3.6, 0.4, 10.0], [0.4, -2.6, 8]], burning([3.6, 0.4, 10.0]), 0.1), -8, 7.2, -0.7),
+      () => at(soldier(still, [[3.0, 0.8, 9.6], [0.4, -2.6, 8]], burning([3.0, 0.8, 9.6]), -0.1), -9, 7.8, -0.6),
+      () => at(soldier(still, [[2.2, 1.6, 9.0], [0.4, -2.6, 8]], burning([2.2, 1.6, 9.0])), -9, 7.6, -0.4),
+      () => at(soldier(low, [[3.4, 1.2, 8.6], [3.4, -1.2, 8.6]], [], 0.3), -8.4, 6.4),
+    ][k]();
+    return [...siegeGun(0, back), ...loader, ...shooter];
+  },
+  // A wheel breaks, the barrel sinks to the ground, and the crew falls.
+  fall: (k) => {
+    const t = [0.12, 0.42, 0.85, 1.28, 1.47][k], f = k / 4, down = Math.min(1, t / 1.47);
+    const lost = () => [...placed(soldier({ feet: [[0.8 + down * 1.4, down * 0.4], [-0.7 + down * 1.8, down * 1.2]], bob: -0.2 }, [[1.6 - down * 1.4, 3.6 + down * 1.4, 11.5 + down * 1.6], [1.8 - down * 1.2, -3.8 - down, 11 + down]], []), [-1.5 * down, 0, 1.3 * down], [0, -t, 0])];
+    const body = placed(cannon(f * 0.4).filter((o) => k < 2 || o.at[1] > -2.6), [2.5, 0, 0], [-0.34 * f, 0.12 * f, 0], GUN_SIZE);
+    const loose = k < 2 ? [] : placed(wheel(0, 0.3), [5 + f * 2, -8 - f * 2, 1.2 * (1 - f) + 0.6], [-1.5 * f, 0, 0.4], GUN_SIZE).map((o) => o);
+    return [...body, ...loose, ...at(lost(), -8, 7.5, 0.4), ...at(lost(), -7, -8, -0.5)];
+  },
+};
+
 export const woman = {
   walk: (k) => {
     const w = walking(k), s = w.swing, blonde = M.plain("#a8743a");

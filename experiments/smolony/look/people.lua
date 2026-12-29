@@ -10,10 +10,11 @@ People.ACTIONS = {
   musketeer_fire = { 14, 30, 10, 18, 40, 40, hit = 44 }, musketeer_fall = { 6, 8, 8, 7, 420 },
   pikeman_stab = { 14, 14, 5, 10, 18, hit = 31 }, pikeman_fall = { 6, 8, 8, 7, 420 },
   ranger_fire = { 14, 34, 10, 18, 44, 44, hit = 48 }, ranger_fall = { 6, 8, 8, 7, 420 },
+  gun_fire = { 26, 34, 8, 22, 50, hit = 60 }, gun_fall = { 7, 8, 8, 8, 420 },
   cavalry_strike = { 12, 14, 5, 10, 14, hit = 29 }, cavalry_fall = { 7, 8, 8, 8, 420 },
 }
 -- Steps of the walk for each unit of the way, so that feet do not slide.
-local STEPS = { settler = 8 / 11.2, musketeer = 8 / 11.2, pikeman = 8 / 11.2, ranger = 8 / 11.2, cavalry = 8 / 30 }
+local STEPS = { settler = 8 / 11.2, musketeer = 8 / 11.2, pikeman = 8 / 11.2, ranger = 8 / 11.2, gun = 8 / 11.2, cavalry = 8 / 30 }
 
 -- Which picture of an action it is after so many ticks, or nil when it is over.
 function People.picture(action, t)

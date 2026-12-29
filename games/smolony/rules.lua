@@ -9,7 +9,9 @@ local START = { food = 200, wood = 150, gold = 50 }
 local START_SETTLERS = 5
 local LANDING_PEOPLE, MOST_PEOPLE = 22, 30 -- before and after the charter, however many houses there are
 
--- `strong` multiplies the damage against a kind of unit, or against any building.
+-- `strong` multiplies the damage against a kind of unit, or against any building. `arms` is what
+-- an upgrade can make better. A siege gun counts as 2 `people`, needs a Province, and shoots at
+-- buildings before anything else.
 local UNITS = {
   settler = {
     name = "settler", cost = { food = 50 }, time = 16 * SECOND,
@@ -18,25 +20,30 @@ local UNITS = {
   musketeer = {
     name = "musketeer", cost = { food = 50, gold = 30 }, time = 20 * SECOND,
     health = 100, speed = 0.92, damage = 12, reload = 90, range = 86, sight = 125,
-    strong = { pikeman = 2, building = 0.8 },
+    strong = { pikeman = 2, building = 0.8 }, arms = "powder",
   },
   pikeman = {
     name = "pikeman", cost = { food = 45, wood = 30 }, time = 18 * SECOND,
     health = 120, speed = 1.0, damage = 12, reload = 60, range = 20, sight = 110,
-    strong = { cavalry = 2.5, building = 1.6 },
+    strong = { cavalry = 2.5, building = 1.6 }, arms = "points",
   },
   cavalry = {
     name = "cavalry", cost = { food = 70, gold = 50 }, time = 26 * SECOND,
     health = 170, speed = 1.7, damage = 16, reload = 60, range = 19, sight = 125,
-    strong = { musketeer = 1.8, ranger = 1.8, settler = 1.5, building = 0.8 },
+    strong = { musketeer = 1.8, ranger = 1.8, settler = 1.5, gun = 2, building = 0.8 }, arms = "points",
   },
   ranger = {
     name = "ranger", cost = { food = 40, wood = 50 }, time = 22 * SECOND,
     health = 90, speed = 1.0, damage = 13, reload = 100, range = 108, sight = 140,
-    strong = { musketeer = 1.7, building = 0.4 },
+    strong = { musketeer = 1.7, gun = 2, building = 0.4 }, arms = "powder",
+  },
+  gun = {
+    name = "siege gun", cost = { wood = 120, gold = 100 }, time = 32 * SECOND, people = 2, siege = true, province = true,
+    health = 120, speed = 0.69, damage = 28, reload = 150, range = 150, sight = 165,
+    strong = { building = 7 },
   },
 }
-local UNIT_ORDER = { "settler", "musketeer", "pikeman", "cavalry", "ranger" }
+local UNIT_ORDER = { "settler", "musketeer", "pikeman", "cavalry", "ranger", "gun" }
 local SOLDIERS = { "musketeer", "pikeman", "cavalry", "ranger" }
 
 -- `houses` is how many people a building makes room for. `columns` and `rows` are the cells it covers.
@@ -54,11 +61,11 @@ local BUILDINGS = {
   },
   foundry = {
     name = "foundry", many = "foundries", columns = 5, rows = 3, health = 1200, houses = 0, cost = { wood = 150 }, time = 30 * SECOND,
-    trains = { "ranger" }, most = 3, charter = true,
+    trains = { "ranger", "gun" }, upgrades = true, most = 3, charter = true,
   },
   blockhouse = {
     name = "blockhouse", columns = 4, rows = 2, health = 900, houses = 0, cost = { wood = 100, gold = 50 }, time = 25 * SECOND, trains = {},
-    gun = { range = 132, damage = 10, reload = 60 }, most = 2, charter = true,
+    gun = { range = 132, damage = 10, reload = 60 }, arms = "powder", most = 2, charter = true,
   },
 }
 local LONGEST_QUEUE = 5
@@ -68,6 +75,11 @@ local REPAIR = { health = 10, pace = 20, quiet = 10 * SECOND }
 -- do all of it, and more and more: SIEGE_GROWTH times as much again after one minute, 4 times
 -- that after two, and 9 times that after three.
 local EARLY_SHARE, SIEGE_TIME, SIEGE_GROWTH = 0.5, 9 * 60 * SECOND, 3
+-- The walls of a town center: soldiers do only the share `damage` of their damage to it, and it
+-- loses no more by them than the share `most` of what it can lose at all (see TOWN_LASTS). So
+-- they alone need long for it, and siege guns are what opens it. In the last battle the walls
+-- are weak, and the share is `last`.
+local WALLS = { damage = 0.7, most = 0.4, last = 0.5 }
 local SIEGE_WARNING = 60 * SECOND -- it is announced this long before
 -- However many attack it, a town center takes `full` seconds to go from full health to none, and
 -- `least` seconds from the first hit of an attack, even if it had little health left. An attack
@@ -93,12 +105,25 @@ local GIVE_UP = {
 }
 -- Becoming a Township costs this, and for `time` the town center trains nothing. It brings
 -- farms, foundries, blockhouses, more people, and one of two advantages for good.
-local TOWNSHIP = { cost = { food = 350, gold = 150 }, time = 45 * SECOND }
+local TOWNSHIP = { name = "Township", cost = { food = 350, gold = 150 }, time = 45 * SECOND }
+-- A Township can become a Province in the same way. It brings siege guns, a second upgrade, and
+-- one of two more advantages.
+local PROVINCE = { name = "Province", cost = { food = 300, wood = 200, gold = 300 }, time = 45 * SECOND }
 local CHARTERS = {
   growers = { name = "GROWERS", text = "settlers gather 20% faster", lines = { "settlers gather", "20% faster" }, gathering = 1.2 },
   militia = { name = "MILITIA", text = "soldiers have 10% more health", lines = { "soldiers have", "10% more health" }, health = 1.1 },
+  gunners = { name = "GUNNERS", text = "siege guns cost and take 25% less", lines = { "siege guns cost", "and take 25% less" }, guns = 0.75, province = true },
+  harbour = { name = "HARBOUR", text = "shipments need 30% fewer points", lines = { "shipments need", "30% fewer points" }, points = 0.7, province = true },
 }
-local CHARTER_ORDER = { "growers", "militia" }
+local CHARTER_ORDER, PROVINCE_ORDER = { "growers", "militia" }, { "gunners", "harbour" }
+-- Made in a foundry, in the same queue as its units. A Township can have one and a Province two.
+local UPGRADES = {
+  powder = { name = "fine powder", lines = { "muskets, rifles and", "blockhouses hit 15% harder" }, powder = 1.15 },
+  points = { name = "steel points", lines = { "pikemen and cavalry", "hit 15% harder" }, points = 1.15 },
+  tools = { name = "iron tools", lines = { "wood and gold are", "gathered 15% faster" }, tools = 1.15 },
+}
+for _, upgrade in pairs(UPGRADES) do upgrade.cost, upgrade.time = { wood = 100, gold = 100 }, 40 * SECOND end
+local UPGRADE_ORDER = { "powder", "points", "tools" }
 
 -- `pace` is how long a settler takes for one piece. Resources away from the towns hold `far`.
 local NODES = {
@@ -143,6 +168,7 @@ return {
   UNITS = UNITS, UNIT_ORDER = UNIT_ORDER, SOLDIERS = SOLDIERS, BUILDINGS = BUILDINGS,
   LONGEST_QUEUE = LONGEST_QUEUE, REPAIR = REPAIR, EARLY_SHARE = EARLY_SHARE, SIEGE_TIME = SIEGE_TIME,
   SIEGE_GROWTH = SIEGE_GROWTH, SIEGE_WARNING = SIEGE_WARNING, TOWN_LASTS = TOWN_LASTS, TOWN_WEARS = TOWN_WEARS, LAST_BATTLE = LAST_BATTLE, TIME_UP = TIME_UP, COVER = COVER, GIVE_UP = GIVE_UP, TOWNSHIP = TOWNSHIP, CHARTERS = CHARTERS,
+  PROVINCE = PROVINCE, PROVINCE_ORDER = PROVINCE_ORDER, UPGRADES = UPGRADES, UPGRADE_ORDER = UPGRADE_ORDER, WALLS = WALLS,
   CHARTER_ORDER = CHARTER_ORDER, NODES = NODES, SINGLE_TREE = SINGLE_TREE, HOME_FOOD = HOME_FOOD, FORAGE_EVERY = FORAGE_EVERY,
   BUILD_POINTS = BUILD_POINTS, FIGHT_POINTS = FIGHT_POINTS, FIRST_SHIPMENT = FIRST_SHIPMENT,
   NEXT_SHIPMENT = NEXT_SHIPMENT, SHIP_TIME = SHIP_TIME, CARDS = CARDS, TEAM_COLORS = TEAM_COLORS,

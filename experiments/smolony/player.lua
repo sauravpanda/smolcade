@@ -3,7 +3,7 @@
 --     smolcade sim games/smolony --player experiments/smolony/player.lua --skill quick --seed 5 --ticks 60000
 --
 -- It plays by touch only, through the same buttons as a person, and does one thing every
--- `gap` ticks. In half the matches it picks its charter at random, else as the rival does.
+-- `gap` ticks. In half the matches it picks its charters and upgrades at random, else as the rival does.
 -- What matches.mjs counts is printed once a minute.
 local Rules = require("rules")
 local Map = require("map")
@@ -13,20 +13,23 @@ local Rival = require("rival")
 local floor, max, random = math.floor, math.max, math.random
 local PLAYER, RIVAL, GOODS, CARDS, UNITS, BUILDINGS =
   Rules.PLAYER, Rules.RIVAL, Rules.GOODS, Rules.CARDS, Rules.UNITS, Rules.BUILDINGS
-local TOWNSHIP, CHARTER_ORDER, UNIT_ORDER, SOLDIERS, SECOND, SIEGE_TIME =
-  Rules.TOWNSHIP, Rules.CHARTER_ORDER, Rules.UNIT_ORDER, Rules.SOLDIERS, Rules.SECOND, Rules.SIEGE_TIME
+local Buildings = require("buildings")
+local UPGRADE_ORDER, UNIT_ORDER, SOLDIERS, SECOND, SIEGE_TIME =
+  Rules.UPGRADE_ORDER, Rules.UNIT_ORDER, Rules.SOLDIERS, Rules.SECOND, Rules.SIEGE_TIME
 local town_of, population, most_people, can_pay, nearest, distance_between =
   Colony.town_of, Colony.population, Colony.most_people, Colony.can_pay, Colony.nearest, Colony.distance_between
-local CELL, find_source = Map.CELL, Work.find_source
+local CELL, find_source, thing_by_id = Map.CELL, Work.find_source, Map.thing_by_id
 
 -- `gap` is the ticks between two actions, `wave` the soldiers before an attack, `looks`
--- whether it compares the armies before it attacks or retreats, and `barracks` how many
+-- whether it compares the armies before it attacks or retreats and trains from what is left
+-- over while it saves, `balance` the seconds between moving settlers to other goods,
+-- `waits` whether it attacks nobody before the siege, and `barracks` how many
 -- it builds when it has wood to spare.
 local SKILLS = {
   idle = { gap = 60, wave = 99, looks = false, barracks = 2 },
   beginner = { gap = 240, wave = 8, looks = false, barracks = 2 },
-  average = { gap = 90, wave = 11, looks = true, barracks = 2 },
-  quick = { gap = 30, wave = 12, looks = true, barracks = 3 },
+  average = { gap = 90, wave = 11, looks = true, barracks = 2, balance = 10 },
+  quick = { gap = 30, wave = 12, looks = true, barracks = 3, balance = 4, waits = true },
 }
 local how = SKILLS[skill == "" and "average" or skill] or error("Unknown skill " .. skill)
 
@@ -36,7 +39,7 @@ local next_balance = 0
 local looked, acted = 0, 0 -- how often it looked for something to do, and found it
 local at_random = random(2) == 1
 local ended = false
-local charter_at, farms_seen, next_minute = {}, { 0, 0 }, 1
+local charter_at, province_at, farms_seen, next_minute = {}, {}, { 0, 0 }, 1
 
 local function hold(what, ticks) gestures[#gestures + 1] = { what, ticks } end
 local function tap(x, y)
@@ -68,7 +71,15 @@ local HOUSE, BARRACKS, FARM, FOUNDRY, BLOCKHOUSE, CHARTER = 1, 2, 3, 4, 5, 6 -- 
 local ARMY, RETREAT, PAGE, SHIP = 7, 8, 9, 10
 
 local function turn_to_page(page)
-  if state.page ~= page then press_button(PAGE) end
+  -- While the foundry is selected, the buttons are its upgrades, and PAGE leads back to the people.
+  local selected = thing_by_id[state.building]
+  if selected and BUILDINGS[selected.kind].upgrades then
+    press_button(PAGE)
+    if page == "train" then return end
+    press_button(PAGE)
+  elseif state.page ~= page then
+    press_button(PAGE)
+  end
 end
 
 local function put_up(button, kind, town)
@@ -91,7 +102,7 @@ local function decide()
   for _, unit in ipairs(state.units) do
     if unit.team == RIVAL and not threat then
       for _, building in ipairs(state.buildings) do
-        if building.team == PLAYER and distance_between(unit, building) < Rival.THREAT then threat = unit end
+        if building.team == PLAYER and Rival.threatens(unit, building) then threat = unit end
       end
     end
   end
@@ -113,20 +124,21 @@ local function decide()
     press_button(choice * 2)
     return
   end
+  local saving = Rival.saves_for_charter(side, count, soldiers)
   local barracks, trainers, can, unfinished = {}, {}, {}, nil
   for _, building in ipairs(state.buildings) do
     if building.team == PLAYER then
       if building.kind == "barracks" then barracks[#barracks + 1] = building end
       if not building.done then unfinished = building
       elseif building.kind ~= "town" then
-        for _, kind in ipairs(BUILDINGS[building.kind].trains) do can[kind] = true end
+        for _, kind in ipairs(BUILDINGS[building.kind].trains) do can[kind] = kind ~= "gun" or nil end
         if #BUILDINGS[building.kind].trains > 0 then trainers[#trainers + 1] = building end
       end
     end
   end
   for _, settler in ipairs(settlers) do
     if settler.order == "idle" then
-      local want = #barracks == 0 and { food = 5, wood = 4, gold = 1 } or { food = 5, wood = 2.5, gold = 3.5 }
+      local want = Rival.find_wants(side, #barracks > 0, saving and Buildings.next_step(side).cost)
       local working = { food = 0, wood = 0, gold = 0 }
       for _, other in ipairs(settlers) do
         if other ~= settler and other.job then working[other.job] = working[other.job] + 1 end
@@ -168,19 +180,20 @@ local function decide()
     tap_map(farm)
     return
   end
-  local saving = Rival.saves_for_charter(side, count, soldiers)
-  if saving and #town.queue == 0 and can_pay(side, TOWNSHIP.cost) then
+  if saving and #town.queue == 0 and can_pay(side, Buildings.next_step(side).cost) then
     local charter = Rival.choose_charter(PLAYER, soldiers)
-    if at_random then charter = CHARTER_ORDER[random(2)] end
+    local order = side.charter and Rules.PROVINCE_ORDER or Rules.CHARTER_ORDER
+    if at_random then charter = order[random(2)] end
     turn_to_page("build")
     press_button(CHARTER)
-    press_button(charter == CHARTER_ORDER[1] and 2 or 4)
+    press_button(charter == order[1] and 2 or 4)
     return
   end
   -- Moves a settler from what there is plenty of to what is short.
   if count.settler > 5 and state.tick >= next_balance then
-    local stock = side.stock
-    local rich, poor
+    -- What counts is what is there beyond the price it saves for.
+    local stock, rich, poor = {}, nil, nil
+    for _, good in ipairs(GOODS) do stock[good] = side.stock[good] - (saving and Buildings.next_step(side).cost[good] or 0) end
     for _, good in ipairs(GOODS) do
       local worked = nearest(settlers, town.x, town.y, function(u) return u.job == good and u.order == "gather" end)
       if worked and (not rich or stock[good] > stock[rich]) then rich = good end
@@ -189,7 +202,7 @@ local function decide()
     local node = nearest(state.nodes, town.x, town.y, function(n) return n.kind == poor end)
     local settler = nearest(settlers, town.x, town.y, function(u) return u.job == rich and u.order == "gather" end)
     if #barracks > 0 and rich and node and settler and stock[poor] < 100 and stock[rich] > stock[poor] + 150 then
-      next_balance = state.tick + 10 * SECOND
+      next_balance = state.tick + (how.balance or 10) * SECOND
       tap_unit(settler)
       tap_map(node)
       return
@@ -212,16 +225,49 @@ local function decide()
     press_button(1)
     return
   end
+  local reserve = saving and Buildings.next_step(side) and Buildings.next_step(side).cost
+  for _, foundry in ipairs(trainers) do
+    if foundry.kind == "foundry" and #foundry.queue < 2 and not saving then
+      local guns = 0
+      for _, kind in ipairs(foundry.queue) do if kind == "gun" then guns = guns + 1 end end
+      if Rival.wants_gun(PLAYER, count, soldiers, guns) then
+        if can_pay(side, (Colony.price_of(PLAYER, "gun"))) then
+          turn_to_page("train")
+          press_button(6)
+          return
+        end
+        saving, reserve = true, Colony.price_of(PLAYER, "gun")
+      end
+      local upgrade = Rival.choose_upgrade(PLAYER)
+      if upgrade and at_random then
+        local list = {}
+        for _, kind in ipairs(UPGRADE_ORDER) do if Buildings.can_upgrade(PLAYER, kind) then list[#list + 1] = kind end end
+        upgrade = list[random(#list)]
+      end
+      if upgrade then
+        if #settlers > 0 and state.page == "build" then press_button(PAGE) end
+        press_button(ARMY) -- so that no settler is selected, who would repair the foundry
+        tap_map(foundry)
+        for i, kind in ipairs(UPGRADE_ORDER) do if kind == upgrade then press_button(i * 2) end end
+        return
+      end
+    end
+  end
+  local guns_waiting = 0
   for _, building in ipairs(trainers) do
-    if #building.queue < 2 and people < room and (not saving or threat) then
+    for _, kind in ipairs(building.queue) do if kind == "gun" then guns_waiting = guns_waiting + 1 end end
+  end
+  local places = how.looks and not threat and Rival.gun_places(PLAYER, count, guns_waiting) or 0
+  for _, building in ipairs(trainers) do
+    if #building.queue < 2 and people + places < room and (not saving or threat or how.looks) then
       local own = BUILDINGS[building.kind].trains
       local kind = Rival.find_answer(PLAYER, can) or "pikeman"
       -- Rather another kind than nothing, once there is plenty.
       for _, other in ipairs({ kind, table.unpack(own) }) do
         local here = false
         for _, one in ipairs(own) do here = here or one == other end
-        if here and can_pay(side, UNITS[other].cost) and (other == kind or side.stock.food > 200) then
-          for i, one in ipairs(UNIT_ORDER) do if one == other then turn_to_page("train") press_button(i) return end end
+        if here and Rival.can_spare(side, UNITS[other].cost, not threat and saving and reserve) and (other == kind or side.stock.food > 200) then
+          for i, one in ipairs(UNIT_ORDER) do if one == other and other ~= "gun" then turn_to_page("train") press_button(i) return end end
         end
       end
     end
@@ -240,7 +286,10 @@ local function decide()
     end
   elseif last then
     attacking = #soldiers >= Rival.LAST_WAVE
-  elseif #soldiers >= how.wave and not threat then
+  elseif how.looks and not threat and state.tick > SIEGE_TIME and count.gun >= Rival.GUNS_READY
+    and #soldiers - count.gun >= Rival.ESCORT and #soldiers > rivals then
+    attacking = true -- siege guns are of no use at home
+  elseif #soldiers >= how.wave and not threat and (not how.waits or state.tick > SIEGE_TIME - 30 * SECOND) then
     -- Who compares also knows that a town center is hard to take before 9:00.
     local late = state.tick > SIEGE_TIME - 30 * SECOND
     attacking = not how.looks or #soldiers >= rivals * 1.5 + 2
@@ -296,6 +345,10 @@ local function record()
       charter_at[team] = state.tick
       print("charter " .. team .. " " .. state.tick)
     end
+    if side.province and not province_at[team] then
+      province_at[team] = state.tick
+      print("province " .. team .. " " .. state.tick)
+    end
   end
   if state.tick < next_minute * 60 * SECOND then return end
   local line, counts = {}, {}
@@ -310,8 +363,8 @@ local function record()
     end
     farms_seen[team] = max(farms_seen[team], farms)
     counts[#counts + 1] = #settlers + #soldiers
-    line[#line + 1] = string.format("%dS (%d idle) %dM %dP %dC %dR %d/%d town %d stock %d %d %d earned %d %s %d farms", count.settler, idle, count.musketeer,
-      count.pikeman, count.cavalry, count.ranger, people, room, floor(town_of(team).health), side.stock.food, side.stock.wood, side.stock.gold,
+    line[#line + 1] = string.format("%dS (%d idle) %dM %dP %dC %dR %dG %d/%d town %d stock %d %d %d earned %d %s %d farms", count.settler, idle, count.musketeer,
+      count.pikeman, count.cavalry, count.ranger, count.gun, people, room, floor(town_of(team).health), side.stock.food, side.stock.wood, side.stock.gold,
       Colony.worth(side.earned), side.charter or side.advancing and "advancing" or "landing", farms)
   end
   line[#line + 1] = "acted " .. acted .. " of " .. looked

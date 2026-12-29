@@ -3,10 +3,11 @@ local Rules = require("rules")
 local PLAYER, RIVAL = 1, 2
 -- Numbers of buttons. Those from 1 to 6 are on two pages, and IDLE is RETREAT while
 -- soldiers are selected.
-local SETTLER, MUSKETEER, RANGER = 1, 2, 5
+local SETTLER, MUSKETEER, RANGER, GUN = 1, 2, 5, 6
 local HOUSE, BARRACKS, FARM, FOUNDRY, BLOCKHOUSE, CHARTER = 1, 2, 3, 4, 5, 6
 local ARMY, IDLE, RETREAT, PAGE, SHIPMENT = 7, 8, 8, 9, 10
 local GROWERS, MILITIA = 2, 4 -- the wide buttons
+local GUNNERS, HARBOUR, POWDER, POINTS, TOOLS = 2, 4, 2, 4, 6
 
 -- On the screen.
 local function tap(x, y)
@@ -543,7 +544,7 @@ test("destroying the rival town center wins, and a tap starts again", function()
   smolony.add_unit(PLAYER, "musketeer", town.x - 120, town.y).health = 100000 -- the town center shoots
   button(ARMY)
   press(town.x, town.y)
-  step(1600)
+  for _ = 1, 80 do if state.phase == "playing" then step(60) end end
   assert(state.phase == "over" and state.winner == PLAYER and event_count("win") == 1)
   assert(entities.z_big.visible and entities.z_big.text == "VICTORY")
   step(60)
@@ -559,8 +560,9 @@ test("losing your town center loses", function()
   for i = 1, 5 do
     local foe = smolony.add_unit(RIVAL, "cavalry", town.x + 90, town.y + i * 14)
     foe.order, foe.target, foe.pace = "attack", town.id, 1
+    foe.health = 100000 -- the town center shoots for a minute
   end
-  step(2400)
+  for _ = 1, 90 do if state.phase == "playing" then step(60) end end
   assert(state.phase == "over" and state.winner == RIVAL and event_count("lose") == 1)
   assert(entities.z_big.text == "DEFEAT")
 end)
@@ -587,8 +589,8 @@ test("the rival pays the same prices and obeys the same limits", function()
     sources[other.id] = { kind = other.kind, full = other.full }
   end
   local shipped = { food = 0, wood = 0, gold = 0 }
-  local free, cards = { settler = 5, musketeer = 0, pikeman = 0, cavalry = 0, ranger = 0 }, 0
-  local queued
+  local free, cards = { settler = 5, musketeer = 0, pikeman = 0, cavalry = 0, ranger = 0, gun = 0 }, 0
+  local queued, province
   local function pay_for(cost, sign)
     for good, amount in pairs(cost or {}) do paid[good] = paid[good] + sign * amount end
   end
@@ -598,6 +600,10 @@ test("the rival pays the same prices and obeys the same limits", function()
     if not chartered and (side.advancing or side.charter) then
       chartered = true
       pay_for(smolony.TOWNSHIP.cost, 1)
+    end
+    if not province and side.charter and (side.advancing or side.province) then
+      province = true
+      pay_for(Rules.PROVINCE.cost, 1)
     end
     local people, room = smolony.population(RIVAL)
     assert(room <= (side.charter and 30 or 22) and people <= (side.charter and 30 or 22), "people " .. people)
@@ -619,7 +625,7 @@ test("the rival pays the same prices and obeys the same limits", function()
       if unit.team == RIVAL and not seen[unit.id] then
         seen[unit.id] = true
         if free[unit.kind] > 0 then free[unit.kind] = free[unit.kind] - 1
-        else pay_for(smolony.UNITS[unit.kind].cost, 1) end
+        else pay_for(smolony.price_of(RIVAL, unit.kind), 1) end
       end
     end
     queued = {}
@@ -638,7 +644,8 @@ test("the rival pays the same prices and obeys the same limits", function()
     end
     if state.phase == "over" then break end
   end
-  for _, kind in ipairs(queued) do pay_for(smolony.UNITS[kind].cost, 1) end
+  for _, kind in ipairs(queued) do pay_for(Rules.UPGRADES[kind] and Rules.UPGRADES[kind].cost or smolony.price_of(RIVAL, kind), 1) end
+  for kind in pairs(side.upgrades) do pay_for(Rules.UPGRADES[kind].cost, 1) end
   assert(cards >= 2, "it took " .. cards .. " cards")
   local gathered = { food = 0, wood = 0, gold = 0 }
   for id, source in pairs(sources) do
@@ -815,10 +822,10 @@ test("buildings are tough until 9:00, and fall faster and faster after it", func
     for _ = 1, 60 do if town.health == before then step(1) end end
     return before - town.health
   end
-  local early, siege, later = one_strike(3600), one_strike(9 * 3600), one_strike(11 * 3600)
-  assert(math.abs(early - 12 * 1.6 / 2) < 0.01, early)
-  assert(math.abs(siege - 12 * 1.6) < 1, siege)
-  assert(math.abs(later - 12 * 1.6 * 13) < 3, later)
+  local early, siege, later = one_strike(3600), one_strike(9 * 3600), one_strike(10 * 3600)
+  assert(math.abs(early - 12 * 1.6 / 2 * Rules.WALLS.damage) < 0.01, early)
+  assert(math.abs(siege - 12 * 1.6 * Rules.WALLS.damage) < 1, siege)
+  assert(math.abs(later - 12 * 1.6 * Rules.WALLS.damage * 4) < 1, later)
 end)
 
 test("a full town center stands for at least 40 seconds after its first alarm, whoever attacks and however late", function()
@@ -830,6 +837,10 @@ test("a full town center stands for at least 40 seconds after its first alarm, w
   for i = 1, 20 do
     local foe = smolony.add_unit(RIVAL, "pikeman", town.x + 60 + i % 4 * 14, town.y - 30 + i // 4 * 14)
     foe.order, foe.target, foe.pace, foe.health = "attack", town.id, 1, 1000000
+  end
+  for i = 1, 6 do -- soldiers alone would need longer
+    local gun = smolony.add_unit(RIVAL, "gun", town.x + 150, town.y - 60 + i * 20)
+    gun.order, gun.target, gun.pace = "attack", town.id, 1
   end
   for _ = 1, 300 do if event_count("town alarm") == 0 then step(1) end end
   local first = state.tick
@@ -1001,7 +1012,7 @@ test("a colony becomes a Township for its price, and trains no settlers meanwhil
   train_button(SETTLER)
   assert(#smolony.town_of(PLAYER).queue == 1)
   build_button(CHARTER)
-  assert(not state.choosing, "there is one charter for each colony")
+  assert(state.choosing and entities.u_title2.text == "GUNNERS", "the next charter is that of a Province")
 end)
 
 test("growers gather 20% faster, and militia have 10% more health", function()
@@ -1534,10 +1545,16 @@ test("a blockhouse shoots 10 a second as far as 132, only once it is ready", fun
   assert(foe.health == before)
 end)
 
-test("nobody who shoots reaches a blockhouse from out of its range", function()
-  local rule = smolony.BUILDINGS.blockhouse
-  for kind, unit in pairs(smolony.UNITS) do
-    assert(unit.range + rule.columns * 5 < rule.gun.range, kind)
+test("only a siege gun reaches a blockhouse or a town center from out of its range", function()
+  for _, building in ipairs({ "blockhouse", "town" }) do
+    local rule = smolony.BUILDINGS[building]
+    for kind, unit in pairs(smolony.UNITS) do
+      if unit.siege then
+        assert(unit.range > rule.gun.range, building)
+      elseif building == "blockhouse" then
+        assert(unit.range + rule.columns * 5 < rule.gun.range, kind)
+      end
+    end
   end
 end)
 
@@ -1559,4 +1576,317 @@ test("after an attack the rival builds a blockhouse on that side, at its price",
   for _, unit in ipairs(own("settler", RIVAL)) do assert(unit.health > 0) end
   step(3000)
   assert(side.made.blockhouse == 1)
+end)
+
+-- ---- The Province, siege guns and upgrades
+
+-- Puts a finished building of the player on open ground.
+local function own_building(kind)
+  local x, y = open_place(kind)
+  local size = smolony.BUILDINGS[kind]
+  return smolony.add_building(PLAYER, kind, math.floor((x - size.columns * 5) / 10 + 0.5) + 1, math.floor((y - size.rows * 5) / 10 + 0.5) + 1, true)
+end
+local function select_building(building)
+  look_at(building.x, building.y)
+  state.selected = {}
+  press(building.x, building.y)
+  assert(state.building == building.id, "the building is not selected")
+  step(6)
+end
+
+test("a Province needs a Township, costs three goods, and trains no settlers meanwhile", function()
+  start()
+  local side = state.sides[PLAYER]
+  give_goods(1000, 1000, 1000)
+  local ok, why = smolony.advance(PLAYER, "gunners")
+  assert(not ok and why:find("Township") and side.stock.food == 1000, why)
+  side.charter = "growers"
+  assert(not smolony.advance(PLAYER, "militia"), "a second charter for a Township")
+  give_goods(300, 199, 300)
+  build_button(CHARTER)
+  step(6)
+  assert(title(GUNNERS) == "GUNNERS" and title(HARBOUR) == "HARBOUR", title(2) .. title(4))
+  button(HARBOUR)
+  assert(not side.advancing and state.message:find("Not enough wood"), state.message)
+  give_goods(1000, 1000, 1000)
+  button(HARBOUR)
+  assert(side.advancing and side.stock.wood == 800 and side.stock.gold == 700 and side.stock.food <= 701, side.stock.wood)
+  train_button(SETTLER)
+  assert(#smolony.town_of(PLAYER).queue == 0 and state.message:find("Province"), state.message)
+  step(45 * 60 - 60)
+  assert(not side.province)
+  step(120)
+  assert(side.province == "harbour" and side.charter == "growers" and event_count("province harbour") == 1)
+  train_button(SETTLER)
+  assert(#smolony.town_of(PLAYER).queue == 1)
+  give_goods(1000, 1000, 1000)
+  assert(not smolony.advance(PLAYER, "gunners") and side.stock.gold == 1000, "a third charter")
+end)
+
+test("the button for a siege gun is dark without a Province, and says so", function()
+  start()
+  local side = state.sides[PLAYER]
+  give_goods(1000, 1000, 1000)
+  step(6)
+  assert(title(GUN) == "SIEGE GUN" and note(GUN) == "needs a Province" and is_dark(GUN), note(GUN))
+  side.charter = "militia"
+  local foundry = own_building("foundry")
+  step(6)
+  assert(note(GUN) == "needs a Province" and is_dark(GUN), note(GUN))
+  train_button(GUN)
+  assert(#foundry.queue == 0 and state.message:find("needs a Province"), state.message)
+  assert(not smolony.train(foundry, "gun") and side.stock.wood == 1000)
+  side.province = "harbour"
+  step(6)
+  assert(note(GUN) == "120 wood 100 gold" and not is_dark(GUN), note(GUN))
+  button(GUN)
+  assert(foundry.queue[1] == "gun" and side.stock.wood == 880 and side.stock.gold == 900)
+  step(32 * 60 - 30)
+  assert(#own("gun") == 0)
+  step(60)
+  assert(#own("gun") == 1 and side.made.gun == 1)
+end)
+
+test("a siege gun counts as two people, in work and on the map", function()
+  start()
+  local side = state.sides[PLAYER]
+  side.charter, side.province = "militia", "harbour"
+  give_goods(1000, 1000, 1000)
+  local foundry = own_building("foundry")
+  local before, room = smolony.population(PLAYER)
+  assert(before == 5 and room == 10)
+  smolony.add_unit(PLAYER, "gun", 600, 500)
+  assert(smolony.population(PLAYER) == 7)
+  for _ = 1, 2 do smolony.add_unit(PLAYER, "pikeman", 600, 500) end
+  assert(not smolony.train(foundry, "gun") and side.stock.wood == 1000, "a gun for one free place")
+  state.units[#state.units].health, state.anyone_died = 0, true
+  step(1)
+  assert(smolony.train(foundry, "gun") and smolony.population(PLAYER) == 10)
+  smolony.upgrade(foundry, "tools")
+  assert(smolony.population(PLAYER) == 10, "an upgrade is nobody")
+end)
+
+test("a siege gun shoots a blockhouse and a town center and is not hit by them, and is weak against soldiers", function()
+  start()
+  clear_field()
+  for _, unit in ipairs(own("settler", RIVAL)) do unit.health = 0 end
+  state.anyone_died = true
+  step(1)
+  local tower = smolony.add_building(RIVAL, "blockhouse", 65, 49, true)
+  local gun = smolony.add_unit(PLAYER, "gun", tower.x - 220, tower.y)
+  gun.order, gun.target, gun.pace = "attack", tower.id, 1
+  step(1200)
+  assert(tower.health < smolony.BUILDINGS.blockhouse.health and gun.health == 120, gun.health)
+  assert(event_count("lose") == 0)
+  local town = smolony.town_of(RIVAL)
+  tower.health, state.anyone_died = 0, true
+  gun.x, gun.y = town.x - 60, town.y - 230
+  gun.order, gun.target, gun.pace = "attack", town.id, 1
+  step(1500)
+  assert(town.health < 6500 and gun.health == 120, gun.health .. " " .. town.health)
+  assert(state.sides[RIVAL].town_damage.gun > 0)
+  -- A single musketeer who comes near takes it.
+  local foe = smolony.add_unit(RIVAL, "musketeer", gun.x - 40, gun.y)
+  for _ = 1, 60 do if gun.health > 0 then step(30) end end
+  assert(gun.health <= 0 and foe.health > 0, "the gun won")
+end)
+
+test("a siege gun shoots at a blockhouse in its range before the town center it was sent to", function()
+  start()
+  clear_field()
+  local town = smolony.town_of(RIVAL)
+  local gun = smolony.add_unit(PLAYER, "gun", 540, 500)
+  local tower = smolony.add_building(RIVAL, "blockhouse", 65, 49, true)
+  gun.order, gun.target, gun.pace = "attack", town.id, 1
+  step(400)
+  assert(tower.health < smolony.BUILDINGS.blockhouse.health and gun.target == town.id and gun.x < 560, gun.x)
+end)
+
+test("gunners pay and wait 25% less for siege guns only, and harbour needs 30% fewer points", function()
+  start()
+  local side = state.sides[PLAYER]
+  side.charter = "militia"
+  local before = smolony.points_needed(side)
+  side.province = "gunners"
+  local cost, time = smolony.price_of(PLAYER, "gun")
+  assert(cost.wood == 90 and cost.gold == 75 and time == 24 * 60)
+  cost, time = smolony.price_of(PLAYER, "ranger")
+  assert(cost.food == 40 and cost.wood == 50 and time == 22 * 60 and smolony.points_needed(side) == before)
+  give_goods(0, 90, 75)
+  local foundry = own_building("foundry")
+  step(6)
+  assert(note(GUN) == "90 wood 75 gold", note(GUN))
+  assert(smolony.train(foundry, "gun") and side.stock.wood == 0 and side.stock.gold == 0)
+  step(24 * 60 + 5)
+  assert(#own("gun") == 1)
+  side.province = "harbour"
+  assert(smolony.points_needed(side) == math.floor(before * 0.7) and smolony.price_of(PLAYER, "gun").wood == 120)
+end)
+
+test("one upgrade as a Township, a second as a Province, and the third is refused", function()
+  start()
+  local side = state.sides[PLAYER]
+  give_goods(1000, 1000, 1000)
+  local foundry = own_building("foundry")
+  assert(not smolony.upgrade(foundry, "tools"), "without a charter")
+  side.charter = "growers"
+  select_building(foundry)
+  assert(title(POWDER) == "FINE POWDER" and title(POINTS) == "STEEL POINTS" and title(TOOLS) == "IRON TOOLS", title(TOOLS))
+  button(TOOLS)
+  assert(foundry.queue[1] == "tools" and side.stock.wood == 900 and side.stock.gold == 900 and not state.building)
+  select_building(foundry)
+  assert(note(TOOLS):find("in work") and note(POWDER):find("needs a Province") and is_dark(POWDER), note(POWDER))
+  button(POWDER)
+  assert(#foundry.queue == 1 and state.message:find("second upgrade needs a Province"), state.message)
+  step(40 * 60 + 5)
+  assert(side.upgrades.tools and event_count("upgraded tools") == 1)
+  button(POWDER)
+  assert(#foundry.queue == 0 and side.stock.wood == 900)
+  side.province = "gunners"
+  step(6)
+  button(POWDER)
+  assert(foundry.queue[1] == "powder" and side.stock.wood == 800)
+  select_building(foundry)
+  assert(note(POINTS):find("you have two") and is_dark(POINTS), note(POINTS))
+  button(POINTS)
+  assert(#foundry.queue == 1 and side.stock.wood == 800 and state.message:find("two upgrades"), state.message)
+  -- A lost foundry takes the upgrade in work with it, and another may be made instead.
+  foundry.health, state.anyone_died = 0, true
+  step(1)
+  local other = own_building("foundry")
+  assert(smolony.upgrade(other, "points") and not smolony.upgrade(other, "powder"))
+end)
+
+test("each upgrade makes its own things 15% better", function()
+  start()
+  clear_field()
+  local side = state.sides[PLAYER]
+  local function hit(kind)
+    local soldier, foe = smolony.add_unit(PLAYER, kind, 600, 500), smolony.add_unit(RIVAL, "settler", 612, 500)
+    foe.health, soldier.health = 100000, 100000
+    for _ = 1, 300 do if foe.health == 100000 then step(1) end end
+    local lost = 100000 - foe.health
+    foe.health, soldier.health, state.anyone_died = 0, 0, true
+    step(1)
+    return lost
+  end
+  local before = {}
+  for _, kind in ipairs(Rules.SOLDIERS) do before[kind] = hit(kind) end
+  for upgrade, kinds in pairs({ powder = { musketeer = true, ranger = true }, points = { pikeman = true, cavalry = true } }) do
+    side.upgrades = { [upgrade] = 1 }
+    for _, kind in ipairs(Rules.SOLDIERS) do
+      local now = hit(kind) / before[kind]
+      assert(math.abs(now - (kinds[kind] and 1.15 or 1)) < 0.001, upgrade .. " " .. kind .. " " .. now)
+    end
+  end
+  side.upgrades = { tools = 1 }
+  for _, good in ipairs({ "food", "wood", "gold" }) do
+    local source = node(good)
+    local settler = smolony.add_unit(PLAYER, "settler", source.x, source.y + 18)
+    settler.order, settler.job, settler.target = "gather", good, source.id
+    for _ = 1, 300 do if source.amount == source.full then step(1) end end
+    local work = settler.work
+    step(1)
+    assert(math.abs(settler.work - work - (good == "food" and 1 or 1.15)) < 0.001, good .. " " .. settler.work - work)
+  end
+end)
+
+test("the books of the player balance through a Province, upgrades and siege guns", function()
+  start()
+  local side = state.sides[PLAYER]
+  side.charter = "growers"
+  for good in pairs(side.stock) do
+    side.earned[good] = side.earned[good] + 2000 - side.stock[good] + side.spent[good]
+    side.stock[good], side.spent[good] = 2000, 0
+    side.earned[good] = 2000
+  end
+  local foundry = own_building("foundry")
+  own_building("house")
+  build_button(CHARTER)
+  button(GUNNERS)
+  step(46 * 60)
+  train_button(GUN)
+  select_building(foundry)
+  button(POWDER)
+  select_building(foundry)
+  button(POINTS)
+  step(110 * 60)
+  assert(#own("gun") == 1 and side.upgrades.powder and side.upgrades.points)
+  assert(side.spent.food == 300 and side.spent.wood == 200 + 90 + 200 and side.spent.gold == 300 + 75 + 200, side.spent.wood)
+  for good in pairs(side.stock) do assert(side.stock[good] == side.earned[good] - side.spent[good], good) end
+end)
+
+test("the rival becomes a Province and makes siege guns and upgrades, at the same prices", function()
+  start(true)
+  local side, town = state.sides[RIVAL], smolony.town_of(RIVAL)
+  side.charter = "growers"
+  for i = 1, 6 do smolony.add_unit(RIVAL, "settler", town.x, town.y + 60) end
+  for i = 1, 7 do smolony.add_unit(RIVAL, "pikeman", town.x - 60, town.y - 40 + i * 12) end
+  for good in pairs(side.stock) do side.stock[good] = 700 side.earned[good] = side.spent[good] + 700 end
+  step(41)
+  assert(side.advancing and Rules.CHARTERS[side.advancing.charter].province)
+  for _ = 1, 30 do if not (side.made.gun and side.upgrades.points) then step(600) end end
+  assert(side.made.gun and side.upgrades.points, "no gun or upgrade")
+  for good in pairs(side.stock) do assert(math.abs(side.stock[good] - (side.earned[good] - side.spent[good])) < 0.001, good) end
+end)
+
+test("the town center of a Province has a picture of its own", function()
+  start()
+  local town, side = smolony.town_of(PLAYER), state.sides[PLAYER]
+  local function shown(sprite)
+    for _, entity in pairs(entities) do if entity.sprite == sprite and entity.visible ~= false then return true end end
+  end
+  step(1)
+  assert(shown("town") and not shown("province"))
+  side.charter, side.province = "growers", "harbour"
+  step(1)
+  assert(shown("province"))
+  local foe = smolony.add_unit(RIVAL, "pikeman", town.x + 60, town.y)
+  town.health, state.anyone_died = 0, true
+  step(5)
+  assert(state.phase == "over" and foe)
+end)
+
+test("soldiers alone need more than twice as long for a town center as siege guns", function()
+  local took = {}
+  for run, kind in ipairs({ "pikeman", "gun" }) do
+    start()
+    local town = smolony.town_of(RIVAL)
+    for i = 1, 15 do smolony.add_unit(RIVAL, "settler", 600, 300 + i * 14) end
+    state.tick = 10 * 3600 + 1800
+    for i = 1, kind == "gun" and 8 or 20 do
+      local unit = smolony.add_unit(PLAYER, kind, town.x - (kind == "gun" and 150 or 60), town.y - 90 + i * 12)
+      unit.order, unit.target, unit.pace, unit.health = "attack", town.id, 1, 100000
+    end
+    for _ = 1, 9000 do
+      step(1)
+      took[run] = took[run] or town.struck and state.tick
+      if state.phase == "over" then break end
+    end
+    assert(state.phase == "over" and state.winner == PLAYER, kind)
+    took[run] = (state.tick - took[run]) / 60
+    step(120)
+  end
+  assert(took[2] >= 40 and took[2] <= 60 and took[1] > took[2] * 2 and took[1] < 130, took[1] .. " and " .. took[2])
+end)
+
+-- The engine draws a text without letters as a filled box.
+test("the line of text is never empty when a message makes way for prices", function()
+  start()
+  local side = state.sides[PLAYER]
+  side.charter = "growers"
+  give_goods(1000, 1000, 1000)
+  local foundry = own_building("foundry")
+  state.message, state.message_until = "Something happened.", state.tick + 600
+  step(6)
+  assert(entities.u_message.text == "Something happened.")
+  select_building(foundry)
+  assert(entities.u_message.text ~= "" and entities.u_message.text ~= "Something happened.", entities.u_message.text)
+  state.building = nil
+  step(6)
+  state.selected, state.message, state.message_until = {}, "Something happened.", state.tick + 600
+  build_button(CHARTER)
+  step(6)
+  assert(state.choosing == "charter")
+  assert(entities.u_message.text ~= "", "the page of charters")
 end)

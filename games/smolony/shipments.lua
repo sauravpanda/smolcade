@@ -10,7 +10,8 @@ local earn, population, tell, town_of = Colony.earn, Colony.population, Colony.t
 local spawn = Buildings.spawn
 
 local function points_needed(side)
-  return FIRST_SHIPMENT + NEXT_SHIPMENT * side.shipments
+  local charter = Rules.CHARTERS[side.province]
+  return math.floor((FIRST_SHIPMENT + NEXT_SHIPMENT * side.shipments) * (charter and charter.points or 1))
 end
 
 -- Three different cards: one with goods, one with units, and any other.

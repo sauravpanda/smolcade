@@ -102,14 +102,19 @@ function cabinDone() {
   ];
 }
 
-function townDone() {
+// `grand` is the town center of a Province: a golden dome, long banners and a balustrade.
+function townDone(grand = false) {
   const [a, b, z] = [31, 15, 25], windows = [-24.5, -15, 15, 24.5];
   const corner = (x, y) => range(8).map((i) => box([x, y, 2 + i * 3.1], [i % 2 ? 1.3 : 1.9, i % 2 ? 1.9 : 1.3, 1.35], M.white, { round: 0.08 }));
   const belfry = [
     box([0, 0, 45], [6.6, 6.6, 9], M.clapboard), box([0, 0, 54.3], [7.6, 7.6, 0.7], M.white), box([0, 0, 36], [7, 7, 1], M.white),
     ...[0, 1, 2, 3].flatMap((k) => placed([box([0, 6.6, 48.6], [2.7, 0.4, 2.7], M.white, { round: 0.1 }), ball([0, 6.95, 48.6], [2.15, 0.4, 2.15], M.clock), box([0, 6.65, 41], [1.5, 0.3, 2], M.dark)], [0, 0], (k * Math.PI) / 2)),
     ...[-1, 1].flatMap((s) => [-1, 1].map((t) => rod([s * 5.4, t * 5.4, 54], [s * 5.4, t * 5.4, 62], 0.85, 0.75, M.white))), ball([0, 0, 58.4], [2.2, 2.2, 2.4], M.brass), cone([0, 0, 56.3], [2.9, 2.2, 0.7], M.brass),
-    box([0, 0, 62.4], [7.2, 7.2, 0.7], M.white), spire([0, 0, 63], [7.6, 7.6, 16], M.roof), rod([0, 0, 78], [0, 0, 84], 0.3, 0.2, M.iron), ball([0, 0, 80], 0.9, M.brass), rod([-2.4, 0, 82.4], [2.4, 0, 82.4], 0.24, 0.24, M.brass),
+    box([0, 0, 62.4], [7.2, 7.2, 0.7], M.white),
+    ...(grand ? [
+      cone([0, 0, 64.4], [6.4, 6.0, 1.8], M.white), ball([0, 0, 66], [6.9, 6.9, 8.4], M.brass), ...range(8).map((i) => rod([Math.cos(i * TAU / 8) * 6.8, Math.sin(i * TAU / 8) * 6.8, 66.6], [Math.cos(i * TAU / 8) * 1.2, Math.sin(i * TAU / 8) * 1.2, 74.2], 0.42, 0.3, M.white)),
+      cone([0, 0, 76.4], [1.9, 1.7, 2.4], M.white), ball([0, 0, 79], [1.9, 1.9, 1.7], M.brass), rod([0, 0, 80], [0, 0, 87], 0.36, 0.2, M.brass), ball([0, 0, 83.4], 1.0, M.brass),
+    ] : [spire([0, 0, 63], [7.6, 7.6, 16], M.roof), rod([0, 0, 78], [0, 0, 84], 0.3, 0.2, M.iron), ball([0, 0, 80], 0.9, M.brass), rod([-2.4, 0, 82.4], [2.4, 0, 82.4], 0.24, 0.24, M.brass)]),
   ];
   return [
     box([0, 0, 1.3], [a + 1, b + 1, 1.3], M.stones), box([0, 0, z / 2], [a, b, z / 2], M.brick), box([0, 0, 13.6], [a + 0.4, b + 0.4, 0.5], M.white), box([0, 0, z - 0.6], [a + 0.9, b + 0.9, 0.7], M.white),
@@ -123,7 +128,12 @@ function townDone() {
     ...windows.flatMap((x) => [...pane(x, b, 7.6, 1.7, 2.9), ...pane(x, b, 19, 1.7, 2.6)]), ...[-19.7, 19.7].map((x) => box([x, b + 0.7, 14.5], [1.7, 0.2, 7], M.banner)),
     ...onEnd([-8, 0, 8].flatMap((x) => [...pane(x, 0, 7.6, 1.5, 2.9), ...pane(x, 0, 19, 1.5, 2.6)]), a, 1),
     ...chimney(-23, -6, 30, 44, 2.2), ...chimney(23, -6, 30, 44, 2.2),
-    ...barrel(-27, b + 4), ...barrel(-22.6, b + 5.4), ...crate(26, b + 4.6, 2.2, 0.3), ...crate(21.4, b + 5, 1.7, 0.8), ...crate(25.6, b + 4.4, 1.5, 0.7, 4.4),
+    ...(grand ? [
+      // Dormers on the roof, golden balls along the ridge, banners between the columns, and a balustrade.
+      ...[-20, -11.5, 11.5, 20].flatMap((x) => placed([box([0, 0, 0], [2.3, 4.4, 3.2], M.white), box([0, 4.5, 0.2], [1.3, 0.2, 2.2], M.glass), ...placed([gable([0, 0, 0], [4.8, 3.1, 2.6], M.roof, { shell: 0.7 })], [0, 0, 3], Math.PI / 2)], [x, 9, z + 5.2])),
+      ...[-29, -20, -11, 11, 20, 29].map((x) => ball([x, 0, z + 16.6], 1.15, M.brass)), ...[-6.1, 6.1].map((x) => box([x, b + 11.2, 10.8], [1.6, 0.2, 6.2], M.banner)), box([0, b + 13.7, 16.2], [10.6, 0.25, 1.5], M.cloth),
+      ...[-1, 1].flatMap((s) => [box([s * 22, b + 7, 0.8], [9.6, 1.1, 0.8], M.stones), box([s * 22, b + 7, 5.2], [9.6, 1.0, 0.5], M.white), ...range(8).map((i) => cone([s * 22 - 8.4 + i * 2.4, b + 7, 3.2], [0.55, 0.4, 1.8], M.white)), ...[-9.8, 9.8].flatMap((x) => [box([s * 22 + x, b + 7, 3.4], [1.3, 1.3, 3.4], M.stones), ball([s * 22 + x, b + 7, 8], 1.35, M.brass)])]),
+    ] : [...barrel(-27, b + 4), ...barrel(-22.6, b + 5.4), ...crate(26, b + 4.6, 2.2, 0.3), ...crate(21.4, b + 5, 1.7, 0.8), ...crate(25.6, b + 4.4, 1.5, 0.7, 4.4)]),
   ];
 }
 
@@ -231,6 +241,7 @@ export function farm() {
 export const house = () => building({ size: [15, 10.5, 18, 14], done: houseDone, wall: M.clapboard, turn: TURN, hits: [[-7, 6.5, 24.5, 4.6], [9, 5.5, 25.5, 4.2], [-13, 9.5, 9, 3.4]], marks: { smoke: [[17, 0, 40]] } });
 export const cabin = () => building({ size: [14, 9.5, 17, 13], done: cabinDone, wall: M.logs, turn: -TURN, hits: [[-5, 6, 23, 4.4], [8, 5, 24, 4], [12, 8.5, 8, 3]], marks: { smoke: [[-15.4, -2, 36]] } });
 export const town = () => building({ size: [31, 15, 25, 15], done: townDone, wall: M.brick, turn: TURN, hits: [[-18, 9, 33, 6], [18, 8, 34, 5.4], [5.5, 6, 49, 4], [-6, 24, 29, 4], [27, 14, 11, 4]], marks: { smoke: [[-23, -6, 46], [23, -6, 46]], flag: [[-20, 34, 0], [27, 34, 0]] } });
+export const province = () => building({ size: [31, 15, 25, 15], done: () => townDone(true), wall: M.brick, turn: TURN, hits: [[-18, 9, 33, 6], [18, 8, 34, 5.4], [5.5, 6, 49, 4], [-6, 24, 29, 4], [27, 14, 11, 4]], marks: { smoke: [[-23, -6, 46], [23, -6, 46]], flag: [[-20, 34, 0], [27, 34, 0]] } });
 export const barracks = () => building({ size: [15, 15, 24, 19], done: barracksDone, wall: M.stones, spired: true, turn: TURN, hits: [[-6, 11.5, 36, 5.2], [13, 1, 35, 4.6], [9, 17, 21, 3.8]], marks: { flag: [[-23, 20, 0]] } });
 export const foundry = () => building({ size: [17, 11, 15, 11], done: foundryDone, wall: M.brick, turn: TURN, hits: [[8, 6.5, 21, 5], [-9, -4, 23, 4.4], [15, 9, 8, 3.6], [-8, 16, 36, 3.4]], marks: { smoke: [[-8.5, 14, 42]] } });
 export const blockhouse = () => building({ size: [RING, RING, 14, 10], done: blockhouseDone, wall: M.logs, turn: TURN, hits: [[-3, 6, 38, 4.6], [6, 4, 19, 3.6], [10, 12.5, 6, 4.4]], marks: { flag: [[-13.5, 15.5, 0]], gun: [[2.4, 13, 30.4]] },
