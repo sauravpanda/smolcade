@@ -165,13 +165,13 @@ Mac's processor and graphics chip, so speed, heat and battery on a real iPhone a
 
 | | |
 |---|---|
-| App, Release build for a phone | 27.4 MB, 26.1 MB compressed |
-| Start of Smolony, from the tap to the first picture | iPhone SE, iOS 18.6: 1.5 to 2.8 s. iPhone 18 Pro Max, iOS 27: 4.9 s |
-| Smolony in the first 20 seconds of a match | 60 frames per second; the work for a frame takes 1 to 2 ms, and 2 to 5 ms in the slowest 1% (16.7 are allowed) |
-| Memory in a match of Smolony | 86 MB: the app 29, the page 44, its graphics 13 |
+| App, Release build for a phone | 30.2 MB, 28.8 MB compressed |
+| Start of Smolony, from the tap to the first picture | iPhone SE, iOS 18.6: 1.5 to 2.8 s. iPhone 18 Pro Max, iOS 27: 2.1 to 4.9 s |
+| Smolony in the first 20 seconds of a match | 60 frames per second; the work for a frame takes 1 to 2 ms, and 2 to 6 ms in the slowest 1% (16.7 are allowed) |
+| Memory in a match of Smolony | 86 MB: the app 29, the page 44, its graphics 13. Measured before Smolony got siege guns |
 
 The memory does not include Smolony's pictures, because the simulator keeps them outside the app. They have
-26.9 million pixels, so on a phone add up to about 107 MB. Measure again with:
+31.1 million pixels, so on a phone add up to about 124 MB. Measure again with:
 
 ```bash
 TEST_RUNNER_MEASURE=1 apps/ios/build.sh --test "iPhone 16"
