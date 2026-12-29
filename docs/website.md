@@ -51,20 +51,67 @@ The scripts need Chrome (or another Chromium, named in `CHROME`), `cwebp` and `a
 ## Publish a new version
 
 ```bash
-site/publish.sh
+node site/build.mjs && site/publish.sh
 ```
 
-It pushes the built site to the branch `site-build`, which holds nothing but the built files and the server. That is because
-the engine needs WASI SDK, which the host does not have. Then, in the Replit project, open the Shell and run `./update.sh`,
-look at the preview, and press **Republish**.
+It pushes the built site to the branch `site-build`, which holds nothing but the built files. That is because the engine
+needs WASI SDK, which the host does not have. Then, in the [Replit project](https://replit.com/@sauravgopinathp/Smolcade):
+
+1. Open the Shell and run `./update.sh`. It takes the files from `site-build`. **After a new game it stops** and lists the
+   rewrites that are missing, because Replit lets no script edit them. Ask Replit's Agent to "add these production rewrites
+   to artifact.toml and change nothing else", with that list, and run `./update.sh` again.
+2. Look at the preview. It is private: you have to be signed in to Replit.
+3. Press **Republish**.
+
+## Publish for the first time
+
+Replit's names for buttons may have changed since this was written, from its documentation, in December 2026.
+
+1. Open the Replit project and press **Publish** at the upper right (or **Tools > Publishing**).
+2. Check that the type is **Static**, under **Adjust settings**, and that the sharing is **Public**. If Replit offers only
+   another type, or asks for a payment you do not expect, stop there.
+3. Press **Publish**, and open the `.replit.app` address it gives. Check what the preview cannot show:
+
+   ```bash
+   site=https://NAME.replit.app
+   curl -sI $site/games/pong/play        # 200, cache-control: no-cache
+   curl -sI $site/nope                   # 404
+   curl -s $site/ | grep -o '/static/[^"]*' | head -1      # an address for the next line
+   curl -sI $site/static/...             # cache-control: public, max-age=31536000, immutable
+   ```
+
+   Then play each game once, and Smolony on a phone.
+
+## Connect smolcade.com
+
+After the first publishing:
+
+1. In Replit, open **Tools > Domains** and choose **Use a domain you already own** (or **Connect a domain manually**).
+   Enter `smolcade.com`. Replit shows two values, an address and a text that starts with `replit-verify=`.
+2. At the registrar of the domain, in its DNS settings, add these records with the values Replit shows:
+
+   | Type | Host | Value |
+   |---|---|---|
+   | A | `@` (if refused: `smolcade.com`) | the address from Replit |
+   | TXT | `@` (if refused: `smolcade.com`) | `replit-verify=...` |
+
+   Remove every other A record and every AAAA record of the same host: often the registrar's parking page. Leave MX records
+   alone. On Cloudflare, set the A record to **DNS only**. The TXT record has to stay for good.
+3. For `www.smolcade.com`, either forward it to `https://smolcade.com` at the registrar, or add it in Replit as a second
+   domain, which gives an A and a TXT record for the host `www`.
+4. Wait until Replit says the domain is verified. It can take from minutes to 48 hours.
+
+Share pictures and the site map name `https://smolcade.com`, so links on X show a picture only after this.
 
 ## How it is served
 
-- `node serve.mjs` reads the folder `public` once and answers from memory. It sends `.wasm` as `application/wasm`, and texts
-  and the engine packed with brotli.
-- Everything under `/static/` has an address that changes with its content, so browsers keep it for a year. Pages are asked
-  for again each time.
-- `www.smolcade.com` leads to `smolcade.com`.
+- The host sends plain files; no program of ours runs there. The settings are in the Replit project, in `.replit` and
+  `artifacts/smolcade-site/.replit-artifact/artifact.toml`.
+- Everything under `/static/` has an address that changes with its content, so browsers may keep it for a year. Pages are
+  asked for again each time.
+- An unknown address shows `404.html`.
+- Replit's documentation does not say whether a static site is compressed, or how `.wasm` is labeled. The player also
+  works without the label. Without compression, pages are larger than `site/serve.mjs` shows, as that one compresses.
 - The site loads nothing from other sites, and sets no cookies.
 
 ## Smolony's pictures
