@@ -536,8 +536,8 @@ To repeat the reviewer's part: `node experiments/factory/games.mjs 12 --from 700
 
 - That the browser version works on real phones, and that Pong plays well in Safari on
   a Mac.
-- That whole matches end the same on Windows and Linux. The tests of the engine and of all games, some of which
-  compare end states with those of our Mac, do pass there.
+- That whole matches end the same on Windows and Linux. The engine's tests, some of which compare
+  end states with those of our Mac, pass on both, and Pong's too. The tests of the other games run only on Linux.
 - That agents do better with Smolcade, in success or in tokens. The last two pilots point the
   other way on tokens. The [benchmark](benchmark/README.md) has not had a full run.
 - Whether sprites, the camera and other changes since that pilot help agents. It used an older engine.
