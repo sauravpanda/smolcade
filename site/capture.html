@@ -1,0 +1,82 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Pictures of a game</title>
+<!-- Opened by capture.mjs. Plays recorded input in the engine and sends pictures back. -->
+<body>
+<script type="module">
+import { draw, loadArt } from "../crates/web/player.js";
+import { loadGame } from "../crates/web/smolcade.js";
+import { GAMES_FOLDER, WASM } from "./capture-paths.js";
+import { squares } from "./letters.mjs";
+
+const BITS = { up: 1, down: 2, left: 4, right: 8, a: 16, b: 32 };
+
+// "@160,90+a:10,none:5" as [[buttons, pointer, ticks]]. A touch has a comma of its own.
+function readInput(text) {
+  return [...text.matchAll(/([^:]+):(\d+),?/g)].map(([, held, ticks]) => {
+    let [buttons, pointer] = [0, null];
+    for (const part of held.split("+")) {
+      if (part.startsWith("@")) pointer = part.slice(1).split(",").map(Number);
+      else buttons |= BITS[part] ?? 0;
+    }
+    return [buttons, pointer, Number(ticks)];
+  });
+}
+
+// The preview of shared links: the picture with the title on it, in the size that X wants.
+function preview(picture, title, color) {
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [1200, 630];
+  const context = canvas.getContext("2d");
+  context.drawImage(picture, 0, 0, 1200, 675);
+  const { runs, width } = squares(title);
+  const size = Math.min(20, Math.floor(1000 / width));
+  const [left, top] = [2.5 * size, 630 - 7.5 * size];
+  context.fillStyle = color;
+  context.fillRect(0, 630 - 10 * size, (width + 5) * size, 10 * size);
+  context.fillStyle = "#14202b";
+  for (const [x, y, length] of runs) context.fillRect(left + x * size, top + y * size, length * size, size);
+  return canvas;
+}
+
+const send = (path, body) => fetch(path, { method: "POST", body });
+
+try {
+  const { game: name, seed, input, ticks, width, height, type, title, color } = await (await fetch("/job")).json();
+  const folder = `${GAMES_FOLDER}${name}/`;
+  const text = async (file) => (await fetch(folder + file)).text();
+  const json = await text("game.json");
+  const wasm = await (await fetch(WASM)).arrayBuffer();
+  const game = await loadGame(wasm, json, await text("main.lua"), BigInt(seed), text);
+  const art = await loadArt(JSON.parse(json), (file) => folder + file);
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [width, height];
+  document.body.append(canvas);
+  const wanted = new Set(ticks);
+  const last = Math.max(...ticks);
+  let tick = 0;
+  const step = async (buttons, pointer) => {
+    game.tick(buttons, pointer);
+    if (!wanted.has(++tick)) return;
+    // Twice, because the first drawing may still wait for its pictures.
+    for (let i = 0; i < 2; i++) {
+      draw(canvas, art, game.scene());
+      await new Promise(requestAnimationFrame);
+    }
+    draw(canvas, art, game.scene());
+    await send(`/picture/${tick}`, await new Promise((done) => canvas.toBlob(done, type)));
+    if (title && tick === ticks[0]) {
+      draw(canvas, art, game.scene()); // WebGL forgets the picture once it was shown
+      const share = preview(canvas, title, color);
+      await send("/share", await new Promise((done) => share.toBlob(done, "image/jpeg", 0.88)));
+    }
+  };
+  for (const [buttons, pointer, count] of readInput(input)) {
+    for (let i = 0; i < count && tick < last; i++) await step(buttons, pointer);
+  }
+  while (tick < last) await step(0, null);
+  await send("/done", "");
+} catch (error) {
+  await send("/failed", String(error.stack ?? error));
+}
+</script>
