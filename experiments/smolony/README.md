@@ -57,6 +57,19 @@ In "all matches" half the players choose by who is ahead, so those numbers also 
 Gunners is a little too strong. With sturdier, faster guns and up to 4 for each side it won 26 of 32 on the tuning seeds, so
 neither was kept. They were changed together, so it is not known which of the two did it.
 
+**Two tries to make Gunners weaker changed nothing.** Few matches have a random choice and different provinces, and in "all
+matches" the players take Gunners when they are ahead. So copies of the game were played where the provinces always differ, on
+seeds 1 to 80 with three players, half of the matches with Gunners for the player and half for the rival:
+
+| | Gunners won | Siege guns made, Gunners and Harbour | Shipments, Gunners and Harbour |
+|---|---|---|---|
+| The rules as they are | 213 of 361 (59%) | 3.4, 2.4 | 9.9, 11.7 |
+| Guns cost and take 15% less, not 25% | 223 of 363 (61%) | 2.8, 2.3 | 10.0, 11.7 |
+| Shipments need 40% fewer points, not 30% | 227 of 360 (63%) | 3.4, 2.4 | 10.1, 12.8 |
+
+Each share is accurate to about 5 points, so the three are the same. The rules were left as they are. One or two more shipments
+do not seem to help a colony win. Why is not known.
+
 **Why there are almost no comebacks.** In the 100 matches of `quick`, by how many people the smaller colony had for each one
 of the larger, at a minute mark from 9:00 on:
 
