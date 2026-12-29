@@ -6,6 +6,7 @@ local Colony = require("colony")
 local Orders = require("orders")
 local Work = require("work")
 local Buildings = require("buildings")
+local Landings = require("landings")
 local Shipments = require("shipments")
 local abs, floor, max, min, random = math.abs, math.floor, math.max, math.min, math.random
 local BUILDINGS, CARDS, GOODS, SECOND, SOLDIERS, UNITS, UNIT_ORDER =
@@ -31,7 +32,7 @@ local MOST_RANGERS = 0.4       -- of all its soldiers
 local FIRST_WAVE, LARGEST_WAVE = 6, 9 -- with the guard, no more than a full colony has
 -- It keeps at most this many soldiers, and one more for each time in ONE_MORE. These two
 -- set how hard it is: they hold it back, and never give it anything.
-local ARMY_AT_START, ONE_MORE = 5, 105 * SECOND
+local ARMY_AT_START, ONE_MORE = 5, 160 * SECOND
 local RESERVE = 5              -- this many more while enemy soldiers stand at its door
 -- It leaves this share of its soldiers at home, and calls its raiders back when more
 -- soldiers than that stand at its door.
@@ -53,7 +54,12 @@ local NEAR_HOME = Rules.HOME_FOOD.near -- resources within this are at home
 local ALARMS, GUARD_AT = 2, 130
 
 -- It trains settlers up to this many at first, this many more each minute, and `most` at last.
-local SETTLERS = { first = 8, more = 1.5, most = 14 }
+local SETTLERS = { first = 8, more = 1.5, most = 11 }
+
+-- It sends this many soldiers to a landing place, from this time on, if so many more stay at home.
+local PARTY, PARTY_FROM, PARTY_LEAVES = 3, 150 * SECOND, 1
+local PARTY_REST = 40 * SECOND -- how long it waits after a party was lost or came home
+local GATHER = 15 * SECOND     -- an attack waits at a ford for its last ones no longer than this
 
 local THREAT = 155             -- an enemy this near to one of its buildings is an attack,
 local GUN_THREAT = 215         -- and a siege gun from farther away
@@ -348,6 +354,76 @@ local function run_training(team, brain, soldiers, reserve)
   if not building or train(building, brain.next) or state.tick % (THINK_EVERY * 15) == 0 then brain.next = nil end
 end
 
+-- Which landing place to send a few soldiers to: the nearest that it does not hold and where fewer
+-- than `count` enemy soldiers stand. Nil if there is none.
+local function find_landing(team, town, count)
+  local best, best_far
+  for i, place in ipairs(state.landings) do
+    local far = Map.way(town.x, town.y, place.x, place.y)
+    if place.owner ~= team and place.here[3 - team] < count and (not best or far < best_far) then best, best_far = i, far end
+  end
+  return best
+end
+
+-- The few who are out for a landing place. They take it and stay to hold it, until more enemies
+-- are there or the town is attacked. After that it takes a while before others go. Returns those
+-- who are out now.
+local function run_party(team, brain, threat)
+  local members = {}
+  for _, unit in ipairs(state.units) do
+    if unit.posted and unit.team == team then members[#members + 1] = unit end
+  end
+  local place = state.landings[brain.place]
+  if #members == 0 and place then brain.place, brain.next_party = nil, max(brain.next_party or 0, state.tick + PARTY_REST) end
+  if #members > 0 then
+    local enemies = place.here[3 - team]
+    if enemies > #members or threat or state.tick >= Rules.LAST_BATTLE then
+      if enemies > #members then retreat(members) emit("party gives up") end
+      for _, unit in ipairs(members) do unit.posted = nil end
+      brain.next_party = state.tick + PARTY_REST
+    else
+      local idle = {}
+      for _, unit in ipairs(members) do
+        if unit.order == "idle" and not unit.foe and distance_between(unit, place) > 40 then idle[#idle + 1] = unit end
+      end
+      if #idle > 0 then go_to(idle, place.x, place.y) end
+      return members
+    end
+  end
+  return {}
+end
+
+-- Sends a few to a landing place, if enough stay at home.
+local function start_party(team, brain, home)
+  if state.tick < max(PARTY_FROM, brain.next_party or 0) or state.tick >= Rules.LAST_BATTLE or #home < PARTY + PARTY_LEAVES then return end
+  local i = find_landing(team, town_of(team), PARTY)
+  if not i then return end
+  local place = state.landings[i]
+  table.sort(home, function(a, b)
+    local far_a, far_b = Map.way(a.x, a.y, place.x, place.y), Map.way(b.x, b.y, place.x, place.y)
+    return far_a < far_b or far_a == far_b and a.id < b.id
+  end)
+  local party = {}
+  for k = 1, PARTY do
+    party[k] = table.remove(home, 1)
+    party[k].posted = true
+  end
+  brain.place = i
+  go_to(party, place.x, place.y)
+  emit("party")
+end
+
+-- Shipped soldiers join an attack at a landing place, and come home at other times.
+local function choose_shore(team, brain)
+  local best, best_far
+  for i, place in ipairs(brain.attacking and state.landings or {}) do
+    local town = town_of(3 - team)
+    local far = Map.way(place.x, place.y, town.x, town.y)
+    if place.owner == team and (not best or far < best_far) then best, best_far = i, far end
+  end
+  Landings.choose(team, best)
+end
+
 local function run_army(team, brain, town, soldiers)
   local threat, attackers = nil, 0
   for _, unit in ipairs(state.units) do
@@ -367,12 +443,25 @@ local function run_army(team, brain, town, soldiers)
   local defenders = #enemies
   local home, away, guns = {}, {}, {}
   for _, unit in ipairs(soldiers) do
-    local list = unit.raiding and away or unit.kind == "gun" and guns or home
-    list[#list + 1] = unit
+    local list = unit.raiding and away or unit.kind == "gun" and guns or not unit.posted and home
+    if list then list[#list + 1] = unit end
   end
+  local party = run_party(team, brain, threat)
+  -- Those who came ashore in front of an attack join it.
+  if brain.attacking then
+    for i = #home, 1, -1 do
+      local unit = home[i]
+      if unit.order == "idle" and not unit.foe and distance_between(unit, town) > 300 then
+        unit.raiding, away[#away + 1] = true, table.remove(home, i)
+        brain.sent = brain.sent + 1
+      end
+    end
+  end
+  choose_shore(team, brain)
   -- In the last battle nobody stays at home, and nobody waits for more.
   local last = state.tick >= Rules.LAST_BATTLE
   local guards = last and 0 or floor(#home * GUARD + 0.5)
+  local ready = #home - guards + #party -- for an attack, which the party joins
   if threat then
     local free = {}
     for _, unit in ipairs(home) do
@@ -397,17 +486,27 @@ local function run_army(team, brain, town, soldiers)
       if unit.order == "idle" and not unit.foe then idle[#idle + 1] = unit end
     end
     if #idle == 0 then return end
+    -- An attack gathers at a ford first, and takes its landing place on the way.
+    local through = state.landings[brain.through]
+    if through and not last then
+      brain.waits_from = brain.waits_from or state.tick
+      if state.tick - brain.waits_from < GATHER and (through.owner ~= team or #idle < #away) then return end
+    end
+    brain.through = nil
     local target = nearest(state.buildings, idle[1].x, idle[1].y, function(b) return b.team ~= team end)
     if #away >= LARGEST_WAVE then target = nearest(state.buildings, idle[1].x, idle[1].y, function(b) return b.team ~= team and b.kind == "blockhouse" end) or town_of(3 - team) end
     if target then give(idle, "attack", target) end
-  elseif last and #home >= LAST_WAVE or not threat and state.tick > PEACE and #home - guards >= ENOUGH * defenders and (#home - guards >= min(brain.wave, FIRST_WAVE + 2 + defenders)
-    or #guns >= GUNS_READY and state.tick > Rules.SIEGE_TIME and #home - guards >= ESCORT
-    or #home - guards >= 4 and #soldiers >= OVERWHELMING * defenders) then
+  elseif last and #home >= LAST_WAVE or not threat and state.tick > PEACE and ready >= ENOUGH * defenders and (ready >= min(brain.wave, FIRST_WAVE + 2 + defenders)
+    or #guns >= GUNS_READY and state.tick > Rules.SIEGE_TIME and ready >= ESCORT
+    or ready >= 4 and #soldiers >= OVERWHELMING * defenders) then
     -- Small waves raid the nearest building. Large ones go for the town center.
     local target = town_of(3 - team)
     local raiders = {}
     for _, unit in ipairs(home) do
       if #raiders < #home - guards then raiders[#raiders + 1] = unit end
+    end
+    for _, unit in ipairs(party) do
+      unit.posted, raiders[#raiders + 1] = nil, unit
     end
     if #raiders < LARGEST_WAVE and not last then
       target = nearest(state.buildings, town.x, town.y, function(b) return b.team ~= team and b.kind ~= "blockhouse" end)
@@ -418,10 +517,18 @@ local function run_army(team, brain, town, soldiers)
       target = nearest(state.buildings, town.x, town.y, function(b) return b.team ~= team and b.kind == "blockhouse" end) or town_of(3 - team)
     end
     for _, unit in ipairs(raiders) do unit.raiding = true end
-    give(raiders, "attack", target)
+    -- It goes by way of a ford: where its party is, or either.
+    brain.through, brain.waits_from = not last and (#party > 0 and brain.place or #state.landings > 0 and random(#state.landings)) or nil, nil
+    brain.place = nil
+    if brain.through then
+      send(raiders, "march", state.landings[brain.through].x, state.landings[brain.through].y)
+    else
+      give(raiders, "attack", target)
+    end
     brain.attacking, brain.sent = true, #raiders
     emit("wave")
   else
+    if not threat then start_party(team, brain, home) end
     -- Wait together in front of the town.
     local x = town.x + (town.x < Map.WIDTH / 2 and 100 or -100)
     for _, gun in ipairs(guns) do home[#home + 1] = gun end
@@ -458,7 +565,7 @@ local function think(team)
 end
 
 return {
-  gun_places = gun_places, find_wants = find_wants, can_spare = can_spare, choose_upgrade = choose_upgrade, wants_gun = wants_gun, threatens = threatens, MOST_GUNS = MOST_GUNS, GUNS_READY = GUNS_READY, ESCORT = ESCORT,
+  gun_places = gun_places, find_wants = find_wants, can_spare = can_spare, choose_upgrade = choose_upgrade, wants_gun = wants_gun, threatens = threatens, PARTY = PARTY, PARTY_FROM = PARTY_FROM, PARTY_REST = PARTY_REST, find_landing = find_landing, MOST_GUNS = MOST_GUNS, GUNS_READY = GUNS_READY, ESCORT = ESCORT,
   THINK_EVERY = THINK_EVERY, LAST_WAVE = LAST_WAVE, COUNTER = COUNTER, new_brain = new_brain,
   count_people = count_people, find_place = find_place, needs_farm = needs_farm, far_picker = far_picker,
   find_guard_place = find_guard_place, find_damaged = find_damaged, needs_blockhouse = needs_blockhouse, count_buildings = count_buildings,

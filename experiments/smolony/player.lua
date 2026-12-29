@@ -14,6 +14,7 @@ local floor, max, random = math.floor, math.max, math.random
 local PLAYER, RIVAL, GOODS, CARDS, UNITS, BUILDINGS =
   Rules.PLAYER, Rules.RIVAL, Rules.GOODS, Rules.CARDS, Rules.UNITS, Rules.BUILDINGS
 local Buildings = require("buildings")
+local Landings = require("landings")
 local UPGRADE_ORDER, UNIT_ORDER, SOLDIERS, SECOND, SIEGE_TIME =
   Rules.UPGRADE_ORDER, Rules.UNIT_ORDER, Rules.SOLDIERS, Rules.SECOND, Rules.SIEGE_TIME
 local town_of, population, most_people, can_pay, nearest, distance_between =
@@ -34,7 +35,8 @@ local SKILLS = {
 local how = SKILLS[skill == "" and "average" or skill] or error("Unknown skill " .. skill)
 
 local gestures, rest = {}, how.gap -- what to hold next, and how long to wait after it
-local attacking = false
+local attacking, through = false, nil -- `through` is the landing place an attack takes first
+local party, party_place, party_until, next_party = {}, nil, 0, 0 -- a few soldiers on their way to a landing place
 local next_balance = 0
 local looked, acted = 0, 0 -- how often it looked for something to do, and found it
 local at_random = random(2) == 1
@@ -69,6 +71,7 @@ local function find_on_map(gesture)
 end
 local HOUSE, BARRACKS, FARM, FOUNDRY, BLOCKHOUSE, CHARTER = 1, 2, 3, 4, 5, 6 -- on the page for building
 local ARMY, RETREAT, PAGE, SHIP = 7, 8, 9, 10
+local LAND = 8 -- on the page for shipments
 
 local function turn_to_page(page)
   -- While the foundry is selected, the buttons are its upgrades, and PAGE leads back to the people.
@@ -93,6 +96,55 @@ local function put_up(button, kind, town)
   return true
 end
 
+-- Sends soldiers to a landing place. True if it did something. Whoever compares sends the whole army
+-- while the rival has no more soldiers, and else only a few. A beginner always sends everyone, since
+-- that takes two taps.
+local function send_party(town, soldiers, count, threat)
+  local place, alive = state.landings[party_place], {}
+  for _, id in ipairs(party) do if thing_by_id[id] then alive[#alive + 1] = thing_by_id[id] end end
+  -- A whole army goes on once the place is taken. A few stay to hold it.
+  if place and place.owner == PLAYER and #party > Rival.PARTY then party, party_place, place = {}, nil, nil end
+  if place then
+    local more = place.here[RIVAL] > #alive
+    if attacking or threat or #alive == 0 or more or state.tick > party_until and place.owner ~= PLAYER then
+      party, party_place, next_party = {}, nil, state.tick + Rival.PARTY_REST
+      if more and how.looks and #alive > 0 and not attacking then
+        for _, unit in ipairs(alive) do
+          tap_unit(unit)
+          tap_map({ x = town.x + 100, y = town.y })
+        end
+        return true
+      end
+    end
+    return false
+  end
+  if attacking or threat or state.tick < max(Rival.PARTY_FROM, next_party) or state.tick >= Rules.LAST_BATTLE or #soldiers - count.gun <= Rival.PARTY then return false end
+  local i = Rival.find_landing(PLAYER, town, #soldiers)
+  if not i then return false end
+  place = state.landings[i]
+  local _, _, enemies = Rival.count_people(RIVAL)
+  if not how.looks or #soldiers >= #enemies then
+    for k, unit in ipairs(soldiers) do party[k] = unit.id end
+    press_button(ARMY)
+    tap_map(place)
+    party_place, party_until = i, state.tick + 60 * SECOND
+    return true
+  end
+  local free = {}
+  for _, unit in ipairs(soldiers) do if unit.kind ~= "gun" then free[#free + 1] = unit end end
+  table.sort(free, function(a, b)
+    local far_a, far_b = Map.way(a.x, a.y, place.x, place.y), Map.way(b.x, b.y, place.x, place.y)
+    return far_a < far_b or far_a == far_b and a.id < b.id
+  end)
+  for k = 1, Rival.PARTY do
+    party[k] = free[k].id
+    tap_unit(free[k])
+    tap_map(place)
+  end
+  party_place, party_until = i, state.tick + 60 * SECOND
+  return true
+end
+
 local function decide()
   local side, town = state.sides[PLAYER], town_of(PLAYER)
   local count, settlers, soldiers = Rival.count_people(PLAYER)
@@ -107,7 +159,12 @@ local function decide()
     end
   end
   local fighting = false
-  for _, unit in ipairs(soldiers) do fighting = fighting or unit.foe ~= nil end
+  for _, unit in ipairs(soldiers) do
+    -- The few at a landing place do not defend the town.
+    local posted = false
+    for _, id in ipairs(party) do posted = posted or id == unit.id end
+    fighting = fighting or unit.foe ~= nil and (attacking or not posted)
+  end
   local last = state.tick >= Rules.LAST_BATTLE -- then it attacks like the rival
   if threat and #soldiers > 0 and not fighting and not attacking and not (last and #soldiers >= Rival.LAST_WAVE) then
     press_button(ARMY)
@@ -116,6 +173,12 @@ local function decide()
   end
   if side.offer then
     press_button(SHIP)
+    -- Soldiers join an attack at a landing place, and come home at other times.
+    local shore = attacking and Landings.next_choice(PLAYER) or nil
+    if (side.land_at ~= nil) ~= (shore ~= nil) and (side.land_at or Landings.next_choice(PLAYER)) then
+      press_button(LAND)
+      if side.land_at and Landings.next_choice(PLAYER) then press_button(LAND) end
+    end
     local choice = 1
     for i = 2, 3 do
       local card = CARDS[side.offer[i]]
@@ -199,7 +262,7 @@ local function decide()
       if worked and (not rich or stock[good] > stock[rich]) then rich = good end
       if not poor or stock[good] < stock[poor] then poor = good end
     end
-    local node = nearest(state.nodes, town.x, town.y, function(n) return n.kind == poor end)
+    local node = nearest(state.nodes, town.x, town.y, function(n) return n.kind == poor end, Map.way)
     local settler = nearest(settlers, town.x, town.y, function(u) return u.job == rich and u.order == "gather" end)
     if #barracks > 0 and rich and node and settler and stock[poor] < 100 and stock[rich] > stock[poor] + 150 then
       next_balance = state.tick + (how.balance or 10) * SECOND
@@ -272,8 +335,10 @@ local function decide()
       end
     end
   end
+  if send_party(town, soldiers, count, threat) then return end
   local _, _, enemies = Rival.count_people(RIVAL)
   local rivals = how.looks and #enemies or 0
+  local was_attacking = attacking
   if attacking then
     if #soldiers <= (last and 1 or max(how.wave * 0.35, rivals * 0.6)) then
       attacking = false
@@ -282,6 +347,9 @@ local function decide()
     elseif not fighting then
       local target = town_of(RIVAL)
       press_button(ARMY)
+      -- Whoever compares takes the landing place on the way first, and gathers there.
+      if through and (last or state.landings[through].owner == PLAYER) then through = nil end
+      if through then target = state.landings[through] end
       tap_map(target)
     end
   elseif last then
@@ -295,6 +363,7 @@ local function decide()
     attacking = not how.looks or #soldiers >= rivals * 1.5 + 2
       or late and (#soldiers > rivals + 1 or people >= most_people(PLAYER))
   end
+  if attacking and not was_attacking and how.looks then through = Rival.find_landing(PLAYER, town, 99) end
 end
 
 -- When each town center last had 90% of its health, and when the berries near it ran out.
@@ -377,6 +446,9 @@ function play()
   if state.phase == "over" then
     if not ended then
       ended = true
+      local taken, changed = 0, 0
+      for _, place in ipairs(state.landings) do taken, changed = taken + place.taken, changed + place.changed end
+      print("landings " .. taken .. " " .. changed .. " " .. state.sides[1].held .. " " .. state.sides[2].held .. " " .. state.sides[1].landed .. " " .. state.sides[2].landed)
       local loser = 3 - state.winner
       print("fell " .. loser .. " " .. state.tick - last_full[loser] .. (town_of(loser) and (state.tick >= Rules.TIME_UP.time and " time up" or " gave up") or ""))
       local last = attacked[loser]

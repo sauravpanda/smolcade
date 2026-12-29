@@ -34,12 +34,12 @@ end
 
 -- The nearest place to a position where this settler can get some kind of goods.
 local function find_source(unit, kind, x, y)
-  local node = nearest(state.nodes, x, y, function(other) return other.kind == kind end)
+  local node = nearest(state.nodes, x, y, function(other) return other.kind == kind end, Map.way)
   local farm = nearest(state.buildings, x, y, function(building)
     return BUILDINGS[building.kind].gives == kind and takes_worker(building, unit)
   end)
   if not node or not farm then return node or farm end
-  return distance_between(farm, { x = x, y = y }) < distance_between(node, { x = x, y = y }) and farm or node
+  return Map.way(x, y, farm.x, farm.y) < Map.way(x, y, node.x, node.y) and farm or node
 end
 
 -- Says once that the berries near home run out, and what to do.
@@ -173,14 +173,16 @@ end
 -- The nearest enemy that a soldier would turn on by itself.
 local function find_foe(unit)
   if UNITS[unit.kind].siege then return find_mark(unit) end
-  local sight = UNITS[unit.kind].sight
+  local sight, range = UNITS[unit.kind].sight, UNITS[unit.kind].range
   local best, best_distance = nil, sight * sight
   for _, other in ipairs(state.units) do
     if other.team ~= unit.team and not other.covered then
       local distance = (other.x - unit.x) ^ 2 + (other.y - unit.y) ^ 2
       -- Settlers are no threat, so soldiers come first.
+      local near = distance <= range * range
       if other.kind == "settler" then distance = distance * 3 end
-      if distance < best_distance then best, best_distance = other, distance end
+      -- Whoever is on the other side of the river counts only if a shot reaches him.
+      if distance < best_distance and (near or not Map.is_across(unit.x, unit.y, other.x, other.y)) then best, best_distance = other, distance end
     end
   end
   if best or unit.order == "attack" then return best end

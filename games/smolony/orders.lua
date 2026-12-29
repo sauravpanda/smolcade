@@ -63,7 +63,7 @@ local function keep_together()
       if x and not shoots and (not unit.foe or unit.foe == unit.target) then
         local group = groups[unit.group] or { first = math.huge }
         groups[unit.group] = group
-        group[#group + 1] = { unit = unit, left = sqrt((unit.x - x) ^ 2 + (unit.y - y) ^ 2) }
+        group[#group + 1] = { unit = unit, left = Map.way(unit.x, unit.y, x, y) }
         group.first = min(group.first, group[#group].left)
       end
     end

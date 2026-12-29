@@ -186,11 +186,12 @@ local function reach_to(unit, thing)
   return sqrt((unit.x - x) ^ 2 + (unit.y - y) ^ 2), x, y
 end
 
-local function nearest(list, x, y, accept)
+-- `measure` says how far it is, if not in a straight line.
+local function nearest(list, x, y, accept, measure)
   local best, best_distance
   for _, thing in ipairs(list) do
     if accept(thing) then
-      local distance = (thing.x - x) ^ 2 + (thing.y - y) ^ 2
+      local distance = measure and measure(x, y, thing.x, thing.y) or (thing.x - x) ^ 2 + (thing.y - y) ^ 2
       if not best or distance < best_distance then best, best_distance = thing, distance end
     end
   end
