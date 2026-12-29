@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Smolcade: a small game engine for AI agents</title>
+<meta name="description" content="A small 2D game engine built for AI agents to write games with. Play the games in your browser.">
+<meta name="theme-color" content="#ffc62e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%208%208%22%3E%3Cpath%20fill%3D%22%2314202b%22%20d%3D%22M0%200h8v8H0z%22%2F%3E%3Cpath%20fill%3D%22%234cc9f0%22%20d%3D%22M1%201h2v3H1z%22%2F%3E%3Cpath%20fill%3D%22%23ffc62e%22%20d%3D%22M4%204h1v1H4z%22%2F%3E%3Cpath%20fill%3D%22%23f72585%22%20d%3D%22M5%205h2v2H5z%22%2F%3E%3C%2Fsvg%3E">
+<link rel="canonical" href="https://smolcade.com/">
+<meta property="og:site_name" content="Smolcade">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Smolcade: a small game engine for AI agents">
+<meta property="og:description" content="A small 2D game engine built for AI agents to write games with. Play the games in your browser.">
+<meta property="og:url" content="https://smolcade.com/">
+<meta property="og:image" content="https://smolcade.com/static/smolony-pictures-a31dcd7d4b/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Smolony: Blue soldiers on foot and on horseback attack a town of red houses">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/static/pages-4fd0981b69/site.css">
+<script type="module" src="/static/pages-4fd0981b69/home.js"></script>
+<script type="module" src="/static/pages-4fd0981b69/copy.js"></script>
+</head>
+<body>
+<div class="ground" style="--ground: #ffc62e">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top wide">
+  <a class="logo" href="/" aria-label="Smolcade, home page"><svg class="letters" viewBox="0 0 40 5" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 0h3v1h-3zM0 1h1v1h-1zM1 2h2v1h-2zM3 3h1v1h-1zM0 4h3v1h-3zM5 0h1v1h-1zM9 0h1v1h-1zM5 1h2v1h-2zM8 1h2v1h-2zM5 2h1v1h-1zM7 2h1v1h-1zM9 2h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM5 4h1v1h-1zM9 4h1v1h-1zM12 0h2v1h-2zM11 1h1v1h-1zM14 1h1v1h-1zM11 2h1v1h-1zM14 2h1v1h-1zM11 3h1v1h-1zM14 3h1v1h-1zM12 4h2v1h-2zM16 0h1v1h-1zM16 1h1v1h-1zM16 2h1v1h-1zM16 3h1v1h-1zM16 4h4v1h-4zM22 0h3v1h-3zM21 1h1v1h-1zM21 2h1v1h-1zM21 3h1v1h-1zM22 4h3v1h-3zM27 0h2v1h-2zM26 1h1v1h-1zM29 1h1v1h-1zM26 2h4v1h-4zM26 3h1v1h-1zM29 3h1v1h-1zM26 4h1v1h-1zM29 4h1v1h-1zM31 0h3v1h-3zM31 1h1v1h-1zM34 1h1v1h-1zM31 2h1v1h-1zM34 2h1v1h-1zM31 3h1v1h-1zM34 3h1v1h-1zM31 4h3v1h-3zM36 0h4v1h-4zM36 1h1v1h-1zM36 2h3v1h-3zM36 3h1v1h-1zM36 4h4v1h-4z"/></svg></a>
+  <nav aria-label="Site">
+    <a href="/#games">Games</a>
+    <a href="/#start">Quick start</a>
+    <a href="https://github.com/sauravpanda/smolcade">GitHub</a>
+  </nav>
+</header>
+<main id="main">
+<section class="hero wide">
+  <h1>A small 2D game engine built for AI agents to write games with</h1>
+  <p class="lead">A game is text, so an agent can write it, play it and check it without a screen. You play the same game in your browser.</p>
+  <div class="both" id="both" data-engine="/static/engine-458cf5a141/" data-game="/static/pong-ff62436621/" style="--split: 50%">
+    <div class="screen">
+      <img src="/static/pong-pictures-716caaede7/1.webp" srcset="/static/pong-pictures-716caaede7/1-small.webp 640w, /static/pong-pictures-716caaede7/1.webp 1280w" sizes="(min-width: 1180px) 1100px, 95vw" width="1280" height="720" alt="Pong, drawn as a picture on the left and as text on the right" fetchpriority="high" decoding="async">
+      <canvas id="live" width="1280" height="720" tabindex="0" role="application" aria-label="Pong. The Up and Down arrows move the left paddle." hidden></canvas>
+    </div>
+    <div class="under">
+      <span>What you see</span>
+      <input type="range" id="split" min="0" max="100" value="50" aria-label="How much of the game to show as a picture" disabled>
+      <span>What an agent reads</span>
+    </div>
+    <p class="hint"><button type="button" id="pause" disabled>Pause</button> <span>This is Pong, running in the real engine. <span class="mouse">Point at it to take the left paddle.</span><a class="finger" href="/games/pong/play">Play it</a></span></p>
+  </div>
+</section>
+</div>
+
+<section class="games wide" id="games" aria-labelledby="games-title">
+  <h2 id="games-title">Play the games</h2>
+  <ul class="shelf">
+    <li style="--ground: #b4d169">
+      <a href="/games/smolony">
+        <img src="/static/smolony-pictures-a31dcd7d4b/1.webp" srcset="/static/smolony-pictures-a31dcd7d4b/1-small.webp 640w, /static/smolony-pictures-a31dcd7d4b/1.webp 1280w" sizes="(min-width: 1180px) 1100px, 95vw" width="1280" height="720" alt="" loading="lazy" decoding="async">
+        <span class="label"><strong>Smolony</strong><span>Two towns, one valley. Take theirs before they take yours.</span></span>
+      </a>
+    </li>
+    <li style="--ground: #ffc62e">
+      <a href="/games/platformer">
+        <img src="/static/platformer-pictures-4a312fe9e1/1.webp" srcset="/static/platformer-pictures-4a312fe9e1/1-small.webp 640w, /static/platformer-pictures-4a312fe9e1/1.webp 1280w" sizes="(min-width: 760px) 46vw, 95vw" width="1280" height="720" alt="" loading="lazy" decoding="async">
+        <span class="label"><strong>Platformer</strong><span>Five coins, one enemy, one gap. Our script gets every coin in 7 seconds.</span></span>
+      </a>
+    </li>
+    <li style="--ground: #ff85b3">
+      <a href="/games/shooter">
+        <img src="/static/shooter-pictures-475adae9e6/1.webp" srcset="/static/shooter-pictures-475adae9e6/1-small.webp 640w, /static/shooter-pictures-475adae9e6/1.webp 1280w" sizes="(min-width: 760px) 46vw, 95vw" width="1280" height="720" alt="" loading="lazy" decoding="async">
+        <span class="label"><strong>Shooter</strong><span>Every wave brings one more of them. You have three lives.</span></span>
+      </a>
+    </li>
+    <li style="--ground: #7fdcf7">
+      <a href="/games/pong">
+        <img src="/static/pong-pictures-716caaede7/1.webp" srcset="/static/pong-pictures-716caaede7/1-small.webp 640w, /static/pong-pictures-716caaede7/1.webp 1280w" sizes="(min-width: 760px) 46vw, 95vw" width="1280" height="720" alt="" loading="lazy" decoding="async">
+        <span class="label"><strong>Pong</strong><span>You know this one. Your rival is slow, but it never looks away.</span></span>
+      </a>
+    </li>
+    <li style="--ground: #6fd3c4">
+      <a href="/games/lawn">
+        <img src="/static/lawn-pictures-e022388f86/1.webp" srcset="/static/lawn-pictures-e022388f86/1-small.webp 640w, /static/lawn-pictures-e022388f86/1.webp 1280w" sizes="(min-width: 760px) 46vw, 95vw" width="1280" height="720" alt="" loading="lazy" decoding="async">
+        <span class="label"><strong>Lawn</strong><span>128 squares of grass and one mower. Nobody is in a hurry.</span></span>
+      </a>
+    </li>
+  </ul>
+  <p>AI agents wrote these games and their tests, and made the pictures of Smolony.</p>
+</section>
+
+<section class="dark" id="why" aria-labelledby="why-title">
+  <div class="wide">
+    <h2 id="why-title">What we measured</h2>
+    <dl class="findings">
+      <div><dt>The same input always gives the same game.</dt><dd>We ran 100 games of Pong ten times each. 0 of 900 reruns differed. <span class="limit">On one Mac, with one game.</span> <a href="https://github.com/sauravpanda/smolcade/blob/main/EXPERIMENTS.md#1-does-the-same-game-always-replay-the-same-way" aria-label="How we tested: The same input always gives the same game.">How we tested</a></dd></div>
+      <div><dt>It needs no screen.</dt><dd>An hour of Pong takes about half a second to simulate. <span class="limit">Pong is tiny, so bigger games are slower.</span> <a href="https://github.com/sauravpanda/smolcade/blob/main/EXPERIMENTS.md#2-how-fast-is-it" aria-label="How we tested: It needs no screen.">How we tested</a></dd></div>
+      <div><dt>Errors say what to do.</dt><dd>We made 1,000 typos in names. Every error gave the right line and listed the valid names. <span class="limit">Its guess of the one right name was correct 76% of the time.</span> <a href="https://github.com/sauravpanda/smolcade/blob/main/EXPERIMENTS.md#4-do-error-messages-help-fix-typos" aria-label="How we tested: Errors say what to do.">How we tested</a></dd></div>
+      <div><dt>Scripts can play whole matches.</dt><dd>Smolony was balanced with 420 matches between scripts at three levels of skill and the computer. <span class="limit">That says nothing about whether it is fun.</span> <a href="https://github.com/sauravpanda/smolcade/blob/main/EXPERIMENTS.md#17-smolony-with-three-new-things-to-build-and-a-new-ending" aria-label="How we tested: Scripts can play whole matches.">How we tested</a></dd></div>
+      <div><dt>The browser plays the same game.</dt><dd>In Firefox, in Safari on a Mac and in two iPhone simulators, 400 of 400 games ended as they did natively. <span class="limit">No real phone has been tested yet.</span> <a href="https://github.com/sauravpanda/smolcade/blob/main/EXPERIMENTS.md#12-real-browsers" aria-label="How we tested: The browser plays the same game.">How we tested</a></dd></div>
+    </dl>
+    <div class="unproven">
+      <h3>What we have not shown</h3>
+      <p>That agents do better with Smolcade than with another engine. In our latest small test against Phaser, both made about as many correct games, and Smolcade used <a href="https://github.com/sauravpanda/smolcade/blob/main/EXPERIMENTS.md#15-fourth-pilot-14-new-and-longer-games">20% more tokens</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="start wide" id="start" aria-labelledby="start-title">
+  <h2 id="start-title">Quick start</h2>
+  <ol>
+    <li>
+      <h3>Install the command</h3>
+      <p>You need <a href="https://rustup.rs">Rust</a> 1.88 or newer and a C compiler.</p>
+      <div class="command"><pre id="install" tabindex="0"><code>cargo install --git https://github.com/sauravpanda/smolcade smolcade</code></pre><button type="button" data-copy="install" hidden>Copy</button></div>
+    </li>
+    <li>
+      <h3>Give your agent the manual and an idea</h3>
+      <p><a href="https://github.com/sauravpanda/smolcade/blob/main/GAMES.md">GAMES.md</a> is one page, and all it has to read.</p>
+      <div class="command"><pre id="prompt" tabindex="0"><code>Read https://github.com/sauravpanda/smolcade/blob/main/GAMES.md
+Write a game in games/snake where a snake eats apples and grows.
+Write tests for it, and run `smolcade check games/snake`
+until everything passes.</code></pre><button type="button" data-copy="prompt" hidden>Copy</button></div>
+    </li>
+    <li>
+      <h3>Look at the result as text</h3>
+      <p>The agent can do this too, after any input.</p>
+      <div class="command"><pre id="look" tabindex="0"><code>smolcade sim games/snake --ticks 60 --input right:15 --ascii</code></pre><button type="button" data-copy="look" hidden>Copy</button></div>
+    </li>
+  </ol>
+  <p>The <a href="https://github.com/sauravpanda/smolcade#quick-start">README</a> has a whole game to copy, and says how to play your own in a browser.</p>
+</section>
+</main>
+<footer class="bottom">
+  <div class="wide">
+    <p>Smolcade is early. The format of games can still change, and there is no sound yet.</p>
+    <p>This site sets no cookies and counts nobody.</p>
+    <nav aria-label="More">
+      <a href="https://github.com/sauravpanda/smolcade">Source code</a>
+      <a href="https://github.com/sauravpanda/smolcade/blob/main/GAMES.md">Manual</a>
+      <a href="https://github.com/sauravpanda/smolcade/blob/main/EXPERIMENTS.md">Experiments</a>
+      <a href="/notices">Licence notices</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

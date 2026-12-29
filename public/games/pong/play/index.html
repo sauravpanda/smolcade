@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Play Pong - Smolcade</title>
+<meta name="description" content="You know this one. Your rival is slow, but it never looks away.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%208%208%22%3E%3Cpath%20fill%3D%22%2314202b%22%20d%3D%22M0%200h8v8H0z%22%2F%3E%3Cpath%20fill%3D%22%234cc9f0%22%20d%3D%22M1%201h2v3H1z%22%2F%3E%3Cpath%20fill%3D%22%23ffc62e%22%20d%3D%22M4%204h1v1H4z%22%2F%3E%3Cpath%20fill%3D%22%23f72585%22%20d%3D%22M5%205h2v2H5z%22%2F%3E%3C%2Fsvg%3E">
+<link rel="canonical" href="https://smolcade.com/games/pong">
+<meta property="og:site_name" content="Smolcade">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Play Pong - Smolcade">
+<meta property="og:description" content="You know this one. Your rival is slow, but it never looks away.">
+<meta property="og:url" content="https://smolcade.com/games/pong/play">
+<meta property="og:image" content="https://smolcade.com/static/pong-pictures-716caaede7/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Pong: The ball flies between a blue paddle on the left and a pink one on the right">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/static/pages-4fd0981b69/site.css">
+<link rel="stylesheet" href="/static/pages-4fd0981b69/play.css">
+<script type="module" src="/static/pages-4fd0981b69/play.js"></script>
+</head>
+<body class="play" style="--ground: #7fdcf7">
+<nav id="back"><a href="/games/pong">Back to Pong</a><button type="button" id="full" hidden>Full screen</button></nav>
+<main id="stage"><h1 class="hidden">Pong</h1><canvas id="screen" width="0" height="0" role="img" aria-label="Pong"></canvas></main>
+<div id="pad" role="group" aria-label="Direction buttons" hidden></div>
+<div id="actions" role="group" aria-label="Action buttons" hidden></div>
+<div id="loading">
+  <div class="inside">
+    <svg class="letters" viewBox="0 0 19 5" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h3v1h-3zM0 1h1v1h-1zM3 1h1v1h-1zM0 2h3v1h-3zM0 3h1v1h-1zM0 4h1v1h-1zM6 0h2v1h-2zM5 1h1v1h-1zM8 1h1v1h-1zM5 2h1v1h-1zM8 2h1v1h-1zM5 3h1v1h-1zM8 3h1v1h-1zM6 4h2v1h-2zM10 0h1v1h-1zM13 0h1v1h-1zM10 1h2v1h-2zM13 1h1v1h-1zM10 2h1v1h-1zM12 2h2v1h-2zM10 3h1v1h-1zM13 3h1v1h-1zM10 4h1v1h-1zM13 4h1v1h-1zM16 0h3v1h-3zM15 1h1v1h-1zM15 2h1v1h-1zM17 2h2v1h-2zM15 3h1v1h-1zM18 3h1v1h-1zM16 4h3v1h-3z"/></svg>
+    <progress id="progress" max="1" value="0" aria-label="Loading"></progress>
+    <p id="status" role="status">Loading</p>
+    <button type="button" id="go" hidden>Start</button>
+    <dl>
+      <div><dt>Move</dt><dd class="keys">Up and Down, W and S, or hold the mouse button</dd><dd class="touch">Touch or drag</dd></div>
+    </dl>
+  </div>
+</div>
+<noscript><p class="message">The game needs JavaScript.</p></noscript>
+<script type="application/json" id="setup">{"engine":"/static/engine-458cf5a141/","at":"/static/pong-ff62436621/","files":[["game.json",373],["main.lua",1762]],"wasmBytes":732118,"wait":false,"buttons":{"pad":[],"actions":[]}}</script>
+</body>
+</html>

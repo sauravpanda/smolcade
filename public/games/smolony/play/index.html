@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Play Smolony - Smolcade</title>
+<meta name="description" content="Two towns, one valley. Take theirs before they take yours.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%208%208%22%3E%3Cpath%20fill%3D%22%2314202b%22%20d%3D%22M0%200h8v8H0z%22%2F%3E%3Cpath%20fill%3D%22%234cc9f0%22%20d%3D%22M1%201h2v3H1z%22%2F%3E%3Cpath%20fill%3D%22%23ffc62e%22%20d%3D%22M4%204h1v1H4z%22%2F%3E%3Cpath%20fill%3D%22%23f72585%22%20d%3D%22M5%205h2v2H5z%22%2F%3E%3C%2Fsvg%3E">
+<link rel="canonical" href="https://smolcade.com/games/smolony">
+<meta property="og:site_name" content="Smolcade">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Play Smolony - Smolcade">
+<meta property="og:description" content="Two towns, one valley. Take theirs before they take yours.">
+<meta property="og:url" content="https://smolcade.com/games/smolony/play">
+<meta property="og:image" content="https://smolcade.com/static/smolony-pictures-a31dcd7d4b/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Smolony: Blue soldiers on foot and on horseback attack a town of red houses">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/static/pages-4fd0981b69/site.css">
+<link rel="stylesheet" href="/static/pages-4fd0981b69/play.css">
+<script type="module" src="/static/pages-4fd0981b69/play.js"></script>
+</head>
+<body class="play hold-sideways" style="--ground: #b4d169">
+<nav id="back"><a href="/games/smolony">Back to Smolony</a><button type="button" id="full" hidden>Full screen</button></nav>
+<main id="stage"><h1 class="hidden">Smolony</h1><canvas id="screen" width="0" height="0" role="img" aria-label="Smolony"></canvas></main>
+<p id="turn">Turn your phone sideways for a larger game.</p>
+<div id="pad" role="group" aria-label="Direction buttons" hidden></div>
+<div id="actions" role="group" aria-label="Action buttons" hidden></div>
+<div id="loading">
+  <div class="inside">
+    <svg class="letters" viewBox="0 0 34 5" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 0h3v1h-3zM0 1h1v1h-1zM1 2h2v1h-2zM3 3h1v1h-1zM0 4h3v1h-3zM5 0h1v1h-1zM9 0h1v1h-1zM5 1h2v1h-2zM8 1h2v1h-2zM5 2h1v1h-1zM7 2h1v1h-1zM9 2h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM5 4h1v1h-1zM9 4h1v1h-1zM12 0h2v1h-2zM11 1h1v1h-1zM14 1h1v1h-1zM11 2h1v1h-1zM14 2h1v1h-1zM11 3h1v1h-1zM14 3h1v1h-1zM12 4h2v1h-2zM16 0h1v1h-1zM16 1h1v1h-1zM16 2h1v1h-1zM16 3h1v1h-1zM16 4h4v1h-4zM22 0h2v1h-2zM21 1h1v1h-1zM24 1h1v1h-1zM21 2h1v1h-1zM24 2h1v1h-1zM21 3h1v1h-1zM24 3h1v1h-1zM22 4h2v1h-2zM26 0h1v1h-1zM29 0h1v1h-1zM26 1h2v1h-2zM29 1h1v1h-1zM26 2h1v1h-1zM28 2h2v1h-2zM26 3h1v1h-1zM29 3h1v1h-1zM26 4h1v1h-1zM29 4h1v1h-1zM31 0h1v1h-1zM33 0h1v1h-1zM31 1h1v1h-1zM33 1h1v1h-1zM32 2h1v1h-1zM32 3h1v1h-1zM32 4h1v1h-1z"/></svg>
+    <p class="turn">This game is best with your phone held sideways.</p>
+    <progress id="progress" max="1" value="0" aria-label="Loading"></progress>
+    <p id="status" role="status">Loading</p>
+    <button type="button" id="go" hidden>Start</button>
+    <dl>
+      <div><dt>Look around</dt><dd class="keys">Drag the land, arrow keys or WASD, or click the small map</dd><dd class="touch">Drag the land, or touch the small map</dd></div>
+      <div><dt>Closer or further away</dt><dd class="keys">ZOOM button</dd><dd class="touch">ZOOM button</dd></div>
+      <div><dt>Select</dt><dd class="keys">Click a unit or building</dd><dd class="touch">Tap a unit or building</dd></div>
+      <div><dt>Select many</dt><dd class="keys">BOX button, then drag a box</dd><dd class="touch">BOX button, then drag a box</dd></div>
+      <div><dt>Select all of a kind</dt><dd class="keys">Double-click a unit</dd><dd class="touch">Tap a unit twice</dd></div>
+      <div><dt>Walk, gather or attack</dt><dd class="keys">Click where to go or what to use</dd><dd class="touch">Tap</dd></div>
+      <div><dt>Build, train and ship</dt><dd class="keys">Buttons below the map</dd><dd class="touch">Buttons below the map</dd></div>
+      <div><dt>Place a building</dt><dd class="keys">Press on the map to aim, let go to build</dd><dd class="touch">Hold a finger on the map to aim, let go to build</dd></div>
+      <div><dt>Select the army, twice to go there</dt><dd class="keys">Z or Space</dd><dd class="touch">ARMY button</dd></div>
+      <div><dt>Select idle settlers, twice to go there</dt><dd class="keys">X</dd><dd class="touch">IDLE button</dd></div>
+    </dl>
+  </div>
+</div>
+<noscript><p class="message">The game needs JavaScript.</p></noscript>
+<script type="application/json" id="setup">{"engine":"/static/engine-458cf5a141/","at":"/static/smolony-ff0ca87762/","files":[["art.lua",18300],["buildings.avif",849397],["buildings.lua",8023],["colony.lua",12018],["game.json",22749],["land.avif",1183240],["land.lua",21659],["looks.lua",16057],["main.lua",10031],["map.lua",7439],["mapmaker.lua",5111],["orders.lua",13105],["pictures.lua",976],["rival.lua",17651],["rules.lua",9043],["screen.lua",34545],["screen.webp",370766],["settlers.avif",951558],["shipments.lua",2514],["soldiers.avif",2533218],["view.lua",5633],["work.lua",11363]],"wasmBytes":732118,"wait":true,"buttons":{"pad":[],"actions":[]}}</script>
+</body>
+</html>

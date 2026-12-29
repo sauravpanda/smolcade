@@ -1,0 +1,14 @@
+{
+  "name": "Shooter",
+  "size": [320, 180],
+  "background": "#101820",
+  "entities": {
+    "player": { "pos": [155, 85], "size": [10, 10], "color": "#4cc9f0" },
+    "wall1": { "pos": [70, 44], "size": [40, 16], "color": "#5c677d" },
+    "wall2": { "pos": [216, 36], "size": [16, 40], "color": "#5c677d" },
+    "wall3": { "pos": [88, 108], "size": [16, 40], "color": "#5c677d" },
+    "wall4": { "pos": [210, 124], "size": [40, 16], "color": "#5c677d" },
+    "status": { "pos": [40, 4], "size": [240, 10], "color": "#8899aa", "text": "" },
+    "message": { "pos": [40, 64], "size": [240, 14], "text": "GAME OVER - PRESS A", "visible": false }
+  }
+}

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Play Platformer - Smolcade</title>
+<meta name="description" content="Five coins, one enemy, one gap. Our script gets every coin in 7 seconds.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%208%208%22%3E%3Cpath%20fill%3D%22%2314202b%22%20d%3D%22M0%200h8v8H0z%22%2F%3E%3Cpath%20fill%3D%22%234cc9f0%22%20d%3D%22M1%201h2v3H1z%22%2F%3E%3Cpath%20fill%3D%22%23ffc62e%22%20d%3D%22M4%204h1v1H4z%22%2F%3E%3Cpath%20fill%3D%22%23f72585%22%20d%3D%22M5%205h2v2H5z%22%2F%3E%3C%2Fsvg%3E">
+<link rel="canonical" href="https://smolcade.com/games/platformer">
+<meta property="og:site_name" content="Smolcade">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Play Platformer - Smolcade">
+<meta property="og:description" content="Five coins, one enemy, one gap. Our script gets every coin in 7 seconds.">
+<meta property="og:url" content="https://smolcade.com/games/platformer/play">
+<meta property="og:image" content="https://smolcade.com/static/platformer-pictures-4a312fe9e1/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Platformer: The blue player jumps over a pink enemy on a platform, with coins above and below">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/static/pages-4fd0981b69/site.css">
+<link rel="stylesheet" href="/static/pages-4fd0981b69/play.css">
+<script type="module" src="/static/pages-4fd0981b69/play.js"></script>
+</head>
+<body class="play" style="--ground: #ffc62e">
+<nav id="back"><a href="/games/platformer">Back to Platformer</a><button type="button" id="full" hidden>Full screen</button></nav>
+<main id="stage"><h1 class="hidden">Platformer</h1><canvas id="screen" width="0" height="0" role="img" aria-label="Platformer"></canvas></main>
+<div id="pad" role="group" aria-label="Direction buttons" hidden></div>
+<div id="actions" role="group" aria-label="Action buttons" hidden></div>
+<div id="loading">
+  <div class="inside">
+    <svg class="letters" viewBox="0 0 49 5" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h3v1h-3zM0 1h1v1h-1zM3 1h1v1h-1zM0 2h3v1h-3zM0 3h1v1h-1zM0 4h1v1h-1zM5 0h1v1h-1zM5 1h1v1h-1zM5 2h1v1h-1zM5 3h1v1h-1zM5 4h4v1h-4zM11 0h2v1h-2zM10 1h1v1h-1zM13 1h1v1h-1zM10 2h4v1h-4zM10 3h1v1h-1zM13 3h1v1h-1zM10 4h1v1h-1zM13 4h1v1h-1zM15 0h3v1h-3zM16 1h1v1h-1zM16 2h1v1h-1zM16 3h1v1h-1zM16 4h1v1h-1zM19 0h4v1h-4zM19 1h1v1h-1zM19 2h3v1h-3zM19 3h1v1h-1zM19 4h1v1h-1zM25 0h2v1h-2zM24 1h1v1h-1zM27 1h1v1h-1zM24 2h1v1h-1zM27 2h1v1h-1zM24 3h1v1h-1zM27 3h1v1h-1zM25 4h2v1h-2zM29 0h3v1h-3zM29 1h1v1h-1zM32 1h1v1h-1zM29 2h3v1h-3zM29 3h1v1h-1zM31 3h1v1h-1zM29 4h1v1h-1zM32 4h1v1h-1zM34 0h1v1h-1zM38 0h1v1h-1zM34 1h2v1h-2zM37 1h2v1h-2zM34 2h1v1h-1zM36 2h1v1h-1zM38 2h1v1h-1zM34 3h1v1h-1zM38 3h1v1h-1zM34 4h1v1h-1zM38 4h1v1h-1zM40 0h4v1h-4zM40 1h1v1h-1zM40 2h3v1h-3zM40 3h1v1h-1zM40 4h4v1h-4zM45 0h3v1h-3zM45 1h1v1h-1zM48 1h1v1h-1zM45 2h3v1h-3zM45 3h1v1h-1zM47 3h1v1h-1zM45 4h1v1h-1zM48 4h1v1h-1z"/></svg>
+    <progress id="progress" max="1" value="0" aria-label="Loading"></progress>
+    <p id="status" role="status">Loading</p>
+    <button type="button" id="go" hidden>Start</button>
+    <dl>
+      <div><dt>Walk</dt><dd class="keys">Left and Right, or A and D</dd><dd class="touch">Arrow buttons</dd></div>
+      <div><dt>Jump</dt><dd class="keys">Up or W</dd><dd class="touch">Jump button</dd></div>
+      <div><dt>Restart</dt><dd class="keys">Z or Space</dd><dd class="touch">A button</dd></div>
+    </dl>
+  </div>
+</div>
+<noscript><p class="message">The game needs JavaScript.</p></noscript>
+<script type="application/json" id="setup">{"engine":"/static/engine-458cf5a141/","at":"/static/platformer-9779eae4ea/","files":[["game.json",825],["main.lua",2886]],"wasmBytes":732118,"wait":false,"buttons":{"pad":["left","right"],"actions":[["up","Jump"],["a","A"]]}}</script>
+</body>
+</html>

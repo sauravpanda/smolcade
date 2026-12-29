@@ -1,0 +1,16 @@
+{
+  "name": "Platformer",
+  "size": [320, 180],
+  "background": "#101820",
+  "entities": {
+    "player": { "pos": [16, 152], "size": [10, 12], "color": "#4cc9f0" },
+    "solid_ground_left": { "pos": [0, 164], "size": [136, 16], "color": "#5c677d" },
+    "solid_ground_right": { "pos": [176, 164], "size": [144, 16], "color": "#5c677d" },
+    "solid_block": { "pos": [232, 140], "size": [16, 24], "color": "#7d8597" },
+    "solid_low": { "pos": [40, 132], "size": [48, 8], "color": "#7d8597" },
+    "solid_middle": { "pos": [120, 100], "size": [96, 8], "color": "#7d8597" },
+    "solid_high": { "pos": [248, 72], "size": [56, 8], "color": "#7d8597" },
+    "score": { "pos": [60, 6], "size": [200, 12], "color": "#8899aa", "text": "" },
+    "message": { "pos": [60, 36], "size": [200, 14], "visible": false, "text": "" }
+  }
+}

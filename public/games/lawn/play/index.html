@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Play Lawn - Smolcade</title>
+<meta name="description" content="128 squares of grass and one mower. Nobody is in a hurry.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%208%208%22%3E%3Cpath%20fill%3D%22%2314202b%22%20d%3D%22M0%200h8v8H0z%22%2F%3E%3Cpath%20fill%3D%22%234cc9f0%22%20d%3D%22M1%201h2v3H1z%22%2F%3E%3Cpath%20fill%3D%22%23ffc62e%22%20d%3D%22M4%204h1v1H4z%22%2F%3E%3Cpath%20fill%3D%22%23f72585%22%20d%3D%22M5%205h2v2H5z%22%2F%3E%3C%2Fsvg%3E">
+<link rel="canonical" href="https://smolcade.com/games/lawn">
+<meta property="og:site_name" content="Smolcade">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Play Lawn - Smolcade">
+<meta property="og:description" content="128 squares of grass and one mower. Nobody is in a hurry.">
+<meta property="og:url" content="https://smolcade.com/games/lawn/play">
+<meta property="og:image" content="https://smolcade.com/static/lawn-pictures-e022388f86/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Lawn: A yellow mower has cut a wide lane through rows of green squares">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/static/pages-4fd0981b69/site.css">
+<link rel="stylesheet" href="/static/pages-4fd0981b69/play.css">
+<script type="module" src="/static/pages-4fd0981b69/play.js"></script>
+</head>
+<body class="play" style="--ground: #6fd3c4">
+<nav id="back"><a href="/games/lawn">Back to Lawn</a><button type="button" id="full" hidden>Full screen</button></nav>
+<main id="stage"><h1 class="hidden">Lawn</h1><canvas id="screen" width="0" height="0" role="img" aria-label="Lawn"></canvas></main>
+<div id="pad" role="group" aria-label="Direction buttons" hidden></div>
+<div id="actions" role="group" aria-label="Action buttons" hidden></div>
+<div id="loading">
+  <div class="inside">
+    <svg class="letters" viewBox="0 0 20 5" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h1v1h-1zM0 1h1v1h-1zM0 2h1v1h-1zM0 3h1v1h-1zM0 4h4v1h-4zM6 0h2v1h-2zM5 1h1v1h-1zM8 1h1v1h-1zM5 2h4v1h-4zM5 3h1v1h-1zM8 3h1v1h-1zM5 4h1v1h-1zM8 4h1v1h-1zM10 0h1v1h-1zM14 0h1v1h-1zM10 1h1v1h-1zM14 1h1v1h-1zM10 2h1v1h-1zM12 2h1v1h-1zM14 2h1v1h-1zM10 3h2v1h-2zM13 3h2v1h-2zM10 4h1v1h-1zM14 4h1v1h-1zM16 0h1v1h-1zM19 0h1v1h-1zM16 1h2v1h-2zM19 1h1v1h-1zM16 2h1v1h-1zM18 2h2v1h-2zM16 3h1v1h-1zM19 3h1v1h-1zM16 4h1v1h-1zM19 4h1v1h-1z"/></svg>
+    <progress id="progress" max="1" value="0" aria-label="Loading"></progress>
+    <p id="status" role="status">Loading</p>
+    <button type="button" id="go" hidden>Start</button>
+    <dl>
+      <div><dt>Drive</dt><dd class="keys">Arrow keys or WASD</dd><dd class="touch">Direction pad</dd></div>
+      <div><dt>Sow</dt><dd class="keys">Z or Space</dd><dd class="touch">A button</dd></div>
+    </dl>
+  </div>
+</div>
+<noscript><p class="message">The game needs JavaScript.</p></noscript>
+<script type="application/json" id="setup">{"engine":"/static/engine-458cf5a141/","at":"/static/lawn-36a4c18d12/","files":[["game.json",228],["main.lua",1054]],"wasmBytes":732118,"wait":false,"buttons":{"pad":["up","down","left","right"],"actions":[["a","A"]]}}</script>
+</body>
+</html>

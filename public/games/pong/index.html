@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pong: play it in your browser - Smolcade</title>
+<meta name="description" content="You know this one. Your rival is slow, but it never looks away. The classic with two paddles and a ball, against the computer.">
+<meta name="theme-color" content="#7fdcf7">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%208%208%22%3E%3Cpath%20fill%3D%22%2314202b%22%20d%3D%22M0%200h8v8H0z%22%2F%3E%3Cpath%20fill%3D%22%234cc9f0%22%20d%3D%22M1%201h2v3H1z%22%2F%3E%3Cpath%20fill%3D%22%23ffc62e%22%20d%3D%22M4%204h1v1H4z%22%2F%3E%3Cpath%20fill%3D%22%23f72585%22%20d%3D%22M5%205h2v2H5z%22%2F%3E%3C%2Fsvg%3E">
+<link rel="canonical" href="https://smolcade.com/games/pong">
+<meta property="og:site_name" content="Smolcade">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Pong: play it in your browser - Smolcade">
+<meta property="og:description" content="You know this one. Your rival is slow, but it never looks away. The classic with two paddles and a ball, against the computer.">
+<meta property="og:url" content="https://smolcade.com/games/pong">
+<meta property="og:image" content="https://smolcade.com/static/pong-pictures-716caaede7/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Pong: The ball flies between a blue paddle on the left and a pink one on the right">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/static/pages-4fd0981b69/site.css">
+</head>
+<body class="ground" style="--ground: #7fdcf7">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top wide">
+  <a class="logo" href="/" aria-label="Smolcade, home page"><svg class="letters" viewBox="0 0 40 5" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 0h3v1h-3zM0 1h1v1h-1zM1 2h2v1h-2zM3 3h1v1h-1zM0 4h3v1h-3zM5 0h1v1h-1zM9 0h1v1h-1zM5 1h2v1h-2zM8 1h2v1h-2zM5 2h1v1h-1zM7 2h1v1h-1zM9 2h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM5 4h1v1h-1zM9 4h1v1h-1zM12 0h2v1h-2zM11 1h1v1h-1zM14 1h1v1h-1zM11 2h1v1h-1zM14 2h1v1h-1zM11 3h1v1h-1zM14 3h1v1h-1zM12 4h2v1h-2zM16 0h1v1h-1zM16 1h1v1h-1zM16 2h1v1h-1zM16 3h1v1h-1zM16 4h4v1h-4zM22 0h3v1h-3zM21 1h1v1h-1zM21 2h1v1h-1zM21 3h1v1h-1zM22 4h3v1h-3zM27 0h2v1h-2zM26 1h1v1h-1zM29 1h1v1h-1zM26 2h4v1h-4zM26 3h1v1h-1zM29 3h1v1h-1zM26 4h1v1h-1zM29 4h1v1h-1zM31 0h3v1h-3zM31 1h1v1h-1zM34 1h1v1h-1zM31 2h1v1h-1zM34 2h1v1h-1zM31 3h1v1h-1zM34 3h1v1h-1zM31 4h3v1h-3zM36 0h4v1h-4zM36 1h1v1h-1zM36 2h3v1h-3zM36 3h1v1h-1zM36 4h4v1h-4z"/></svg></a>
+  <nav aria-label="Site">
+    <a href="/#games">Games</a>
+    <a href="/#start">Quick start</a>
+    <a href="https://github.com/sauravpanda/smolcade">GitHub</a>
+  </nav>
+</header>
+<main id="main" class="game wide">
+  <h1><svg class="letters" viewBox="0 0 19 5" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h3v1h-3zM0 1h1v1h-1zM3 1h1v1h-1zM0 2h3v1h-3zM0 3h1v1h-1zM0 4h1v1h-1zM6 0h2v1h-2zM5 1h1v1h-1zM8 1h1v1h-1zM5 2h1v1h-1zM8 2h1v1h-1zM5 3h1v1h-1zM8 3h1v1h-1zM6 4h2v1h-2zM10 0h1v1h-1zM13 0h1v1h-1zM10 1h2v1h-2zM13 1h1v1h-1zM10 2h1v1h-1zM12 2h2v1h-2zM10 3h1v1h-1zM13 3h1v1h-1zM10 4h1v1h-1zM13 4h1v1h-1zM16 0h3v1h-3zM15 1h1v1h-1zM15 2h1v1h-1zM17 2h2v1h-2zM15 3h1v1h-1zM18 3h1v1h-1zM16 4h3v1h-3z"/></svg><span class="hidden">Pong</span></h1>
+  <div class="pitch">
+    <p class="lead">You know this one. Your rival is slow, but it never looks away.</p>
+    <a class="play" href="/games/pong/play">Play</a>
+  </div>
+  <a class="large" href="/games/pong/play" tabindex="-1" aria-hidden="true"><img src="/static/pong-pictures-716caaede7/1.webp" srcset="/static/pong-pictures-716caaede7/1-small.webp 640w, /static/pong-pictures-716caaede7/1.webp 1280w" sizes="(min-width: 1180px) 1100px, 95vw" width="1280" height="720" alt="The ball flies between a blue paddle on the left and a pink one on the right" fetchpriority="high" decoding="async"></a>
+
+  <div class="columns">
+    <section aria-labelledby="about">
+      <h2 id="about">The game</h2>
+      <p>The classic with two paddles and a ball, against the computer.</p>
+      <dl class="facts">
+        <div><dt>A match</dt><dd>As long as you like</dd></div>
+        <div><dt>Players</dt><dd>One</dd></div>
+        <div><dt>To load</dt><dd>0.7 MB at most</dd></div>
+        <div><dt>Source</dt><dd><a href="https://github.com/sauravpanda/smolcade/tree/main/games/pong">56 lines of Lua</a></dd></div>
+      </dl>
+    </section>
+    <section aria-labelledby="how">
+      <h2 id="how">How to play</h2>
+      <div class="table" tabindex="0" role="region" aria-label="Controls of Pong"><table>
+  <thead><tr><th scope="col">Action</th><th scope="col" class="keys">Keys and mouse</th><th scope="col">Touch</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Move</th><td class="keys">Up and Down, W and S, or hold the mouse button</td><td>Touch or drag</td></tr>
+  </tbody>
+</table></div>
+    </section>
+  </div>
+
+  <section aria-labelledby="pictures">
+    <h2 id="pictures">From a match</h2>
+    <ul class="shots">
+      <li><img src="/static/pong-pictures-716caaede7/2.webp" srcset="/static/pong-pictures-716caaede7/2-small.webp 640w, /static/pong-pictures-716caaede7/2.webp 1280w" sizes="(min-width: 760px) 31vw, 95vw" width="1280" height="720" alt="The ball on its way to the pink paddle" loading="lazy" decoding="async"></li>
+      <li><img src="/static/pong-pictures-716caaede7/3.webp" srcset="/static/pong-pictures-716caaede7/3-small.webp 640w, /static/pong-pictures-716caaede7/3.webp 1280w" sizes="(min-width: 760px) 31vw, 95vw" width="1280" height="720" alt="The score is 1 to 0 for the player" loading="lazy" decoding="async"></li>
+      <li><img src="/static/pong-pictures-716caaede7/4.webp" srcset="/static/pong-pictures-716caaede7/4-small.webp 640w, /static/pong-pictures-716caaede7/4.webp 1280w" sizes="(min-width: 760px) 31vw, 95vw" width="1280" height="720" alt="The blue paddle waits for the ball to come back" loading="lazy" decoding="async"></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="more">
+    <h2 id="more">More games</h2>
+    <ul class="more">
+      <li style="--ground: #b4d169"><a href="/games/smolony"><img src="/static/smolony-pictures-a31dcd7d4b/1.webp" srcset="/static/smolony-pictures-a31dcd7d4b/1-small.webp 640w, /static/smolony-pictures-a31dcd7d4b/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="720" alt="" loading="lazy" decoding="async"><span>Smolony</span></a></li>
+      <li style="--ground: #ffc62e"><a href="/games/platformer"><img src="/static/platformer-pictures-4a312fe9e1/1.webp" srcset="/static/platformer-pictures-4a312fe9e1/1-small.webp 640w, /static/platformer-pictures-4a312fe9e1/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="720" alt="" loading="lazy" decoding="async"><span>Platformer</span></a></li>
+      <li style="--ground: #ff85b3"><a href="/games/shooter"><img src="/static/shooter-pictures-475adae9e6/1.webp" srcset="/static/shooter-pictures-475adae9e6/1-small.webp 640w, /static/shooter-pictures-475adae9e6/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="720" alt="" loading="lazy" decoding="async"><span>Shooter</span></a></li>
+      <li style="--ground: #6fd3c4"><a href="/games/lawn"><img src="/static/lawn-pictures-e022388f86/1.webp" srcset="/static/lawn-pictures-e022388f86/1-small.webp 640w, /static/lawn-pictures-e022388f86/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="720" alt="" loading="lazy" decoding="async"><span>Lawn</span></a></li>
+    </ul>
+  </section>
+</main>
+<footer class="bottom">
+  <div class="wide">
+    <p>Smolcade is early. The format of games can still change, and there is no sound yet.</p>
+    <p>This site sets no cookies and counts nobody.</p>
+    <nav aria-label="More">
+      <a href="https://github.com/sauravpanda/smolcade">Source code</a>
+      <a href="https://github.com/sauravpanda/smolcade/blob/main/GAMES.md">Manual</a>
+      <a href="https://github.com/sauravpanda/smolcade/blob/main/EXPERIMENTS.md">Experiments</a>
+      <a href="/notices">Licence notices</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
