@@ -132,9 +132,17 @@ Suggested order, from what Smolony showed. Not started:
 
 After 1 and 3, measure against Phaser again.
 
+## 5b. Two side games: first versions done
+
+- **Kettle Clash** (`games/arena`): bots fight, and anyone can write one. Next: a person plays whole matches, and Simmer gets
+  a little stronger. Bots from strangers must be read before they run.
+- **Wickwork** (`games/factory`): a small factory. Next: a person finishes it, a button for a new game, larger tiles on phones.
+
+Both needed no change of the engine. Results: [experiments 18 and 19](EXPERIMENTS.md#18-kettle-clash-is-the-bot-arena-fair).
+
 ## 6. First public release
 
-- Done: a demo page with all five games and on-screen buttons for phones. It is not
+- Done: a demo page with all games and on-screen buttons for phones. It is not
   online yet.
 - Done: licence notices for everything in the engine. The demo is not built without them.
 - Before it goes online: a try on a real phone.
@@ -149,4 +157,3 @@ Out of scope for now: 3D, a visual editor and consoles.
 | Decision | Suggestion |
 |---|---|
 | Target dates | Browser build now works, so dates can be set once Pong is playable |
-| GitHub repository visibility | Make it public at the first release; the source is already on crates.io |
