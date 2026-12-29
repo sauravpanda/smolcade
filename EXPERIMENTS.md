@@ -11,6 +11,8 @@ Measured from 24 December 2026 on, on one Apple M1 Max running macOS 27.0.1.
 | Do error messages help fix typos? | Mostly | All 1,000 typos caught; 75.6% got the right suggestion |
 | Does the browser build match the native version? | Yes, after fixing the maths | Pong: 0 of 200 differed. All-maths script: 100 of 100 differed before the fix, 0 of 100 after |
 | Is the strategy game Smolony balanced? | Yes, for simulated players | 420 matches with today's rules, all three levels inside their targets. Whether it is fun is not tested |
+| Is the bot arena Kettle Clash fair? | Yes | 0 of 1,260 matches changed when the bots swapped sides. The best bot wins 75% |
+| Can the factory game Wickwork be finished? | Yes, by simulated players | 128 of 128 games. No person has finished it yet |
 | Do agents do better with Smolcade than Phaser? | **No sign of it so far** | Four pilots, no full run. In the latest, success was about equal, and Smolcade used 20% more tokens |
 
 Rerun experiments 1 to 4 in about a minute:
@@ -468,11 +470,74 @@ falls only to an attack that lasts 20 seconds or more, and matches still end in 
 rules in a test. To repeat the reviewer's part: `node experiments/smolony/matches.mjs 40 average --from 30001`, and the same
 with `beginner` and `quick`. More details: [experiments/smolony](experiments/smolony/README.md).
 
+## 18. Kettle Clash: is the bot arena fair?
+
+**What.** In `games/arena` two kettles fight, each driven by a short Lua script, called a bot. Anyone can add one.
+
+**What we did.** All six bots met each other in all three arenas and from both sides. The author used seeds 101 to 118
+and the reviewer seeds 70001 to 70010. Neither set was used to tune the rules.
+
+| Bot | Author | Reviewer | Together (95% range) |
+|---|---|---|---|
+| Earl | 203 of 270 | 113 of 150 | 75% (71% to 79%) |
+| Percolator | 190 of 270 | 102 of 150 | 70% (65% to 74%) |
+| Potlid | 136 of 270 | 76 of 150 | 50% (46% to 55%) |
+| Drizzle | 128 of 270 | 82 of 150 | 50% (45% to 55%) |
+| Whistler | 127 of 270 | 66 of 150 | 46% (41% to 51%) |
+| Simmer | 15 of 270 | 3 of 150 | 4% (3% to 7%) |
+
+| Question | Result | Target |
+|---|---|---|
+| Does the starting side matter? | No: 0 of 1,260 matches changed when the bots swapped sides | 0 |
+| Does one bot beat everything? | No: the best wins 75% | at most 80% |
+| How many draws? | 19 of 1,260, 1.5% | under 5% |
+| How long is a match? | Half take under 57 seconds, none over 90 | 60 to 90 seconds: **only partly met** |
+
+**In plain words.** The arena is fair to both sides, and different styles can win. One of our own bots, Simmer, is
+only a first opponent: it nearly always loses.
+
+**Can an agent write a bot from the guide alone?** One did, at the first try. It won 87% of 54 matches, under slightly
+older rules. That is a single try, and it also shows that bots stronger than ours are easy to find.
+
+**What this cannot show:** whether a match is fun to watch or to play. The limits on bots stop mistakes, not bad intent:
+[only run bots that you have read](experiments/arena/README.md#what-keeps-a-bot-in-its-place-and-what-does-not).
+
+To repeat the reviewer's part: `node experiments/arena/tournament.mjs 10 --from 70001`.
+
+## 19. Wickwork: can the factory game be finished?
+
+**What.** In `games/factory` you dig, melt and join goods, and lay belts, until a lighthouse shines. It has nine goals.
+
+**What we did.** A script played whole games by the same taps and drags as a person, at three speeds. A fourth player,
+`messy`, first taps at random for two minutes. The author used seeds 101 to 120 and the reviewer seeds 70001 to 70012,
+none of them used for tuning.
+
+| Player | Author: finished | Reviewer: finished | Median time, author and reviewer | Longest |
+|---|---|---|---|---|
+| beginner | 20 of 20 | 12 of 12 | 21:24 and 21:57 | 33:18 |
+| average | 20 of 20 | 12 of 12 | 15:56 and 16:06 | 16:29 |
+| quick | 20 of 20 | 12 of 12 | 11:02 and 11:00 | 11:13 |
+| messy | 20 of 20 | 12 of 12 | 18:28 and 18:29 | 19:02 |
+
+Together 128 of 128 games were finished, so the true share is probably above 97%. No good was lost or doubled in any
+of them.
+
+**In plain words.** Every map we tried can be finished, and a bad start does not ruin a game.
+
+**Weak spots.** In two games of the beginner, wrong goods jammed the last machine, and the last goal took up to 16
+minutes. On an upright phone a tile is only about 26 pixels wide. A new game needs the page to be loaded again.
+
+**What this cannot show:** whether people find it clear or fun. The script plans belts better than most people.
+No person has finished the game yet.
+
+To repeat the reviewer's part: `node experiments/factory/games.mjs 12 --from 70001`.
+
 ## Not proven yet
 
 - That the browser version works on real phones, and that Pong plays well in Safari on
   a Mac.
-- That results match on Windows, or on GitHub's own Linux machines.
+- That whole matches end the same on Windows and Linux. The tests of the engine and of all games, some of which
+  compare end states with those of our Mac, do pass there.
 - That agents do better with Smolcade, in success or in tokens. The last two pilots point the
   other way on tokens. The [benchmark](benchmark/README.md) has not had a full run.
 - Whether sprites, the camera and other changes since that pilot help agents. It used an older engine.

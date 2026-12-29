@@ -121,12 +121,16 @@ Give the agent [GAMES.md](GAMES.md), a description of the game you want, and lea
 | Game | What it shows |
 |---|---|
 | [Smolony](games/smolony) | A strategy game with a computer opponent: pictures, a large map, a camera, several Lua files |
+| [Wickwork](games/factory) | A small factory: belts, machines and nine goals |
+| [Kettle Clash](games/arena) | Two scripts fight each other. [Write your own bot](games/arena/BOTS.md) in one file |
 | [Platformer](games/platformer) | Gravity, walls and enemies |
 | [Shooter](games/shooter) | Many objects that come and go |
 | [Pong](games/pong) | A computer opponent in one short file |
 | [Lawn](games/lawn) | The example from the manual |
 
 ![The rival town center burns in Smolony](docs/images/smolony-siege.jpg)
+
+![Kettle Clash, two kettles fighting, and Wickwork, a small factory with belts](docs/images/new-games.jpg)
 
 ![Platformer, Shooter, Pong and Lawn](docs/images/small-games.png)
 
