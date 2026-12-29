@@ -2,7 +2,7 @@
 --
 -- The files, each using only those before it: rules (all numbers), map (ground and ways),
 -- pictures and art (how they lie on the map), looks (entities), land (all that does not move), colony (goods and things), orders (and walking), work (gathering and
--- fighting), buildings (and the charter), shipments, rival (the computer opponent),
+-- fighting), buildings (and the charter), landings (the places at the fords), shipments, rival (the computer opponent),
 -- view (camera and small map), screen (taps and buttons), mapmaker, and here the match itself.
 --
 -- What changes during play is in `state`. Local tables only cache what follows from
@@ -12,10 +12,12 @@
 local Rules = require("rules")
 local Map = require("map")
 local Looks = require("looks")
+local Land = require("land")
 local Colony = require("colony")
 local Orders = require("orders")
 local Work = require("work")
 local Buildings = require("buildings")
+local Landings = require("landings")
 local Shipments = require("shipments")
 local Rival = require("rival")
 local View = require("view")
@@ -40,7 +42,7 @@ local run_shipments = Shipments.run_shipments
 local function new_side()
   local side = {
     stock = {}, earned = {}, spent = {}, points = 0, shipments = 0, arrivals = {},
-    next_alarm = 0, alarms = 0, buildings_lost = 0, upgrades = {}, town_damage = {}, repaired = 0, made = {}, brain = Rival.new_brain(),
+    next_alarm = 0, alarms = 0, buildings_lost = 0, upgrades = {}, town_damage = {}, repaired = 0, made = {}, held = 0, landing_gold = 0, landed = 0, brain = Rival.new_brain(),
   }
   for _, good in ipairs(GOODS) do
     side.stock[good], side.earned[good], side.spent[good] = START[good], START[good], 0
@@ -51,6 +53,7 @@ end
 local function new_match()
   state.tick, state.last_id = 0, 0
   Looks.clear_all()
+  Landings.clear()
   for id in pairs(thing_by_id) do thing_by_id[id] = nil end
   state.units, state.buildings, state.nodes, state.rocks = {}, {}, {}, {}
   state.sides = { new_side(), new_side() }
@@ -61,6 +64,7 @@ local function new_match()
   state.rival_awake = true -- tests turn this off to have the map to themselves
   forget_fields()
   Mapmaker.make_map()
+  Landings.start()
   for team = PLAYER, RIVAL do
     local town = town_of(team)
     local side = team == PLAYER and 1 or -1
@@ -173,6 +177,9 @@ local function run_match()
     local winner, why = who_is_ahead()
     return finish(winner, false, why)
   end
+  Landings.run()
+  Landings.draw()
+  Land.update()
   run_shipments(PLAYER)
   run_shipments(RIVAL)
   if state.tick >= state.mark_until and Screen.mark.visible then Screen.mark.visible = false end
@@ -181,11 +188,18 @@ local function run_match()
   if state.tick % 12 == 0 then View.draw_small_map() end
 end
 
+-- For tests that need open land where the river is.
+local function open_land()
+  state.river, state.landings = {}, {}
+  Landings.clear()
+  Map.read_state()
+end
+
 -- What tests and simulated players may use. A test cannot see local names.
 smolony = {
   UNITS = UNITS, BUILDINGS = BUILDINGS, CARDS = CARDS, add_unit = add_unit, add_building = add_building,
   add_points = add_points, population = population, can_place = can_place, thing = function(id) return thing_by_id[id] end, town_of = town_of, remove_node = Colony.remove_node,
-  TOWNSHIP = TOWNSHIP, advance = advance, train = Buildings.train, upgrade = Buildings.upgrade, price_of = Colony.price_of, points_needed = Shipments.points_needed, COVER = COVER, GIVE_UP = GIVE_UP, workers_of = workers_of,
+  TOWNSHIP = TOWNSHIP, advance = advance, train = Buildings.train, upgrade = Buildings.upgrade, price_of = Colony.price_of, points_needed = Shipments.points_needed, COVER = COVER, GIVE_UP = GIVE_UP, workers_of = workers_of, open_land = open_land, Map = Map, choose_landing = Landings.choose,
 }
 
 state.phase = "title"

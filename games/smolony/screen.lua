@@ -6,6 +6,7 @@ local Looks = require("looks")
 local Colony = require("colony")
 local Orders = require("orders")
 local Buildings = require("buildings")
+local Landings = require("landings")
 local Shipments = require("shipments")
 local Work = require("work")
 local View = require("view")
@@ -210,8 +211,23 @@ local function thing_at(x, y)
   return inside(4) or inside(0, true)
 end
 
+-- A tap on a landing place with nothing selected: shipped soldiers go ashore there from now on, or
+-- at home again.
+local function tap_landing(i, place)
+  if state.sides[PLAYER].land_at == i then
+    Landings.choose(PLAYER, nil)
+    say("Shipped soldiers land at home again.")
+  else
+    local ok, why = Landings.choose(PLAYER, i)
+    say(ok and "Shipped soldiers now land at the " .. place.name .. " landing, not at home. Tap it again to change it." or why)
+  end
+end
+
 local function tap_map(x, y)
   local thing, units = thing_at(x, y), selected_units()
+  local landing, place = Landings.at(x, y)
+  if thing then landing = nil end
+  if landing then x, y = place.x, place.y end
   local settlers = {}
   for _, unit in ipairs(units) do
     if unit.kind == "settler" then settlers[#settlers + 1] = unit end
@@ -269,6 +285,8 @@ local function tap_map(x, y)
     say("New units from here will go there.")
   elseif building then
     select_units({})
+  elseif landing then
+    tap_landing(landing, place)
   end
 end
 
@@ -480,6 +498,16 @@ local function menu()
         end,
       }
     end
+    -- Where soldiers go ashore. A tap goes on to the next place that is held.
+    local place = Landings.chosen_place(PLAYER)
+    local held = place or Landings.next_choice(PLAYER)
+    list[8] = {
+      title = place and "LAND " .. place.name:upper() or "LAND AT HOME", wide = true, icon = "icon_army", ready = held ~= nil,
+      note = held and "soldiers go ashore" or "to land elsewhere,", more = held and "here. Tap to change" or "hold a landing place",
+      run = function()
+        if held then Landings.choose(PLAYER, Landings.next_choice(PLAYER)) else say("Keep soldiers at a ford for 8 seconds to take its landing place.") end
+      end,
+    }
     list[10] = { title = "LATER", note = "", ready = true, run = function() state.choosing = nil end }
     return list
   end

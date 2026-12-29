@@ -183,6 +183,15 @@ for (const [word, title] of [["bush", "the first berry bush"], ["berries", "all 
   const early = played.reduce((sum, r) => sum + [...r.log.matchAll(new RegExp(`player: ${word} (\\d) (\\d+)`, "g"))].filter(([, team, t]) => Number(t) < (r.record.charter_at[team - 1] ?? Infinity)).length, 0);
   console.log(`${title} used up: median ${clock(middle(times))}, before the charter in ${share(early, played.length * 2)} colonies`);
 }
+// Landing places: how often they were taken, and whether who held more of them for longer won.
+const places = played.map((r) => [r, r.log.match(/player: landings (\d+) (\d+) (\d+) (\d+) (\d+) (\d+)/)?.slice(1).map(Number)]).filter(([, line]) => line);
+if (places.length) {
+  const uneven = places.filter(([, line]) => line[2] !== line[3]);
+  const sum = (i) => places.reduce((all, [, line]) => all + line[i], 0);
+  console.log(`landing places: taken ${middle(places.map(([, line]) => line[0]))} times in the median match, ${middle(places.map(([, line]) => line[1]))} of them from the other side; ` +
+    `who held more won ${share(uneven.filter(([r, line]) => (line[2] > line[3] ? 0 : 1) === winner(r)).length, uneven.length)}; ` +
+    `held by the player ${Math.round((100 * sum(2)) / (sum(2) + sum(3)))}% of the held time; soldiers shipped there: player ${sum(4)}, rival ${sum(5)} times`);
+}
 const ends = played.map((r) => r.ticks);
 console.log(
   `length: ${share(ends.filter((t) => t >= 36000 && t <= 54000).length, ends.length)} in 10 to 15 min, ` +

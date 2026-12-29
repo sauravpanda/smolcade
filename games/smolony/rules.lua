@@ -154,6 +154,15 @@ local CARDS = {
   { name = "4 CAVALRY", units = { "cavalry", "cavalry", "cavalry", "cavalry" }, first = 5 },
 }
 
+-- The river between the towns is `half` wide to each side of its middle. Nobody walks in it but at
+-- the two fords, which reach `ford` up and down from their middle. Within `free_x` and `free_y` of
+-- a ford nothing can stand, so that no building closes it.
+local RIVER = { half = 30, ford = 45, free_x = 110, free_y = 75, bend = 70 }
+-- There is a landing place in the middle of each ford. A side takes it once it has soldiers within
+-- `reach`, and the other side none, for `time` in a row, and keeps it until the other side takes it.
+-- It gives its owner one gold and one shipment point in `pace` ticks: 30 of each in a minute.
+local LANDING = { reach = 75, time = 8 * SECOND, pace = 2 * SECOND, names = { "north", "south" } }
+
 local TEAM_COLORS = { "#3b79f8", "#f04026" }
 
 -- The screen. The bars cover the land above BAR_TOP and below BAR.
@@ -173,5 +182,5 @@ return {
   BUILD_POINTS = BUILD_POINTS, FIGHT_POINTS = FIGHT_POINTS, FIRST_SHIPMENT = FIRST_SHIPMENT,
   NEXT_SHIPMENT = NEXT_SHIPMENT, SHIP_TIME = SHIP_TIME, CARDS = CARDS, TEAM_COLORS = TEAM_COLORS,
   BAR_TOP = BAR_TOP, BAR = BAR, BUTTON_W = BUTTON_W, BUTTON_H = BUTTON_H, BUTTON_Y = BUTTON_Y,
-  SMALL_MAP = SMALL_MAP,
+  SMALL_MAP = SMALL_MAP, RIVER = RIVER, LANDING = LANDING,
 }

@@ -12,6 +12,8 @@ This scene stays, to look at every picture and action in one place.
 
 ![A Province and the upgrades](shots/province.jpg)
 ![A siege gun and its escort](shots/siege.jpg)
+![The rival takes a landing place](shots/landing.jpg)
+![Soldiers go ashore at a landing place, at phone size](shots/landing_phone.jpg)
 
 More: [a ford on that map](shots/ford.jpg), [people](shots/people.jpg), [buildings and their stages](shots/buildings.jpg), [river](shots/river.jpg),
 [buttons](shots/buttons.jpg), [closest zoom on a sharp screen](shots/close.jpg),

@@ -3,6 +3,7 @@
 local Rules = require("rules")
 local Colony = require("colony")
 local Buildings = require("buildings")
+local Landings = require("landings")
 local random = math.random
 local CARDS, FIRST_SHIPMENT, NEXT_SHIPMENT, SHIP_TIME =
   Rules.CARDS, Rules.FIRST_SHIPMENT, Rules.NEXT_SHIPMENT, Rules.SHIP_TIME
@@ -61,8 +62,17 @@ local function run_shipments(team)
   table.remove(side.arrivals, 1)
   local card = CARDS[arrival.card]
   for good, amount in pairs(card.goods or {}) do earn(side, good, amount) end
-  for _, kind in ipairs(card.units or {}) do spawn(town_of(team), kind) end
-  tell(team, "Arrived from home: " .. card.name)
+  -- Soldiers go ashore at the landing place that was chosen. Settlers always come home.
+  local place = card.units and card.units[1] ~= "settler" and Landings.chosen_place(team)
+  for i, kind in ipairs(card.units or {}) do
+    if place then
+      Colony.add_unit(team, kind, place.x + (team == Rules.PLAYER and -8 or 8), place.y + (i - (#card.units + 1) / 2) * 14)
+    else
+      spawn(town_of(team), kind)
+    end
+  end
+  if place then side.landed = side.landed + 1 end
+  tell(team, place and "Arrived at the " .. place.name .. " landing: " .. card.name .. ". Tap here to look." or "Arrived from home: " .. card.name, place or nil)
   emit("arrive")
 end
 

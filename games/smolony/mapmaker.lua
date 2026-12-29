@@ -4,6 +4,7 @@ local Rules = require("rules")
 local Map = require("map")
 local Land = require("land")
 local Colony = require("colony")
+local LANDING, RIVER = Rules.LANDING, Rules.RIVER
 local cos, floor, pi, random, sin = math.cos, math.floor, math.pi, math.random, math.sin
 local BUILDINGS, NODES, PLAYER, RIVAL = Rules.BUILDINGS, Rules.NODES, Rules.PLAYER, Rules.RIVAL
 local COLS, ROWS, box_is_open = Map.COLS, Map.ROWS, Map.box_is_open
@@ -65,12 +66,26 @@ local function add_tree(box) add_node("wood", box, Rules.SINGLE_TREE).single = t
 
 local function add_rock(box) state.rocks[#state.rocks + 1] = add_box({ kind = "rock", rock = true }, box) end
 
+-- The river winds from the upper edge to the lower one, and is its own mirror image too. The
+-- fords are as far above the middle as below it.
+local function add_river()
+  local bend, wave, away = random(-RIVER.bend, RIVER.bend), random(-20, 20), random(190, 290)
+  local function middle(y) return Map.WIDTH / 2 + bend * sin(pi * (y - 500) / 500) + wave * sin(2 * pi * (y - 500) / 500) end
+  state.river, state.landings = {}, {}
+  for row = 1, ROWS do state.river[row] = middle((row - 0.5) * Map.CELL) end
+  for i, y in ipairs({ Map.HEIGHT / 2 - away, Map.HEIGHT / 2 + away }) do
+    state.landings[i] = { x = middle(y), y = y, name = LANDING.names[i], here = { 0, 0 }, progress = 0, taken = 0, changed = 0 }
+  end
+  Map.add_river()
+end
+
 local function draw_land()
   local roads, seed = {}, 1
   for _, node in ipairs(state.nodes) do seed = (seed * 31 + node.column * 128 + node.row) % 1000003 end
   local towns = { state.buildings[PLAYER], state.buildings[RIVAL] }
-  roads[1] = towns
-  for _, town in ipairs(towns) do
+  for i, town in ipairs(towns) do
+    -- No road from town to town: these two lead there, and looking for a way around the river is slow.
+    for _, ford in ipairs(state.landings) do roads[#roads + 1] = { town, { x = ford.x + (i == 1 and -60 or 60), y = ford.y } } end
     for _, kind in ipairs({ "gold", "wood", "food" }) do
       local node = nearest(state.nodes, town.x, town.y, function(other) return other.kind == kind and not other.single end)
       roads[#roads + 1] = { town, { x = node.x, y = node.y + 20 } }
@@ -80,13 +95,17 @@ local function draw_land()
   for _, list in ipairs({ state.nodes, state.rocks }) do
     for _, thing in ipairs(list) do things[#things + 1] = thing end
   end
+  local river = { { state.river[1], -40 } }
+  for row = 3, ROWS, 5 do river[#river + 1] = { state.river[row], (row - 0.5) * Map.CELL } end
+  river[#river + 1] = { state.river[ROWS], Map.HEIGHT + 40 }
   -- How the land looks comes from the map itself and not from `random`.
-  Land.start({ w = Map.WIDTH, h = Map.HEIGHT, below = 100, seed = seed, things = things, buildings = towns, roads = roads })
+  Land.start({ w = Map.WIDTH, h = Map.HEIGHT, below = 100, seed = seed, things = things, buildings = towns, roads = roads, river = river, fords = state.landings })
 end
 
 local function make_map()
   Land.clear()
   Map.clear_ground()
+  add_river()
   local town = box_at(random(13, 18), random(30, 66), BUILDINGS.town)
   local other = mirrored(town)
   add_building(PLAYER, "town", town.column, town.row, true)
