@@ -84,7 +84,7 @@ If neither holds, change the design before adding features.
 - Sprites and sound: neither game needs them to work, so they wait. Sprites would help
   most in the shooter, where you cannot see which way the player aims.
 
-## 5. Smolony, a real-time strategy game: new look and three of five deeper steps done
+## 5. Smolony, a real-time strategy game: new look and four of five deeper steps done
 
 `games/smolony` is a random map against one computer opponent, played by touch or mouse.
 The first version needed no change of the engine. It showed these gaps, worst first:
@@ -112,15 +112,16 @@ The deeper rules come in five steps:
 2. Done: a foundry, rangers and blockhouses, repairs, and a new ending: a siege, a last battle, and a
    limit of 20 minutes.
 3. Done: Province, siege guns and three upgrades. Soldiers alone now need long for a town center.
-4. A river with fords, and landing places to fight over.
-5. Packs of shipments to choose from.
+4. Done: a river with fords, and landing places to fight over.
+5. Being built: packs of shipments to choose from, and a different advantage for Harbour.
 
 Known weak spots:
 
-- A colony that falls far behind almost never comes back. Giving up after 12:00 may be one reason, not tested.
+- A colony that falls far behind comes back in 4% of matches. We wanted 15%. The rule for giving up is not the reason (tested).
+- The weakest simulated player wins only 25%, the lower limit. Step 5 should raise it.
 - Gunners beats Harbour about 6 times in 10. Two changes of numbers did not help, so Harbour probably needs a different
   advantage. Step 5 changes shipments, which are what Harbour is about, so decide it there.
-- No person has played these rules in a test. A few should, before step 4 is balanced.
+- No person has played these rules in a test. A few should.
 
 How the game was measured: [experiments/smolony](experiments/smolony/README.md).
 
@@ -152,7 +153,11 @@ Both needed no change of the engine. Results: [experiments 18 and 19](EXPERIMENT
 - Before it goes online: a try on a real phone.
 - Playable demo online, `cargo install smolcade`, public repository.
 
-## 7. Android and iOS apps: later
+## 7. Phone apps: the iPhone app is built, not uploaded
+
+[apps/ios](apps/ios/README.md) has all seven games and works without internet. Its tests pass in the simulator.
+Next: people play it on real iPhones, then TestFlight for friends. Kettle Clash still names keys in its help, also on a phone.
+Android: later.
 
 Out of scope for now: 3D, a visual editor and consoles.
 

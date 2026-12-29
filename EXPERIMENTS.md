@@ -576,6 +576,45 @@ two choices that should be equal, and whoever falls far behind still loses.
 in a test. To repeat the reviewer's part: `node experiments/smolony/matches.mjs 40 beginner average quick --from 82001`.
 More details: [experiments/smolony](experiments/smolony/README.md).
 
+## 21. Smolony with a river and landing places
+
+**Why it matters.** Until now the two armies could meet anywhere, and whoever fell behind had nowhere to win back ground. A river
+now runs between the towns. It has two fords, and at each a landing place that gives a small income to whoever took it last.
+Shipped soldiers can go ashore there. The computer opponent uses all of it at the same prices.
+
+**What we did.** The rules were tuned on seeds 1 to 120. Then the author played seeds 12001 to 12100 and the reviewer
+seeds 83001 to 83040, with each player. In the reviewer's part `beginner` won only 6 of 40, so the reviewer played 100 more
+matches with it, on seeds 84001 to 84100. All of them count. The rules were not changed after that.
+
+| Player | Author | Reviewer | Together (95% range) | Target |
+|---|---|---|---|---|
+| beginner | 29 of 100 | 6 of 40, then 26 of 100 | 61 of 240, 25% (20% to 31%) | 25 to 50%: **at the lower limit** |
+| average | 52 of 100 | 26 of 40 | 78 of 140, 56% (47% to 64%) | 50 to 70% |
+| quick | 75 of 100 | 28 of 40 | 103 of 140, 74% (66% to 80%) | 70 to 90% |
+
+Doing nothing lost all 40 matches.
+
+| Question | Author | Reviewer | Together (95% range) | Target |
+|---|---|---|---|---|
+| Took 10 to 15 minutes | 263 of 300 | 194 of 220 | 457 of 520, 88% (85% to 90%) | 75% |
+| Who held more landing places won | 203 of 300 | 154 of 220 | 357 of 520, 69% (65% to 72%) | 55 to 70% |
+| Militia beat Growers, picked at random | 29 of 64 | 25 of 58 | 54 of 122, 44% (36% to 53%) | 40 to 60% |
+| Won after falling under half the other's people | 8 of 141 | 1 of 108 | 9 of 249, 4% (2% to 7%) | 15%: **missed** |
+
+No match took more than 20 minutes. In the median match the landing places changed sides 10 times (7 with `beginner`).
+
+**Does giving up cause the missing comebacks?** No. The author played the same 180 tuning matches with the rule as it is, with a
+weaker one and with none at all. The same number was won each time, and nobody came back in any of them.
+
+**In plain words.** The river gives both sides something to fight over in nearly every match, and matches end in time. It did
+not bring many comebacks. The weakest player loses three matches in four, which is as hard as it should ever get. Fewer colonies
+reach a Province than before: 63% in the reviewer's first 120 matches, 84% in step 3.
+
+**What this cannot show:** whether two landing places are fun or too much to watch. Holding more of them does not have to be the reason
+for a win, because a stronger army also holds more. No person has played these rules in a test. To repeat the reviewer's part:
+`node experiments/smolony/matches.mjs 40 beginner average quick --from 83001`, then `100 beginner --from 84001`.
+More details: [experiments/smolony](experiments/smolony/README.md).
+
 ## Not proven yet
 
 - That the browser version works on real phones, and that Pong plays well in Safari on
