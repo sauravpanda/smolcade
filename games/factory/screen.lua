@@ -310,6 +310,7 @@ function Screen.words(title, ...)
   panel.visible = title ~= nil
   show(big, title or "")
   for i, e in ipairs(lines) do
+    e.y = #rows > 3 and 144 + i * 25 or 148 + i * 36 -- a few lines fill the panel too
     show(e, rows[i] or "", i == #rows and GOOD or LIGHT)
   end
 end
