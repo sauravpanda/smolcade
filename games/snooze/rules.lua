@@ -45,19 +45,19 @@ R.TOY = {
     },
   },
   sock = {
-    name = "Static sock", cost = 60, about = "Sparks jump on, further among the cold.",
+    name = "Static sock", cost = 50, about = "Sparks jump on, further among the cold.",
     base = { range = 84, every = 62, damage = 11, jumps = 3, reach = 62 },
     paths = {
-      { name = "Long wool", about = "many more jumps", { cost = 75, jumps = 6, damage = 20 }, { cost = 170, jumps = 11, damage = 40, reach = 74 } },
-      { name = "Big zap", about = "strong, and it stuns", { cost = 75, damage = 44, jumps = 2, stun = 24 }, { cost = 170, damage = 125, jumps = 3, stun = 40 } },
+      { name = "Long wool", about = "many more jumps", { cost = 60, jumps = 6, damage = 20 }, { cost = 125, jumps = 11, damage = 48, reach = 74 } },
+      { name = "Big zap", about = "strong, and it stuns", { cost = 60, damage = 44, jumps = 2, stun = 24 }, { cost = 125, damage = 125, jumps = 5, stun = 40 } },
     },
   },
   fan = {
-    name = "Fan", cost = 60, about = "Blows them back the way they came.",
-    base = { range = 80, every = 125, push = 42, most = 7, damage = 5 },
+    name = "Fan", cost = 45, about = "Blows them back the way they came.",
+    base = { range = 80, every = 125, push = 48, most = 7, damage = 5 },
     paths = {
-      { name = "Gale", about = "blows more of them further", { cost = 65, push = 50, most = 11, damage = 13 }, { cost = 150, push = 58, most = 16, damage = 34, range = 96 } },
-      { name = "Fresh air", about = "toys beside it work faster", { cost = 65, hurry = 0.7 }, { cost = 150, hurry = 1.4, push = 50 } },
+      { name = "Gale", about = "blows more of them further", { cost = 50, push = 50, most = 11, damage = 13 }, { cost = 110, push = 72, most = 16, damage = 44, range = 96 } },
+      { name = "Fresh air", about = "toys beside it work faster", { cost = 50, hurry = 0.7 }, { cost = 110, hurry = 1.4, push = 50 } },
     },
   },
   box = {
@@ -69,11 +69,11 @@ R.TOY = {
     },
   },
   jack = {
-    name = "Jack-in-the-box", cost = 80, about = "Throws a heavy ball. Not at what flies.",
+    name = "Jack-in-the-box", cost = 65, about = "Throws a heavy ball. Not at what flies.",
     base = { range = 112, every = 120, damage = 26, blast = 42, ground = true },
     paths = {
-      { name = "Big bang", about = "a much wider bang", { cost = 95, damage = 60, blast = 56 }, { cost = 210, damage = 155, blast = 76 } },
-      { name = "Hard punch", about = "hits the strongest, through shells", { cost = 95, damage = 120, blast = 16, pierce = true, strongest = true }, { cost = 210, damage = 380, blast = 16, pierce = true, strongest = true, every = 105 } },
+      { name = "Big bang", about = "a much wider bang", { cost = 70, damage = 60, blast = 56 }, { cost = 145, damage = 155, blast = 76 } },
+      { name = "Hard punch", about = "hits the strongest, through shells", { cost = 70, damage = 120, blast = 16, pierce = true, strongest = true }, { cost = 145, damage = 380, blast = 16, pierce = true, strongest = true, every = 105 } },
     },
   },
 }
@@ -111,7 +111,7 @@ R.NOISE = {
   mug = { name = "Mug", hp = 26, speed = 0.66, size = 13, wakes = 1, heals = 0.02 },
   rooster = { name = "THE ROOSTER", hp = 200, speed = 0.5, size = 22, wakes = 6, boss = true },
   vacuum = { name = "THE VACUUM", hp = 200, speed = 0.46, size = 24, wakes = 10, boss = true, shell = 4, steady = true },
-  alarm = { name = "THE BIG ALARM", hp = 580, speed = 0.4, size = 28, wakes = 20, boss = true, shell = 2 },
+  alarm = { name = "THE BIG ALARM", hp = 560, speed = 0.4, size = 28, wakes = 20, boss = true, shell = 2 },
 }
 R.HINT = {
   drip = "Drips. Many, and simple.", tick = "Ticks. They run: slow them.",
@@ -130,7 +130,7 @@ R.SPREAD = 9 -- how far a noise walks from the middle of its way
 
 R.WAVES = 20
 R.PERIOD, R.FIRST_PERIOD, R.BOSS_PERIOD = 36 * 60, 24 * 60, 46 * 60
-function R.hp(wave) return (1 + 0.33 * (wave - 1)) * 1.133 ^ (wave - 1) end
+function R.hp(wave) return (1 + 0.5 * (wave - 1)) * 1.133 ^ (wave - 1) end
 function R.crowd(wave) return 1 + 0.05 * (math.min(wave, 24) - 1) end -- more of them, and each a little weaker
 -- A wave comes in a bunch, not in a long line. In a long line, a toy beside a straight way is busy nearly as
 -- long as one between two lanes of a maze.

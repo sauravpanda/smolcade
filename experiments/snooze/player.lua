@@ -40,7 +40,7 @@ for _, wall in ipairs(WALLS[BED]) do
 end
 
 local SHARE = level == "weak" and { jar = 5, globe = 1, sock = 1, fan = 1, box = 1, jack = 1 }
-  or { jar = 12, globe = 2, sock = 3, fan = 1, box = 1.6, jack = 3 }
+  or { jar = 12, globe = 2, sock = 1.5, fan = 1, box = 1.6, jack = 2.5 }
 if want.only then for kind in pairs(SHARE) do if kind ~= want.only then SHARE[kind] = nil end end end
 if want.without then SHARE[want.without] = nil end
 
@@ -54,7 +54,7 @@ for i, kind in ipairs(R.TOYS) do NUMBER[kind] = i end
 local function next_kind(now)
   local count, all = {}, 0
   for _, toy in pairs(now.toys) do count[toy.kind] = (count[toy.kind] or 0) + 1 all = all + 1 end
-  local first = level == "good" and ({ "jar", "jar", "sock", "jar", "jar", "globe", "jar", "jack" })[all + 1]
+  local first = level == "good" and ({ "jar", "jar", "jar", "jar", "globe", "sock", "jar", "jack" })[all + 1]
   if all < (level == "weak" and 3 or level == "average" and 5 or 0) then first = "jar" end
   if first and SHARE[first] then return first, all end
   local best, most
