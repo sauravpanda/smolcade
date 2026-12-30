@@ -105,6 +105,8 @@ export const SITE_GAMES = {
       { tick: 17140, alt: "The pudding dives onto a leftover high over a green meadow, for a second helping" },
       { tick: 18600, alt: "The pudding and a leftover ride a tea trolley through a desert of toast" },
       { tick: 21240, alt: "A cherry on top: the pudding sits on a tall ice cream sundae at night" },
+    ],
+  },
   underknock: {
     color: "#f2a65e",
     line: "Three knocks last night. From below.",

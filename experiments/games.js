@@ -45,7 +45,6 @@ export const GAMES = [
   // The first tap picks a pack and starts the match.
   ...make("Smolony by touch", "games/smolony", 20, 12000, tapOrDrag)
     .map((game) => ({ ...game, steps: [["@320,180", 5], ["none", 5], ...game.steps] })),
-  ...make("Smolony by touch", "games/smolony", 20, 12000, tapOrDrag),
   ...make("Underknock by keys and touch", "games/underknock", 20, 6000, digging),
 ];
 
