@@ -82,6 +82,23 @@ export const GAMES = {
     pad: [],
     actions: [],
   },
+  snooze: {
+    title: "Five More Minutes",
+    about: "Set toys on the bed so that no morning noise wakes you. Toys are walls too, and a snooze turns back time.",
+    picture: "snooze.jpg",
+    hold: "either",
+    controls: [
+      ["Set down a toy", "Click a toy below, then a patch of the quilt", "Tap a toy below, then a patch of the quilt"],
+      ["Aim first", "Press on the quilt, slide, and let go", "Hold a finger on the quilt, slide, and let go"],
+      ["Improve or sell a toy", "Click the toy, then a button", "Tap the toy, then a button"],
+      ["Turn back half a minute", "SNOOZE button", "SNOOZE button"],
+      ["Next wave now, for a bonus", "NEXT button, or Z or Space", "NEXT button"],
+      ["Faster", "Arrow button, or X", "Arrow button"],
+      ["Other beds", "Button at the top right", "Button at the top right"],
+    ],
+    pad: [],
+    actions: [],
+  },
   arena: {
     title: "Kettle Clash",
     about: "Two kettles fight, each driven by a small script. Pick two and watch, or take a side yourself.",

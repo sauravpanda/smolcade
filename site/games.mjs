@@ -36,6 +36,17 @@ export const SITE_GAMES = {
       { tick: 36120, alt: "Red soldiers attack the blue town, and blue soldiers defend it" },
     ],
   },
+  snooze: {
+    color: "#c6b2ff",
+    line: "It is 5:20 in the morning. Everything wants you awake. You want five more minutes.",
+    about:
+      "A tower defense game on a patchwork quilt. Toys keep the noises of the morning from your pillow, and they are walls too: build a maze. If a wave goes wrong, hit snooze. Time runs back half a minute, and the toys of your first try fight on as ghosts.",
+    length: "About 13 minutes for a night, and as long as you like in endless mode",
+    painted: true,
+    focus: 0.35,
+    play: { player: "experiments/snooze/player.lua", skill: "good", seed: 5 },
+    shots: [],
+  },
   arena: {
     color: "#ff9f66",
     line: "Two kettles, one kitchen table. Win by hand, or write the script that wins for you.",
