@@ -22,14 +22,16 @@
 <link rel="stylesheet" href="/static/pages-d52fc520db/play.css">
 <script type="module" src="/static/pages-d52fc520db/play.js"></script>
 </head>
-<body class="play" style="--ground: #7fdcf7">
+<body class="play hold-sideways" style="--ground: #7fdcf7">
 <nav id="back"><a href="/games/pong">Back to Pong</a><button type="button" id="full" hidden>Full screen</button></nav>
 <main id="stage"><h1 class="hidden">Pong</h1><canvas id="screen" width="0" height="0" role="img" aria-label="Pong"></canvas></main>
+<p id="turn">Turn your phone sideways for a larger game.</p>
 <div id="pad" role="group" aria-label="Direction buttons" hidden></div>
 <div id="actions" role="group" aria-label="Action buttons" hidden></div>
 <div id="loading">
   <div class="inside">
     <svg class="letters" viewBox="0 0 19 5" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h3v1h-3zM0 1h1v1h-1zM3 1h1v1h-1zM0 2h3v1h-3zM0 3h1v1h-1zM0 4h1v1h-1zM6 0h2v1h-2zM5 1h1v1h-1zM8 1h1v1h-1zM5 2h1v1h-1zM8 2h1v1h-1zM5 3h1v1h-1zM8 3h1v1h-1zM6 4h2v1h-2zM10 0h1v1h-1zM13 0h1v1h-1zM10 1h2v1h-2zM13 1h1v1h-1zM10 2h1v1h-1zM12 2h2v1h-2zM10 3h1v1h-1zM13 3h1v1h-1zM10 4h1v1h-1zM13 4h1v1h-1zM16 0h3v1h-3zM15 1h1v1h-1zM15 2h1v1h-1zM17 2h2v1h-2zM15 3h1v1h-1zM18 3h1v1h-1zM16 4h3v1h-3z"/></svg>
+    <p class="turn">This game is best with your phone held sideways.</p>
     <progress id="progress" max="1" value="0" aria-label="Loading"></progress>
     <p id="status" role="status">Loading</p>
     <button type="button" id="go" hidden>Start</button>

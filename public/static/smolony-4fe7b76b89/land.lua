@@ -530,6 +530,9 @@ function L.on_road(x1, y1, x2, y2)
   return false
 end
 
+-- Puts one more flat picture on the land, that goes away with it.
+function L.lay(sprite, x, y, more) return keep(lay(sprite, x, y, more)) end
+
 -- For tests: how many pictures there are.
 function L.count() local n = 0 for _ in pairs(pictures) do n = n + 1 end return n end
 return L

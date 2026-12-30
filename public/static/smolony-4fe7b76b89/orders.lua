@@ -58,10 +58,12 @@ local function keep_together()
     if unit.group and (unit.order == "march" or unit.order == "attack") then
       local to = unit.order == "attack" and thing_by_id[unit.target]
       local x, y = to and to.x or unit.to_x, to and to.y or unit.to_y
-      if x and (not unit.foe or unit.foe == unit.target) then
+      -- A siege gun that shoots already is in its place, and nobody waits for it.
+      local shoots = to and UNITS[unit.kind].siege and Colony.reach_to(unit, to) <= UNITS[unit.kind].range
+      if x and not shoots and (not unit.foe or unit.foe == unit.target) then
         local group = groups[unit.group] or { first = math.huge }
         groups[unit.group] = group
-        group[#group + 1] = { unit = unit, left = sqrt((unit.x - x) ^ 2 + (unit.y - y) ^ 2) }
+        group[#group + 1] = { unit = unit, left = Map.way(unit.x, unit.y, x, y) }
         group.first = min(group.first, group[#group].left)
       end
     end

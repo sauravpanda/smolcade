@@ -9,7 +9,7 @@ local BUILDINGS, CARDS, CHARTERS, FIGHT_POINTS, GOODS, LANDING_PEOPLE =
   Rules.BUILDINGS, Rules.CARDS, Rules.CHARTERS, Rules.FIGHT_POINTS, Rules.GOODS, Rules.LANDING_PEOPLE
 local MOST_PEOPLE, PLAYER, RIVAL, SECOND, TOWN_LASTS, UNITS =
   Rules.MOST_PEOPLE, Rules.PLAYER, Rules.RIVAL, Rules.SECOND, Rules.TOWN_LASTS, Rules.UNITS
-local REPAIR = Rules.REPAIR
+local REPAIR, UPGRADES = Rules.REPAIR, Rules.UPGRADES
 local CELL, OPEN, SOLID, cell_center, open_cell_near =
   Map.CELL, Map.OPEN, Map.SOLID, Map.cell_center, Map.open_cell_near
 local set_ground, thing_by_id = Map.set_ground, Map.thing_by_id
@@ -47,10 +47,36 @@ local function count_made(team, kind)
   made[kind] = (made[kind] or 0) + 1
 end
 
--- What the charter multiplies: "gathering" or "health".
+-- What the two charters and the upgrades of a colony multiply, such as "gathering", "health" or
+-- the "powder" of its muskets.
 local function bonus(team, what)
-  local charter = CHARTERS[state.sides[team].charter]
-  return charter and charter[what] or 1
+  local side = state.sides[team]
+  local charter, province = CHARTERS[side.charter], CHARTERS[side.province]
+  local share = (charter and charter[what] or 1) * (province and province[what] or 1)
+  for kind in pairs(side.upgrades) do share = share * (UPGRADES[kind][what] or 1) end
+  return share
+end
+
+-- What a unit costs this colony, and how long it takes. Gunners pay less for siege guns.
+local function price_of(team, kind)
+  local rule = UNITS[kind]
+  local share = rule.siege and bonus(team, "guns") or 1
+  if share == 1 then return rule.cost, rule.time end
+  local cost = {}
+  for good, amount in pairs(rule.cost) do cost[good] = floor(amount * share) end
+  return cost, floor(rule.time * share)
+end
+
+-- A siege gun counts as two. An upgrade in the queue of a foundry is nobody.
+local function heads(kind)
+  return UNITS[kind] and (UNITS[kind].people or 1) or 0
+end
+
+-- How much room the people on a card need.
+local function heads_of(card)
+  local count = 0
+  for _, kind in ipairs(card.units or {}) do count = count + heads(kind) end
+  return count
 end
 
 local function full_health(team, kind)
@@ -65,16 +91,16 @@ end
 local function population(team)
   local people, room = 0, 0
   for _, unit in ipairs(state.units) do
-    if unit.team == team then people = people + 1 end
+    if unit.team == team then people = people + heads(unit.kind) end
   end
   for _, building in ipairs(state.buildings) do
     if building.team == team then
-      people = people + #building.queue
+      for _, kind in ipairs(building.queue) do people = people + heads(kind) end
       if building.done then room = room + BUILDINGS[building.kind].houses end
     end
   end
   for _, arrival in ipairs(state.sides[team].arrivals) do
-    people = people + #(CARDS[arrival.card].units or {})
+    if not arrival.instead then people = people + heads_of(CARDS[arrival.card]) end
   end
   return people, min(most_people(team), room)
 end
@@ -167,11 +193,12 @@ local function reach_to(unit, thing)
   return sqrt((unit.x - x) ^ 2 + (unit.y - y) ^ 2), x, y
 end
 
-local function nearest(list, x, y, accept)
+-- `measure` says how far it is, if not in a straight line.
+local function nearest(list, x, y, accept, measure)
   local best, best_distance
   for _, thing in ipairs(list) do
     if accept(thing) then
-      local distance = (thing.x - x) ^ 2 + (thing.y - y) ^ 2
+      local distance = measure and measure(x, y, thing.x, thing.y) or (thing.x - x) ^ 2 + (thing.y - y) ^ 2
       if not best or distance < best_distance then best, best_distance = thing, distance end
     end
   end
@@ -215,15 +242,18 @@ end
 -- A town center can lose no more than its health in TOWN_LASTS.full seconds, and what it has when
 -- an attack begins no faster than in TOWN_LASTS.least. An attack is over after TOWN_LASTS.quiet
 -- without a hit. No more than three seconds' worth is lost at once, and `strain` is how much of
--- these three is used up.
-local function spare_town(town, damage)
+-- these three is used up. `scratches` is the same for the part that soldiers can do.
+local function spare_town(town, damage, soldier)
   local quiet = state.tick - (town.struck or -TOWN_LASTS.quiet)
   if quiet >= TOWN_LASTS.quiet then
     town.gives = min(BUILDINGS.town.health / TOWN_LASTS.full, town.health / TOWN_LASTS.least)
   end
+  local most = town.gives * (state.tick < Rules.LAST_BATTLE and Rules.WALLS.most or Rules.WALLS.last)
   local strain = max(0, (town.strain or 0) - quiet * town.gives / SECOND)
+  local scratches = max(0, (town.scratches or 0) - quiet * most / SECOND)
   damage = min(damage, 3 * town.gives - strain)
-  town.strain, town.struck = strain + damage, state.tick
+  if soldier then damage = min(damage, 3 * most - scratches) end
+  town.strain, town.scratches, town.struck = strain + damage, scratches + (soldier and damage or 0), state.tick
   return damage
 end
 
@@ -232,8 +262,9 @@ end
 local function hurt(thing, damage, sender)
   if thing.health <= 0 or thing.covered then return end
   if thing.kind == "town" then
-    damage = spare_town(thing, damage)
-    state.sides[thing.team].town_hit = state.tick -- for whoever measures
+    damage = spare_town(thing, damage, not UNITS[sender.kind].siege)
+    local side, by = state.sides[thing.team], sender.kind -- for whoever measures
+    side.town_hit, side.town_damage[by] = state.tick, (side.town_damage[by] or 0) + damage
   end
   thing.health = max(0, thing.health - damage)
   local rule = thing.columns and BUILDINGS[thing.kind] or UNITS[thing.kind]
@@ -260,6 +291,7 @@ local function hurt(thing, damage, sender)
     for team = PLAYER, RIVAL do add_points(team, floor(worth(rule.cost or {}) * FIGHT_POINTS)) end
     emit(thing.columns and "destroy" or "kill")
   elseif not thing.columns and not thing.foe and thing.kind ~= "settler" and thing.order ~= "retreat"
+    and not rule.siege
     and not sender.columns then
     thing.foe = sender.id
   end
@@ -314,7 +346,7 @@ local function remove_node(node)
 end
 
 return {
-  can_pay = can_pay, pay = pay, earn = earn, worth = worth, bonus = bonus,
+  price_of = price_of, heads = heads, heads_of = heads_of, can_pay = can_pay, pay = pay, earn = earn, worth = worth, bonus = bonus,
   most_people = most_people, population = population, town_of = town_of, say = say, tell = tell,
   add_unit = add_unit, box_at = box_at, add_box = add_box, add_node = add_node,
   add_building = add_building, distance_between = distance_between, reach_to = reach_to, nearest = nearest,

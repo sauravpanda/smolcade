@@ -1,5 +1,7 @@
 -- The ground, and the ways over it.
 
+local Rules = require("rules")
+local RIVER = Rules.RIVER
 local abs, floor, max, min, sqrt = math.abs, math.floor, math.max, math.min, math.sqrt
 
 -- The map is a grid of cells with a solid border. A cell is one number, so that
@@ -14,6 +16,7 @@ local LEFT_EDGE, RIGHT_EDGE = 4, WIDTH - 4
 local TOP_EDGE, BOTTOM_EDGE = 4, HEIGHT - 4
 
 local ground = {}        -- OPEN or SOLID for each cell
+local kept_free = {}     -- cells at the fords, where people walk but nothing can stand
 local map_version = 0    -- goes up when `ground` changes, so that old paths are redone
 
 local function cell_of(column, row) return row * STRIDE + column + 1 end
@@ -31,7 +34,7 @@ local function clear_ground()
   for cell = 1, CELLS do
     local column, row = (cell - 1) % STRIDE, (cell - 1) // STRIDE
     local inside = column >= 1 and column <= COLS and row >= 1 and row <= ROWS
-    ground[cell] = inside and OPEN or SOLID
+    ground[cell], kept_free[cell] = inside and OPEN or SOLID, nil
   end
   map_version = map_version + 1
 end
@@ -52,10 +55,48 @@ local function box_is_open(box, margin)
     or box.row + box.rows - 1 > ROWS then return false end
   for row = max(1, box.row - margin), min(ROWS, box.row + box.rows - 1 + margin) do
     for column = max(1, box.column - margin), min(COLS, box.column + box.columns - 1 + margin) do
-      if ground[cell_of(column, row)] ~= OPEN then return false end
+      local cell = cell_of(column, row)
+      if ground[cell] ~= OPEN or kept_free[cell] then return false end
     end
   end
   return true
+end
+
+-- The river. `state.river` has its middle for each row, and `state.landings` are in its fords.
+local function add_river()
+  for row, middle in ipairs(state.river) do
+    local y, ford = (row - 0.5) * CELL, nil
+    for _, place in ipairs(state.landings) do
+      if abs(place.y - y) < RIVER.free_y then ford = place end
+    end
+    for column = 1, COLS do
+      local x, cell = (column - 0.5) * CELL, cell_of(column, row)
+      if ford and abs(x - ford.x) < RIVER.free_x then kept_free[cell] = true end
+      if abs(x - middle) < RIVER.half and not (ford and abs(ford.y - y) < RIVER.ford) then ground[cell] = SOLID end
+    end
+  end
+  map_version = map_version + 1
+end
+
+-- About how far it is to walk from one position to another: straight, or by way of a ford if the
+-- river is between them.
+local function way(x, y, to_x, to_y)
+  local straight = sqrt((x - to_x) ^ 2 + (y - to_y) ^ 2)
+  local here, there = state.river[max(1, min(ROWS, y // CELL + 1))], state.river[max(1, min(ROWS, to_y // CELL + 1))]
+  if not here or (x < here) == (to_x < there) then return straight end
+  local best
+  for _, ford in ipairs(state.landings) do
+    -- Who is as far up or down as the ford can cross without going to its middle.
+    local cross = max(ford.y - RIVER.ford, min(ford.y + RIVER.ford, (y + to_y) / 2))
+    local long = sqrt((x - ford.x) ^ 2 + (y - cross) ^ 2) + sqrt((to_x - ford.x) ^ 2 + (to_y - cross) ^ 2)
+    if not best or long < best then best = long end
+  end
+  return best or straight
+end
+
+-- Is the way round so much longer that nobody would go there for a fight?
+local function is_across(x, y, to_x, to_y)
+  return way(x, y, to_x, to_y) > 1.5 * sqrt((x - to_x) ^ 2 + (y - to_y) ^ 2) + 40
 end
 
 -- The open cells that touch a box.
@@ -192,6 +233,7 @@ local function has_field(goal) return field_by_goal[goal] ~= nil end
 -- a copy of `state`, but not of what this file keeps.
 local function read_state()
   clear_ground()
+  add_river()
   for id in pairs(thing_by_id) do thing_by_id[id] = nil end
   for _, list in ipairs({ state.units, state.buildings, state.nodes, state.rocks }) do
     for _, thing in ipairs(list) do
@@ -208,5 +250,5 @@ return {
   clear_ground = clear_ground, set_ground = set_ground, box_is_open = box_is_open,
   open_cell_near = open_cell_near, thing_by_id = thing_by_id, field_to = field_to, HALF = HALF,
   clear_line = clear_line, allow_floods = allow_floods, forget_fields = forget_fields,
-  has_field = has_field, read_state = read_state,
+  has_field = has_field, add_river = add_river, way = way, is_across = is_across, read_state = read_state,
 }

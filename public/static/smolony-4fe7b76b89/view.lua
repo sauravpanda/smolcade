@@ -2,6 +2,7 @@
 
 local Rules = require("rules")
 local Map = require("map")
+local RIVER = Rules.RIVER
 local abs, max, min = math.abs, math.max, math.min
 local BAR, BAR_TOP, PLAYER, SMALL_MAP, TEAM_COLORS = Rules.BAR, Rules.BAR_TOP, Rules.PLAYER, Rules.SMALL_MAP, Rules.TEAM_COLORS
 local WIDTH, HEIGHT = Map.WIDTH, Map.HEIGHT
@@ -65,7 +66,7 @@ end
 
 local LAYER = 2010       -- above the bars
 local SCALE = SMALL_MAP.w / WIDTH
-local COLORS = { wood = "#2f4d20", food = "#c2486b", gold = "#f5cf45" }
+local COLORS = { wood = "#2f4d20", food = "#c2486b", gold = "#f5cf45", water = "#2f7f9e", ford = "#8cb9ae", nobody = "#efe6cf" }
 
 local function part(name, more)
   more.fixed, more.layer = true, more.layer or LAYER
@@ -104,6 +105,18 @@ local function draw_small_map()
     end
     e.x, e.y, e.w, e.h = SMALL_MAP.x + x * SCALE - w / 2, SMALL_MAP.y + y * SCALE - h / 2, w, h
     e.color, e.layer, e.visible = color, layer, true
+  end
+  -- The river in pieces of 5 rows, lighter at the fords, and the landing places in their owner's color.
+  for row = 3, #state.river, 5 do
+    local y, ford = (row - 0.5) * Map.CELL, false
+    for _, place in ipairs(state.landings) do ford = ford or abs(place.y - y) < RIVER.ford end
+    dot(state.river[row], y, 2 * RIVER.half * SCALE + 0.5, 5 * Map.CELL * SCALE + 0.3, ford and COLORS.ford or COLORS.water, LAYER + 1)
+  end
+  for _, place in ipairs(state.landings) do
+    -- It blinks while somebody takes it.
+    local color = place.by and state.tick % 24 < 12 and TEAM_COLORS[place.by] or TEAM_COLORS[place.owner] or COLORS.nobody
+    dot(place.x, place.y, 9, 7, "#1a120b", LAYER + 2)
+    dot(place.x, place.y, 7, 5, color, LAYER + 2.5)
   end
   for _, node in ipairs(state.nodes) do if not node.single then dot(node.x, node.y, 2, 2, COLORS[node.kind], LAYER + 1) end end
   for _, building in ipairs(state.buildings) do

@@ -2,7 +2,7 @@
 --
 -- The files, each using only those before it: rules (all numbers), map (ground and ways),
 -- pictures and art (how they lie on the map), looks (entities), land (all that does not move), colony (goods and things), orders (and walking), work (gathering and
--- fighting), buildings (and the charter), shipments, rival (the computer opponent),
+-- fighting), buildings (and the charter), landings (the places at the fords), shipments, rival (the computer opponent),
 -- view (camera and small map), screen (taps and buttons), mapmaker, and here the match itself.
 --
 -- What changes during play is in `state`. Local tables only cache what follows from
@@ -12,10 +12,12 @@
 local Rules = require("rules")
 local Map = require("map")
 local Looks = require("looks")
+local Land = require("land")
 local Colony = require("colony")
 local Orders = require("orders")
 local Work = require("work")
 local Buildings = require("buildings")
+local Landings = require("landings")
 local Shipments = require("shipments")
 local Rival = require("rival")
 local View = require("view")
@@ -37,10 +39,12 @@ local act = Work.act
 local advance, can_place, run_building = Buildings.advance, Buildings.can_place, Buildings.run_building
 local run_shipments = Shipments.run_shipments
 
-local function new_side()
+-- `pack` is the pack of shipments it picked.
+local function new_side(pack)
   local side = {
     stock = {}, earned = {}, spent = {}, points = 0, shipments = 0, arrivals = {},
-    next_alarm = 0, alarms = 0, buildings_lost = 0, repaired = 0, made = {}, brain = Rival.new_brain(),
+    pack = pack, used = {}, taken = 0, shipped = {},
+    next_alarm = 0, alarms = 0, buildings_lost = 0, upgrades = {}, town_damage = {}, repaired = 0, made = {}, held = 0, landing_gold = 0, landed = 0, brain = Rival.new_brain(),
   }
   for _, good in ipairs(GOODS) do
     side.stock[good], side.earned[good], side.spent[good] = START[good], START[good], 0
@@ -48,12 +52,14 @@ local function new_side()
   return side
 end
 
-local function new_match()
+-- `pack` is what the player picked. The rival picks at random.
+local function new_match(pack)
   state.tick, state.last_id = 0, 0
   Looks.clear_all()
+  Landings.clear()
   for id in pairs(thing_by_id) do thing_by_id[id] = nil end
   state.units, state.buildings, state.nodes, state.rocks = {}, {}, {}, {}
-  state.sides = { new_side(), new_side() }
+  state.sides = { new_side(pack), new_side(Rules.PACK_ORDER[random(#Rules.PACK_ORDER)]) }
   state.selected, state.building, state.placing, state.choosing, state.boxing, state.page = {}, nil, nil, nil, nil, "train"
   state.message, state.message_until, state.mark_until = "", 0, 0
   state.message_place, state.last_tap = nil, nil
@@ -61,6 +67,7 @@ local function new_match()
   state.rival_awake = true -- tests turn this off to have the map to themselves
   forget_fields()
   Mapmaker.make_map()
+  Landings.start()
   for team = PLAYER, RIVAL do
     local town = town_of(team)
     local side = team == PLAYER and 1 or -1
@@ -82,7 +89,7 @@ local function who_gives_up()
   for _, rule in ipairs(GIVE_UP) do if state.tick >= rule.from then share = rule.share end end
   if not share then return end
   local people = { 0, 0 }
-  for _, unit in ipairs(state.units) do people[unit.team] = people[unit.team] + 1 end
+  for _, unit in ipairs(state.units) do people[unit.team] = people[unit.team] + Colony.heads(unit.kind) end
   local few = people[PLAYER] < people[RIVAL] and PLAYER or RIVAL
   local needs = math.ceil(people[3 - few] * share)
   if people[few] >= needs then state.hopeless = nil return end
@@ -111,18 +118,19 @@ local function finish(winner, gave_up, time_up)
   clear_old_shots(true) -- the engine would keep moving them
   Screen.draw() -- without the countdown
   local time = Screen.clock()
+  local again, had = "Pick a pack to play again:", "You had the " .. Rules.PACKS[state.sides[PLAYER].pack].name .. " pack, and the rival " .. Rules.PACKS[state.sides[RIVAL].pack].name .. "."
   emit(winner == PLAYER and "win" or "lose")
   if gave_up then emit("give up") end
   if time_up then
     emit("time up")
     local won = winner == PLAYER
     return Screen.show_words(won and "VICTORY" or "DEFEAT", "Time is up after " .. time .. ", and "
-      .. (won and "your " or "the rival's ") .. time_up .. ".", "Tap to play again.")
+      .. (won and "your " or "the rival's ") .. time_up .. ".", again, had)
   end
   if winner == PLAYER then
-    Screen.show_words("VICTORY", (gave_up and "The rival gave up after " or "The rival town center fell after ") .. time .. ".", "Tap to play again.")
+    Screen.show_words("VICTORY", (gave_up and "The rival gave up after " or "The rival town center fell after ") .. time .. ".", again, had)
   else
-    Screen.show_words("DEFEAT", (gave_up and "Your colony had too few people left and gave up after " or "Your town center fell after ") .. time .. ".", "Tap to play again.")
+    Screen.show_words("DEFEAT", (gave_up and "Your colony had too few people left and gave up after " or "Your town center fell after ") .. time .. ".", again, had)
   end
 end
 
@@ -173,6 +181,9 @@ local function run_match()
     local winner, why = who_is_ahead()
     return finish(winner, false, why)
   end
+  Landings.run()
+  Landings.draw()
+  Land.update()
   run_shipments(PLAYER)
   run_shipments(RIVAL)
   if state.tick >= state.mark_until and Screen.mark.visible then Screen.mark.visible = false end
@@ -181,19 +192,37 @@ local function run_match()
   if state.tick % 12 == 0 then View.draw_small_map() end
 end
 
+-- For tests that need open land where the river is.
+local function open_land()
+  state.river, state.landings = {}, {}
+  Landings.clear()
+  Map.read_state()
+end
+
 -- What tests and simulated players may use. A test cannot see local names.
 smolony = {
   UNITS = UNITS, BUILDINGS = BUILDINGS, CARDS = CARDS, add_unit = add_unit, add_building = add_building,
   add_points = add_points, population = population, can_place = can_place, thing = function(id) return thing_by_id[id] end, town_of = town_of, remove_node = Colony.remove_node,
-  TOWNSHIP = TOWNSHIP, advance = advance, COVER = COVER, GIVE_UP = GIVE_UP, workers_of = workers_of,
+  TOWNSHIP = TOWNSHIP, advance = advance, train = Buildings.train, upgrade = Buildings.upgrade, price_of = Colony.price_of, points_needed = Shipments.points_needed, COVER = COVER, GIVE_UP = GIVE_UP, workers_of = workers_of, open_land = open_land, Map = Map, choose_landing = Landings.choose,
 }
 
 state.phase = "title"
-new_match()
+new_match(Rules.PACK_ORDER[1])
 Screen.show_words("SMOLONY", "You lead the blue colony. Destroy the red town center to win.",
+  "Pick what your ships bring. One tap begins:",
   "Tap a settler, then tap berries, trees or gold. Drag the land to look around.",
-  "Pikemen beat cavalry, cavalry beat musketeers, musketeers beat pikemen.", "Tap to begin.")
+  "Pikemen beat cavalry, cavalry beat musketeers, musketeers beat pikemen.")
 Screen.draw()
+
+local function begin(pack)
+  new_match(pack)
+  state.phase, state.holding = "playing", nil
+  Screen.show_words()
+  local rival = Rules.PACKS[state.sides[RIVAL].pack]
+  say("The rival has the " .. rival.name .. " pack: " .. table.concat(rival.lines, " ") .. ".")
+  state.message_until = state.tick + 8 * SECOND
+  Screen.draw()
+end
 
 function update()
   if state.phase == "playing" then
@@ -202,14 +231,22 @@ function update()
     -- Waiting draws random numbers, so the moment of the tap decides the next map.
     random()
     state.wait = max(0, (state.wait or 0) - 1)
-    if input.pointer() and state.wait == 0 then
-      state.holding = true
-    elseif state.holding and not input.pointer() then
+    -- A press counts if it begins and ends on the same pack, and began after the wait.
+    -- On the title screen Z or Space begins with the first pack.
+    local x, y = input.pointer()
+    if state.phase == "title" and input.pressed("a") then
+      begin(Rules.PACK_ORDER[1])
+    elseif x then
+      local pack = Screen.pack_at(x, y)
+      state.holding = state.holding or { from = state.wait == 0 and pack or nil }
+      state.holding.on = pack
+    elseif state.holding then
+      local from, on = state.holding.from, state.holding.on
       state.holding = nil
-      new_match()
-      state.phase = "playing"
-      Screen.show_words()
-      Screen.draw()
+      if from and from == on then
+        begin(from)
+      end
     end
+    if state.phase ~= "playing" then Screen.draw_packs() end
   end
 end
