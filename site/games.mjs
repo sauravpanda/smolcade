@@ -81,7 +81,7 @@ export const SITE_GAMES = {
     line: "Three knocks last night. From below.",
     about:
       "A digging game with a new underground every time. Dig down, bring up what was lost, and turn home before your air runs out. Whoever stays below leaves an echo that shows the next one the way.",
-    length: "To be measured",
+    length: "Most simulated players needed 23 to 40 minutes",
     painted: true,
     focus: 0.5,
     play: { player: "experiments/underknock/player.lua", skill: "average", seed: 6 },
