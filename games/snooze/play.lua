@@ -421,7 +421,7 @@ function WORK.globe(toy, power, x, y, tick)
       local dx, dy = noise.x - x, noise.y - y
       if dx * dx + dy * dy <= square then
         any = true
-        if noise.cold <= tick or noise.slow <= power.slow then noise.slow, noise.cold = power.slow, tick + 26 end
+        if noise.cold <= tick or noise.slow <= power.slow then noise.slow, noise.cold = power.slow, tick + 160 end
         if power.damage > 0 then hurt(noise, power.damage, "globe", true, tick, true) end
       end
     end

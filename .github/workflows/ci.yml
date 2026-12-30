@@ -65,6 +65,8 @@ jobs:
       - run: cargo run --locked -- test games/factory
       - run: cargo run --locked -- check games/arena
       - run: cargo run --locked -- test games/arena
+      - run: cargo run --locked -- check games/snooze
+      - run: cargo run --locked -- test games/snooze
 
   # The tests pin state hashes, so this also checks that a game plays out the
   # same on every platform.

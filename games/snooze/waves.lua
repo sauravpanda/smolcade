@@ -13,28 +13,28 @@ SETS.first = {
 }
 SETS.early = {
   { { "tick", 14, 34 } },
-  { { "bin", 6, 80 }, { "drip", 8, 40, 60 } },
+  { { "bin", 4, 112 }, { "drip", 8, 40, 60 } },
   { { "chirp", 9, 60 } },
   { { "ringer", 6, 85 }, { "drip", 8, 40, 100 } },
 }
 SETS.middle = {
   { { "tick", 30, 20 }, { "drip", 10, 60 } },
-  { { "bin", 9, 70 }, { "mug", 3, 210, 60 } },
+  { { "bin", 6, 98 }, { "mug", 3, 210, 60 } },
   { { "chirp", 16, 40 }, { "drip", 14, 40 } },
   { { "ringer", 11, 70 }, { "tick", 10, 60, 100 } },
   { { "drip", 40, 18 }, { "mug", 4, 180, 40 } },
-  { { "bin", 13, 55 }, { "chirp", 8, 60, 200 } },
+  { { "bin", 9, 77 }, { "chirp", 8, 60, 200 } },
 }
 SETS.late = {
   { { "ringer", 15, 52 }, { "mug", 5, 150, 60 } },
   { { "chirp", 28, 26 }, { "tick", 16, 40, 60 } },
-  { { "bin", 18, 42 }, { "tick", 26, 28, 120 } },
-  { { "drip", 50, 14 }, { "bin", 10, 70 }, { "mug", 4, 150 } },
-  { { "ringer", 14, 55 }, { "bin", 10, 80 }, { "chirp", 12, 55, 60 } },
+  { { "bin", 13, 59 }, { "tick", 26, 28, 120 } },
+  { { "drip", 50, 14 }, { "bin", 7, 98 }, { "mug", 4, 150 } },
+  { { "ringer", 14, 55 }, { "bin", 7, 112 }, { "chirp", 12, 55, 60 } },
 }
 SETS.boss = {
   [7] = { { "rooster", 1, 1, 120 }, { "drip", 16, 40 }, { "tick", 8, 50, 240 } },
-  [14] = { { "vacuum", 1, 1, 120 }, { "drip", 26, 28 }, { "bin", 6, 90, 60 } },
+  [14] = { { "vacuum", 1, 1, 120 }, { "drip", 26, 28 }, { "bin", 4, 126, 60 } },
   [20] = { { "alarm", 1, 1, 200 }, { "drip", 30, 24 }, { "ringer", 10, 70, 60 }, { "tick", 14, 45, 200 }, { "chirp", 10, 60, 300 } },
 }
 
@@ -62,7 +62,7 @@ local function lay_out(plan, wave, doors)
     for i, group in ipairs(groups) do groups[i] = { group[1], math.min(70, group[2] + beyond), math.max(9, group[3] - beyond), group[4] } end
     if wave % 5 == 0 then groups[#groups + 1] = { ({ "rooster", "vacuum", "alarm" })[wave // 5 % 3 + 1], 1, 1, 60 } end
   end
-  local list = {}
+  local list, tight = {}, plan.set == "first" and 1 or R.TIGHT
   for g, group in ipairs(groups) do
     local kind, count, gap, wait = group[1], group[2], group[3], group[4] or 0
     if not R.NOISE[kind].boss then
@@ -72,7 +72,7 @@ local function lay_out(plan, wave, doors)
     local door = random(1, doors)
     for i = 1, count do
       list[#list + 1] = {
-        at = wait + (i - 1) * gap + random(0, gap // 3), kind = kind, door = (door + i // 4 + g) % doors + 1,
+        at = math.floor((wait + (i - 1) * gap + random(0, gap // 3)) * tight), kind = kind, door = (door + i // 4 + g) % doors + 1,
         ox = random(-R.SPREAD, R.SPREAD), oy = random(-R.SPREAD, R.SPREAD), order = #list,
       }
     end

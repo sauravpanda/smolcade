@@ -55,7 +55,7 @@ local function next_kind(now)
   local count, all = {}, 0
   for _, toy in pairs(now.toys) do count[toy.kind] = (count[toy.kind] or 0) + 1 all = all + 1 end
   local first = level == "good" and ({ "jar", "jar", "sock", "jar", "jar", "globe", "jar", "jack" })[all + 1]
-  if level ~= "good" and all < 3 then first = "jar" end
+  if all < (level == "weak" and 3 or level == "average" and 5 or 0) then first = "jar" end
   if first and SHARE[first] then return first, all end
   local best, most
   for _, kind in ipairs(R.TOYS) do
@@ -90,18 +90,19 @@ local function build(now)
   end
   if now.coins < R.TOY[kind].cost then return false end
   local place
-  if level == "weak" then
-    -- Somewhere beside the way, with no thought of walls.
-    local on, list = path_tiles(), {}
+  if level ~= "good" then
+    -- An average player sets toys beside the way, with no plan for a maze. A weak one sets half of them anywhere.
+    local on, list, anywhere = path_tiles(), {}, level == "weak" and math.random() < 0.5
     for tile = 1, R.COLUMNS * R.ROWS do
       if not on[tile] and not now.toys[tile] and not Field.solid(BED, tile) then
-        for _, other in ipairs(Field.BESIDE[tile]) do if on[other] then list[#list + 1] = tile break end end
+        local near = anywhere
+        for _, other in ipairs(Field.BESIDE[tile]) do near = near or on[other] end
+        if near then list[#list + 1] = tile end
       end
     end
     place = #list > 0 and list[math.random(1, #list)] or nil
   else
-    local last = level == "average" and #plan * 5 // 9 or #plan
-    for i = 1, last do if not now.toys[plan[i]] then place = plan[i] break end end
+    for i = 1, #plan do if not now.toys[plan[i]] then place = plan[i] break end end
   end
   if not place then return false end
   if state.tool ~= kind then press("toy" .. NUMBER[kind]) end
@@ -186,7 +187,7 @@ function play()
   end
   local count = 0
   for _ in pairs(now.toys) do count = count + 1 end
-  local many = ({ weak = 8 + now.wave * 1.2, average = 6 + now.wave * 1.4, good = 9 + now.wave * 3 })[level]
+  local many = ({ weak = 8 + now.wave * 1.2, average = 6 + now.wave * 1.4, good = 10 + now.wave * 1.8 })[level]
   if count < many and build(now) then return raw() end
   if count >= 5 and improve(now) then return raw() end
   if want.early and #now.noises < 3 and now.wave > 1 and now.wave < R.WAVES and now.wait > 300 then press("early") return raw() end

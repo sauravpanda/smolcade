@@ -3,7 +3,7 @@
 //     node experiments/snooze/shots.mjs good:bed=2 7 3000,9000 target/look/bed2     # skill, seed, ticks, folder
 //     node experiments/snooze/shots.mjs - 1 1,40 target/look/start "none:30,@220,388:2"  # with this input instead
 //
-// It lets site/capture.html draw, as site/capture.mjs does.
+// WIDTH=960 makes them larger. It lets site/capture.html draw, as site/capture.mjs does.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -17,7 +17,7 @@ const [skill, seed, list, out, given] = process.argv.slice(2), ticks = list.spli
 const input = given ?? JSON.parse(execFileSync(`${root}target/release/smolcade`, ["sim", "games/snooze", "--player", "experiments/snooze/player.lua", "--skill", skill, "--seed", seed, "--ticks", Math.max(...ticks), "--json"].map(String), { cwd: root, maxBuffer: 1 << 28 })).input;
 mkdirSync(out, { recursive: true });
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm" };
-const job = { game: "snooze", seed: Number(seed), input, ticks, width: 600, height: 990, type: "image/jpeg" };
+const job = { game: "snooze", seed: Number(seed), input, ticks, width: Number(process.env.WIDTH ?? 600), height: Number(process.env.WIDTH ?? 600) * 1.65, type: "image/jpeg" };
 const profile = mkdtempSync(join(tmpdir(), "snooze-"));
 let browser;
 await new Promise((done, fail) => {

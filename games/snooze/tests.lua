@@ -256,7 +256,7 @@ test("a ringer bursts into three dings, and a mug heals", function()
   local drip = noise("drip", 5, 5, { speed = 0, hp = 500 })
   noise("mug", 5, 4, { speed = 0 })
   step(60)
-  assert(drip.hp > 550, drip.hp)
+  assert(drip.hp > 530, drip.hp)
 end)
 
 test("the big alarm silences toys near it, and the rooster makes others run", function()

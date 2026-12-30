@@ -45,7 +45,12 @@ export const SITE_GAMES = {
     painted: true,
     focus: 0.35,
     play: { player: "experiments/snooze/player.lua", skill: "good", seed: 5 },
-    shots: [],
+    shots: [
+      { tick: 32600, alt: "Pale ghosts of glowing jars stand among the real ones and shoot at yellow birds and running clocks on a purple quilt" },
+      { tick: 43700, alt: "A big red alarm clock leads a crowd of drips, bells and birds through a maze of toys" },
+      { tick: 31585, alt: "Time runs back: a round clock over the bed, and streaks of light" },
+      { tick: 12000, alt: "The rooster, the first boss, walks past a row of jars" },
+    ],
   },
   arena: {
     color: "#ff9f66",
