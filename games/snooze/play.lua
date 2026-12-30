@@ -121,7 +121,7 @@ local function add_noise(kind, wave, door, x, y, more)
   local noise = {
     id = now.last, kind = kind, x = x, y = y, ox = 0, oy = 0, leg = 1, to = 0, left = 0, dir = 1,
     hp = hp, full = hp, shell = (rule.shell or 0) * R.shell(wave), speed = rule.speed, flies = rule.flies,
-    pays = 0, cold = 0, slow = 0, drowsy = 0, more = 0, tip = 0, push = 0, still = 0, rush = 0, clock = 0, door = door,
+    pays = 0, cold = 0, slow = 0, drowsy = 0, more = 0, tip = 0, push = 0, still = 0, braced = 0, warm = 0, rush = 0, clock = 0, door = door,
   }
   for k, v in pairs(more) do noise[k] = v end
   now.noises[#now.noises + 1] = noise
@@ -252,6 +252,7 @@ local pop
 local function hurt(noise, damage, kind, pierce, tick, quiet)
   if noise.gone then return false end
   if noise.drowsy > tick then damage = damage * (1 + noise.more) end
+  if noise.still > tick then damage = damage * R.STILL_HURT end
   if noise.shell > 0 and not pierce then damage = max(damage * 0.2, damage - noise.shell) end
   damage = min(damage, noise.hp)
   noise.hp = noise.hp - damage
@@ -287,7 +288,7 @@ local function special(noise, tick)
   if kind == "mug" and (tick + noise.id * 7) % R.HEAL_EVERY == 0 then
     local healed
     for _, other in ipairs(noises) do
-      if other ~= noise and not other.gone and other.hp < other.full and not NOISE[other.kind].boss
+      if other ~= noise and not other.gone and other.hp < other.full and other.still <= tick and not NOISE[other.kind].boss
         and abs(other.x - noise.x) < R.HEAL_REACH and abs(other.y - noise.y) < R.HEAL_REACH then
         other.hp = min(other.full, other.hp + other.full * NOISE.mug.heals)
         healed = true
@@ -374,6 +375,13 @@ function WORK.jack(toy, power, x, y, tick)
   return true
 end
 
+-- Holds a noise still. Then it has to walk for a while first, or a few toys could hold it for ever.
+local function hold(noise, ticks, tick)
+  if noise.warm > noise.clock then return end
+  noise.still = tick + ticks
+  noise.warm = noise.clock + R.HOLD_AGAIN
+end
+
 function WORK.sock(toy, power, x, y, tick)
   local found = targets(state.now.noises, x, y, power.range, 1, false)
   if #found == 0 then return false end
@@ -384,7 +392,7 @@ function WORK.sock(toy, power, x, y, tick)
     line[#line + 1], line[#line + 2] = at.x + at.ox, at.y + at.oy - 8
     local cold = at.cold > tick
     if cold and jumps < power.jumps + 6 then jumps = jumps + (seen.cold and 0 or R.COLD_JUMPS) seen.cold = true end
-    if power.stun and not NOISE[at.kind].boss then at.still = max(at.still, tick + power.stun) end
+    if power.stun and not NOISE[at.kind].boss then hold(at, power.stun, tick) end
     local ax, ay = at.x, at.y
     hurt(at, damage * (cold and 1 + R.COLD_HURT or 1), "sock", false, tick)
     jumps = jumps - 1
@@ -425,7 +433,7 @@ function WORK.globe(toy, power, x, y, tick)
       if not noise.gone and not NOISE[noise.kind].steady then
         local dx, dy = noise.x - x, noise.y - y
         if dx * dx + dy * dy <= square then
-          noise.still = max(noise.still, tick + (NOISE[noise.kind].boss and power.freeze // 3 or power.freeze))
+          hold(noise, NOISE[noise.kind].boss and power.freeze // 3 or power.freeze, tick)
           noise.cold, noise.slow = max(noise.cold, tick + power.freeze + 30), max(noise.slow, power.slow)
         end
       end
@@ -435,13 +443,18 @@ function WORK.globe(toy, power, x, y, tick)
   return any
 end
 
+-- Those that may be blown first, and of them the nearest to the pillow.
+local function not_braced(noise) return noise.left + (noise.braced > noise.clock and 1e6 or 0) end
 function WORK.fan(toy, power, x, y, tick)
-  local found = targets(state.now.noises, x, y, power.range, power.most, false)
+  local found = targets(state.now.noises, x, y, power.range, power.most, false, not_braced)
   if #found == 0 then return false end
   for _, one in ipairs(found) do
     local noise = one.noise
     local rule = NOISE[noise.kind]
-    if not rule.steady then noise.push = max(noise.push, rule.boss and power.push // 4 or power.push) end
+    if not rule.steady and noise.braced <= noise.clock then
+      noise.push = rule.boss and power.push // 4 or power.push
+      noise.braced = noise.clock + noise.push * PUSHED + R.BLOW_AGAIN
+    end
     hurt(noise, power.damage, "fan", false, tick, true)
   end
   show("gust", toy.tile, found[1].noise.x, found[1].noise.y, power.range, toy.ghost)

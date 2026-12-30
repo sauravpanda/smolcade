@@ -119,6 +119,8 @@ local function path_of(toy)
   return CHOICE[toy.tile]
 end
 
+-- What a good builder has learnt: which toys are worth their upgrades (see bench.mjs).
+local WORTH = { jar = 0.55, globe = 1.2, sock = 1.3, fan = 1.2, box = 1, jack = 1.1 }
 local function improve(now)
   local on, best, most = path_tiles(), nil, 0
   for tile, toy in pairs(now.toys) do
@@ -129,7 +131,7 @@ local function improve(now)
       for other in pairs(on) do
         if (Field.X[tile] - Field.X[other]) ^ 2 + (Field.Y[tile] - Field.Y[other]) ^ 2 < reach * reach then near = near + 1 end
       end
-      local score = level == "good" and near / cost ^ 0.5 * (toy.level == 1 and 1.2 or 1) or math.random()
+      local score = level == "good" and near * WORTH[toy.kind] / cost ^ 0.35 * (toy.level == 1 and 1.2 or 1) or math.random()
       if cost <= now.coins and score > most then best, most = toy, score end
       if level == "good" and cost > now.coins and score > most * 1.6 then best, most = nil, score end -- worth saving for
     end

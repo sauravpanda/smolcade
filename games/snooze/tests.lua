@@ -32,7 +32,7 @@ local function noise(kind, column, row, more)
   now.last = now.last + 1
   local one = { id = now.last, kind = kind, x = Field.X[tile], y = Field.Y[tile], ox = 0, oy = 0, leg = 1, to = tile, left = 0, dir = 1,
     hp = 1000, full = 1000, shell = 0, speed = rule.speed, flies = rule.flies, pays = 1, cold = 0, slow = 0, drowsy = 0, more = 0, tip = 0,
-    push = 0, still = 0, rush = 0, clock = 0, door = 1 }
+    push = 0, still = 0, braced = 0, warm = 0, rush = 0, clock = 0, door = 1 }
   for k, v in pairs(more or {}) do one[k] = v end
   now.noises[#now.noises + 1] = one
   return one
@@ -202,13 +202,34 @@ test("a fan blows them back the way they came, but not the vacuum", function()
   assert(vacuum.y < Field.Y[Field.tile(5, 8)], "it walks on")
 end)
 
+test("many fans and globes cannot hold a noise for ever", function()
+  night() quiet()
+  for column = 2, 8, 2 do toy("fan", column, 7, 1, 3) toy("globe", column, 5, 2, 3) end
+  toy("jar", 5, 7) toy("jar", 5, 5)
+  local drip = noise("drip", 5, 9, { hp = 1e9, full = 1e9 })
+  for _ = 1, 150 do
+    step(60)
+    if gone(drip) then return end
+  end
+  error("still on the bed")
+end)
+
+test("those that stand still are hurt more, and no mug heals them", function()
+  night() quiet()
+  local drip = noise("drip", 5, 8, { still = 1e9 })
+  Play.hurt(drip, 100, "jar", false, state.now.tick)
+  noise("mug", 5, 8, { speed = 0 })
+  step(60)
+  assert(drip.hp == 850, drip.hp)
+end)
+
 test("the drowsy are hurt more, and drop more with an encore", function()
   night() quiet()
   local drip = noise("drip", 5, 8, { speed = 0 })
   toy("box", 6, 8, 2, 2)
   step(3)
   Play.hurt(drip, 100, "jar", false, state.now.tick)
-  assert(math.abs(drip.hp - 860) < 0.01, drip.hp)
+  assert(math.abs(drip.hp - 850) < 0.01, drip.hp)
   local coins = state.now.coins
   drip.pays = 10
   Play.hurt(drip, 10000, "jar", false, state.now.tick)
