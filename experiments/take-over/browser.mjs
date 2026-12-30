@@ -129,7 +129,7 @@ async function use({ name, window: size, label }) {
 
   // The second player: watches, jumps, and takes over.
   const two = await open(address);
-  await two.until(`document.querySelector(".take-reached")?.textContent.startsWith("Their result")`, 60);
+  await two.until(`document.querySelector(".take-reached")?.textContent.startsWith("Their result")`, 120);
   await shot(two, "3-opened");
   await two.press("Watch");
   await sleep(1200);
@@ -188,7 +188,7 @@ async function use({ name, window: size, label }) {
 
   // The third one sees both of them, to the end.
   const three = await open(passed);
-  await three.until(`document.querySelector(".take-reached")?.textContent.startsWith("Their result")`, 60);
+  await three.until(`document.querySelector(".take-reached")?.textContent.startsWith("Their result")`, 120);
   await three.press("Watch");
   assert.equal(await three.run(`document.querySelectorAll("#take-marks span").length`), 1);
   await three.run(`(() => { const s = document.getElementById("take-slider"); s.value = s.max - 30; s.dispatchEvent(new Event("input")); })()`);

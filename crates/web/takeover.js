@@ -16,6 +16,8 @@ const SPEEDS = [1, 2, 4, 8];
 // How long the work of one picture may take, for jumping and for looking ahead.
 const JUMP_MS = 12;
 const AHEAD_MS = 6;
+// The same while the game stands still, where nobody sees a slow picture.
+const AHEAD_STILL_MS = 30;
 // Moments of a replay that are kept to jump to, and how much memory they may take.
 const MOST_MOMENTS = 30;
 const MOST_MEMORY = 64e6;
@@ -302,7 +304,7 @@ export async function setUp({ game, load, wasm, title, rules }) {
           }).catch(fail);
         }
         if (!copy || first) return;
-        const until = performance.now() + AHEAD_MS;
+        const until = performance.now() + (paused ? AHEAD_STILL_MS : AHEAD_MS);
         while (performance.now() < until) {
           if (tick === own.from || (every && tick > own.from && (tick - own.from) % every === 0)) {
             const moment = copy.save();

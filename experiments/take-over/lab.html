@@ -67,9 +67,18 @@ window.lab = {
       }
     };
     const send = () => {
-      document.getElementById("take-pause").click();
-      visible("Send").click();
-      return document.querySelector("#take-dialog textarea").value;
+      for (let tries = 0; tries < 50; tries++) {
+        document.getElementById("take-pause").click();
+        visible("Send").click();
+        const field = document.querySelector("#take-dialog textarea");
+        if (field) return field.value;
+        // In a menu there is nothing to send, so start a match.
+        visible("Back").click();
+        visible("Go on").click();
+        const buttons = [0, 0, 16, 16, 16];
+        play(20, { forget() {}, next: () => ({ buttons: buttons.shift() ?? 0, pointer: null }) });
+      }
+      throw new Error("nothing to send");
     };
     const codes = [];
     for (let i = 0; i < count; i++) {

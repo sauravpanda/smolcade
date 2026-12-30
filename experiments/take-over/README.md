@@ -98,7 +98,7 @@ In headless Chromium 159 on a Mac that was very busy with other work (load above
 
 So jumping back from the start is too slow, and from kept moments it is fine. Between two calls, all that the engine knows is in its memory, so
 a moment is a plain copy of that. A second copy of the game runs ahead while you watch, and keeps them. It uses at most
-64 MB for them, and 6 ms of each frame until it is done.
+64 MB for them, and until it is done, 6 ms of each frame, or 30 ms while the game stands still.
 
 ## Is it the same game?
 
@@ -110,7 +110,7 @@ times, take over, play on, send. Then the native engine plays what is in the las
 | Shooter | 120 of 120 | 120 |
 | Kettle Clash | 120 of 120 | 120 |
 
-In 32 of the 240 the game had started again inside itself, so that the last link has no takeover in it.
+In 34 of the 240 the game had started again inside itself, so that the last link has no takeover in it.
 CI plays 10 more of each on every change, in Node.
 
 ## A link from a stranger
