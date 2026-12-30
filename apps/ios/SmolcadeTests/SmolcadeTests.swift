@@ -80,6 +80,15 @@ final class SmolcadeTests: XCTestCase {
         }
     }
 
+    func testEachLoadHasANewSeed() async throws {
+        let script = "Number(document.getElementById('screen').dataset.seed)"
+        let fixed = try await number(script, in: openGame("smolony"))
+        XCTAssertEqual(fixed, 1)
+        let first = try await number(script, in: openGame("smolony", seed: nil))
+        let second = try await number(script, in: openGame("smolony", seed: nil))
+        XCTAssertNotEqual(first, second)
+    }
+
     func testPauseStopsTheGame() async throws {
         let page = try await openGame("pong")
         page.pause()
@@ -106,10 +115,10 @@ final class SmolcadeTests: XCTestCase {
     // MARK: Helpers
 
     /// Shows the game in the app's window and waits until it has drawn something.
-    private func openGame(_ name: String) async throws -> GameController {
+    private func openGame(_ name: String, seed: UInt32? = 1) async throws -> GameController {
         let game = try XCTUnwrap(Game.all.first { $0.name == name })
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-        let page = GameController(game: game)
+        let page = GameController(game: game, seed: seed)
         scene.windows.first?.rootViewController = page
         try await wait("\(name) to start") {
             try await self.number("Number(document.getElementById('screen')?.width > 0 && smolcadeApp.frames > 1)", in: page) == 1

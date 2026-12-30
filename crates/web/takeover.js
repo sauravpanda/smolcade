@@ -4,6 +4,7 @@
 // The link holds the seed and what was pressed (tape.js), after the #, so no server gets to see
 // it. A game switches this on with `takeOver` in games.js. Nothing here knows a game.
 
+import { pickSeed } from "./smolcade.js";
 import { Hand, MOST_TICKS, pack, Tape, unpack, versionOf } from "./tape.js";
 
 const SECOND = 60; // ticks
@@ -42,8 +43,6 @@ function make(tag, { data = {}, ...values } = {}, ...children) {
 }
 const button = (text, onclick, values = {}) =>
   make("button", { type: "button", textContent: text, onclick, data: { ownKeys: "press" }, ...values });
-
-const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
 // The value at a place such as "match.sides.1.health". Lists count from 1, as in Lua.
 function look(state, place) {
@@ -536,7 +535,8 @@ export async function setUp({ game, load, wasm, title, rules }) {
     link = first = kept = ahead = onSettled = null;
     [mode, paused, goal] = ["play", false, null];
     overlay.hidden = true;
-    seed = randomSeed();
+    seed = pickSeed(location.search);
+    canvas.dataset.seed = seed;
     game.restart(BigInt(seed));
     [tape, turns, from] = [new Tape(), [], 0];
     resetPlay(0);
@@ -641,7 +641,10 @@ export async function setUp({ game, load, wasm, title, rules }) {
     const end = finished ?? { ticks: tape.ticks, hash: game.hash() };
     if (end.ticks <= from || (rules.begun && !begun)) return ask({ heading: "Start a game first, then send it", actions: [goBack], cancel: leave });
     const code = pack({ version, seed, hash: end.hash, tape: tape.cut(end.ticks), from, turns });
-    const address = `${location.origin}${location.pathname}${location.search}${PREFIX}${code}`;
+    const page = new URL(location.href);
+    page.searchParams.delete("seed"); // the link holds its own
+    page.hash = "";
+    const address = `${page.href}${PREFIX}${code}`;
     const long = address.length.toLocaleString("en");
 
     if (address.length > FITS_MOST) {
@@ -719,6 +722,7 @@ export async function setUp({ game, load, wasm, title, rules }) {
     if (dialog.open) close();
     link = opened;
     ({ seed, tape, from, turns } = link);
+    canvas.dataset.seed = seed;
     [mode, first, kept, at, goal, speed] = ["watch", null, null, 0, from, 1];
     game.restart(BigInt(seed));
     next = tape.from(0);

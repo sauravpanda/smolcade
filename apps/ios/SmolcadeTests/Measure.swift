@@ -12,7 +12,7 @@ final class Measure: XCTestCase {
         let game = try XCTUnwrap(Game.all.first { $0.name == "smolony" })
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let begin = ContinuousClock.now
-        let page = GameController(game: game)
+        let page = GameController(game: game, seed: 1)
         scene.windows.first?.rootViewController = page
         while (try? await page.web.evaluateJavaScript("smolcadeApp.frames > 1") as? Bool) != true {
             guard ContinuousClock.now - begin < .seconds(60) else { return XCTFail("It did not start.") }

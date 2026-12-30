@@ -4,14 +4,17 @@ import WebKit
 /// Plays one game on the whole screen.
 final class GameController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
     let game: Game
+    private let seed: UInt32?
     private(set) var web: WKWebView!
     private(set) var isPaused = false
     private var pauseView: UIView?
     private let loading = UIActivityIndicatorView(style: .large)
     private let vibration = UIImpactFeedbackGenerator(style: .light)
 
-    init(game: Game) {
+    /// The tests fix the seed. People get a random one.
+    init(game: Game, seed: UInt32? = nil) {
         self.game = game
+        self.seed = seed
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .fullScreen
         modalTransitionStyle = .crossDissolve
@@ -79,7 +82,7 @@ final class GameController: UIViewController, WKNavigationDelegate, WKScriptMess
             web.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
             web.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
         ])
-        web.load(URLRequest(url: WebFiles.address("play.html", game: game.name)))
+        web.load(URLRequest(url: WebFiles.address("play.html", game: game.name, seed: seed)))
     }
 
     // MARK: Pause

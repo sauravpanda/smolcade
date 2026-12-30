@@ -23,7 +23,7 @@ const server = createServer((request, response) => {
   } catch { response.statusCode = 404; response.end(); }
 });
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
-const page = `http://127.0.0.1:${server.address().port}/crates/web/play.html?game=pudding`;
+const page = `http://127.0.0.1:${server.address().port}/crates/web/play.html?game=pudding&seed=1`;
 // Each size gets a browser of its own: a page in a tab at the back stands still.
 const browsers = [];
 async function browser() {

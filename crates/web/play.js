@@ -1,4 +1,5 @@
-// Starts the game named in the address, as in play.html?game=pong.
+// Starts the game named in the address, as in play.html?game=pong. Each load has a new random
+// seed. ?game=pong&seed=5 fixes it.
 
 const byId = (id) => document.getElementById(id);
 
@@ -15,7 +16,7 @@ const get = async (path) => {
 
 try {
   // Imported here, not at the top, so a file that fails to load is reported.
-  const [{ addButtons }, { ALL_BUTTONS, GAMES }, { GAMES_FOLDER, WASM }, { loadArt, play }, { loadGame }] =
+  const [{ addButtons }, { ALL_BUTTONS, GAMES }, { GAMES_FOLDER, WASM }, { loadArt, play }, { loadGame, pickSeed }] =
     await Promise.all([
       import("./buttons.js"),
       import("./games.js"),
@@ -36,7 +37,8 @@ try {
     if (!response.ok) throw new Error(`Could not load ${file}: HTTP ${response.status}`);
     return response.text();
   };
-  const load = () => loadGame(wasm, json, lua, 1n, readFile);
+  const seed = pickSeed(location.search);
+  const load = () => loadGame(wasm, json, lua, BigInt(seed), readFile);
   const game = await load();
   const art = await loadArt(
     JSON.parse(json),
@@ -45,6 +47,7 @@ try {
   const title = game.scene().name;
   document.title = `${title} - Smolcade`;
   byId("screen").setAttribute("aria-label", title);
+  byId("screen").dataset.seed = seed;
   const buttons = Object.hasOwn(GAMES, name) ? GAMES[name] : ALL_BUTTONS;
   // Not in the iPhone app: its pages have an address that opens nowhere else.
   const guide = buttons.takeOver && location.protocol.startsWith("http")

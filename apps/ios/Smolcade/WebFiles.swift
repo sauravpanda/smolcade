@@ -23,12 +23,14 @@ final class WebFiles: NSObject, WKURLSchemeHandler {
         "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline'",
     ].joined(separator: "; ")
 
-    static func address(_ path: String, game: String? = nil) -> URL {
+    /// Without a seed, each load of a game starts with a random one.
+    static func address(_ path: String, game: String? = nil, seed: UInt32? = nil) -> URL {
         var parts = URLComponents()
         parts.scheme = scheme
         parts.host = "app"
         parts.path = "/" + path
         if let game { parts.queryItems = [URLQueryItem(name: "game", value: game)] }
+        if let seed { parts.queryItems?.append(URLQueryItem(name: "seed", value: String(seed))) }
         return parts.url!
     }
 

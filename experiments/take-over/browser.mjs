@@ -17,6 +17,7 @@ const only = process.argv.slice(2);
 await mkdir(folder, { recursive: true });
 const PHONE = { width: 390, height: 844, scale: 2, touch: true };
 const SIDEWAYS = { width: 844, height: 390, scale: 2, touch: true };
+const SEED = 1;
 const DESK = { width: 1280, height: 800 };
 // The slow ones first.
 const JOBS = [
@@ -88,7 +89,7 @@ async function use({ name, window: size, label }) {
   const shot = async (page, what) => writeFile(join(folder, `${id}-${what}.png`), await page.picture());
 
   // The first player: starts, moves a little, and loses.
-  const one = await open(`${server.address}/crates/web/play.html?game=${name}`);
+  const one = await open(`${server.address}/crates/web/play.html?game=${name}&seed=${SEED}`);
   await one.until(`document.getElementById("take-pause")?.checkVisibility()`, 90);
   await one.run(`navigator.share = async (data) => { window.shared = data.url; }`);
   await sleep(500);
@@ -126,6 +127,8 @@ async function use({ name, window: size, label }) {
   await shot(one, "2-link");
   const first = await check(one, address, name);
   assert.equal(first.turns.length, 0);
+  assert.equal(first.seed, SEED);
+  assert.equal(new URL(address).searchParams.get("seed"), null, "a link needs no other seed");
 
   // The second player: watches, jumps, and takes over.
   const two = await open(address);

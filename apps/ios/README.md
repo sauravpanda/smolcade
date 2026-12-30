@@ -34,7 +34,8 @@ WASI_SDK_PATH=/path/to/wasi-sdk apps/ios/build.sh --test "iPhone 16"
 ```
 
 They check that every file in the app is served with the right type, that no page can reach the
-internet, that every game in the list starts and runs without an error, and that a pause stops it.
+internet, that every game in the list starts and runs without an error, that each load has a new random seed,
+and that a pause stops it. They play with a fixed seed.
 
 **To add a game,** put it in `games/`, add it to `crates/web/games.js`, and put its picture in
 `crates/web/pictures/`. Then run `build.sh`. The app itself does not change.
