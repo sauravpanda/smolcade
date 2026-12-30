@@ -146,8 +146,10 @@ local function deepest_open()
 end
 
 local avoid = {} -- places that led nowhere
+local picked, picked_trip = {}, 0 -- how often it set out for a cell on this trip, which makes the cell less attractive
 local function plan()
   local pod = state.pod
+  if state.trip.number ~= picked_trip then picked, picked_trip = {}, state.trip.number end
   local c, r = pod.x // T + 1, math.max(1, pod.y // T + 1)
   c, r = math.floor(c), math.floor(r)
   local cost, from = ways(c, r, math.max(1, r - 7), math.min(H, r + 9))
@@ -165,7 +167,7 @@ local function plan()
     end
     -- On the way down, cheap things are left where they are.
     if r < deep - 8 and worth < Rules.FINDS[(Rules.layer(math.min(168, deep)) - 1) * 3 + 1].worth * 0.7 and #state.pod.load >= value("hold") // 2 then return end
-    local s = worth / (cost[i] + 45)
+    local s = worth / (cost[i] + 45) / (1 + (picked[i] or 0) * 0.3)
     if not score or s > score then best, score = i, s end
   end
   for i in pairs(seen) do
@@ -187,7 +189,7 @@ local function plan()
       offer(at(x, y), sum + 100000)
     end
   end
-  if best and (not (score < usual / 900) or full) then return trace(from, best) end
+  if best and (not (score < usual / 900) or full) then picked[best] = (picked[best] or 0) + 1 return trace(from, best) end
   if full then return nil end
   -- Otherwise deeper: towards the door, or a lost digger, or just down.
   local goal_c, goal_r = nil, r + 6
@@ -208,10 +210,11 @@ local function plan()
   local pick, low
   for i, n in pairs(cost) do
     local x, y = (i - 1) % W + 1, (i - 1) // W + 1
-    local away = math.abs(y - goal_r) * 40 + (goal_c and math.abs(x - goal_c) * 30 or 0) + n * 0.45 + i * 0.0001
+    local away = math.abs(y - goal_r) * 40 + (goal_c and math.abs(x - goal_c) * 30 or 0) + n * 0.45 + i * 0.0001 + (picked[i] or 0) * 25
     if not low or away < low then pick, low = i, away end
   end
   if pick == at(c, r) then return nil end
+  picked[pick] = (picked[pick] or 0) + 1
   return trace(from, pick)
 end
 

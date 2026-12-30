@@ -86,10 +86,10 @@ export const SITE_GAMES = {
     focus: 0.5,
     play: { player: "experiments/underknock/player.lua", skill: "average", seed: 3 },
     shots: [
-      { tick: 108240, alt: "Deep below, a digger in a small pod stands on an old door with three knockers, between the glowing echoes of two earlier trips" },
-      { tick: 21740, alt: "A digger in a pod follows the orange echo of a lost digger down through tunnels in brown earth" },
+      { tick: 114910, alt: "Deep below, a digger in a small pod stands on an old door with three knockers, between the glowing echoes of two earlier trips" },
+      { tick: 26120, alt: "A digger in a pod follows the orange echo of a lost digger down through tunnels in brown earth" },
       { tick: 15000, alt: "An open floor between flooded stone and purple earth, where a pale worm waits beside glowing mushrooms" },
-      { tick: 52560, alt: "Two jets of fire in halls of dark, hot stone, and a pod with a hold full of finds" },
+      { tick: 72200, alt: "A pod hovers in a dark hall of hot stone, beside a jet of fire and thin pools of water" },
     ],
   },
   factory: {
