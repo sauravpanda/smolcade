@@ -5,6 +5,8 @@
 A game is text: one JSON file, some Lua, and tests. An agent can write it, play it and check it without
 a screen. People play the same game in a browser. The engine is written in Rust.
 
+**[Play the games at smolcade.com](https://smolcade.com)**
+
 ![A battle in Smolony: blue musketeers and cavalry attack a red town](docs/images/smolony-battle.jpg)
 
 *Smolony, a strategy game in this repository. AI agents wrote its code and tests and made its pictures.*
