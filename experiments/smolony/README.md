@@ -105,6 +105,24 @@ lets it take two of the three cards. In copies of the game where the provinces a
 The rival has at most 10 settlers now (before 11), and one more soldier every 100 seconds (before 160). It is a little slower at first and
 stronger later, which helps a slow player more than a quick one.
 
+## Plans: how the rival plays
+
+What sets how the rival plays is one table, `PLAN` in `games/smolony/rival.lua`, with a comment for each number. Each side has its own copy
+in `state.sides[team].brain.plan`. A plan decides what to do and when. It never gives goods, and the rules stay the same.
+
+    Rival.set_plan(RIVAL, { first_wave = 4, peace = 180 * 60, party = { size = 2 }, charter = "militia" })
+    Rival.set_plan(PLAYER, { guns = 0, upgrades = { "points", "powder" } }, true)
+
+The second argument has only what differs from `PLAN`. A wrong name or kind is an error. `true` lets the rival's code play that side, also the
+player's. In tests it is `smolony.set_plan`. Times are in ticks, 60 a second. To play two plans against each other, each on both sides:
+
+    node experiments/smolony/duel.mjs "first_wave = 4, peace = 180 * 60" "guns = 0" 20
+
+A script for `--player` cannot change a plan, because it only sees a copy of the game. So `duel.mjs` makes a copy of the game folder.
+
+A plan may also fix what is chosen at random without it: `pack`, `charter`, `province`, `favourite` (the soldier it trains when it has
+nothing to answer) and `upgrades` (a list, the first is made first; without it, the one for the soldiers it has many of).
+
 ## River, fords and landing places
 
 The river winds from the upper edge to the lower one. Nobody walks in it but at its two fords, and shots cross it. Nothing can be

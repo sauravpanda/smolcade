@@ -29,44 +29,88 @@ local THINK_EVERY = 40
 local COUNTER = { musketeer = "cavalry", pikeman = "musketeer", cavalry = "pikeman", ranger = "cavalry" }
 local FRONT = 2                -- soldiers who fight hand to hand, before it trains rangers
 local MOST_RANGERS = 0.4       -- of all its soldiers
-local FIRST_WAVE, LARGEST_WAVE = 6, 9 -- with the guard, no more than a full colony has
--- It keeps at most this many soldiers, and one more for each time in ONE_MORE. These two
--- set how hard it is: they hold it back, and never give it anything.
-local ARMY_AT_START, ONE_MORE = 5, 100 * SECOND
-local RESERVE = 5              -- this many more while enemy soldiers stand at its door
--- It leaves this share of its soldiers at home, and calls its raiders back when more
--- soldiers than that stand at its door.
-local GUARD = 0.25
-local PEACE = 4 * 60 * SECOND  -- it does not attack before this
-local CHARTER_AT = { settlers = 10, soldiers = 5 }  -- it saves for a Township with this many
-local GROWTH_AT = { settlers = 10, soldiers = 3 }   -- with the pack for growth, which is weak at first
-local PROVINCE_AT = { settlers = 10, soldiers = 6 } -- and for a Province
-local MOST_GUNS, ESCORT = 3, 6 -- siege guns, and the soldiers without whom they stay at home
-local GUNS_READY = 2           -- in the siege it attacks with this many siege guns and an escort, and waits for no more
 local MANY = 4                 -- with this many soldiers of one sort it makes their upgrade first
-local ENOUGH = 0.7             -- it does not attack with fewer than this many times the enemy's soldiers
-local LAST_WAVE = 5            -- in the last battle it attacks with this many or more, whatever the enemy has
-local OVERWHELMING = 1.5       -- with this many times the enemy's soldiers it attacks at once
 local NEAR_HOME = Rules.HOME_FOOD.near -- resources within this are at home
+local GUARD_AT = 130           -- how far from the town center a blockhouse stands, towards the last attack
 
--- It builds a blockhouse after this many alarms, or after it lost a building, and another
--- after twice as much. There is one alarm in 10 seconds while its settlers or buildings are
--- hit. It goes this far from the town center, towards the last attack.
-local ALARMS, GUARD_AT = 2, 130
+-- How a side plays, if this file plays it. Each side has its own copy in `brain.plan`, and
+-- `set_plan` changes some of it. A plan only decides what to do and when, and never gives anything.
+local PLAN = {
+  -- Its soldiers: at most `army`, and one more for each time in `one_more`, and `reserve` more
+  -- while enemy soldiers stand at its door. In `counter` of 10 times it trains what beats most of the enemy's.
+  army = 5, one_more = 100 * SECOND, reserve = 5, counter = 6,
+  -- Attacks: none before `peace`. The first has `first_wave` soldiers, and each that was beaten makes
+  -- the next `wave_step` larger, up to `largest_wave`, which goes for the town center.
+  peace = 4 * 60 * SECOND, first_wave = 6, wave_step = 2, largest_wave = 9,
+  guard = 0.25,        -- this share of the soldiers stays at home
+  enough = 0.7,        -- no attack with fewer than this many times the enemy's soldiers,
+  overwhelming = 1.5,  -- and one at once with this many times as many
+  last_wave = 5,       -- in the last battle it attacks with this many or more, whatever the enemy has
+  gather = 15 * SECOND, -- an attack waits at a ford for its last ones no longer than this
+  -- Its settlers: up to `first`, `more` each minute, and `most` at last. The barracks come with `barracks` settlers.
+  settlers = { first = 8, more = 1, most = 10 }, barracks = 7,
+  -- With this many it stops training and saves, for a Township and for a Province.
+  save_township = { settlers = 10, soldiers = 5 },
+  save_province = { settlers = 10, soldiers = 6 },
+  -- Siege guns: at most `guns`, and they stay at home without `escort` soldiers. In the siege it
+  -- attacks with `guns_ready` of them and an escort, and waits for no more.
+  guns = 3, escort = 6, guns_ready = 2,
+  -- It sends `size` soldiers to a landing place, not before `from`, if `leaves` more stay at home, and
+  -- waits for `rest` after they were lost or came home.
+  party = { size = 3, from = 150 * SECOND, leaves = 1, rest = 40 * SECOND },
+  -- A blockhouse after this many alarms, or a lost building, and another after twice as many.
+  -- There is one alarm in 10 seconds while its settlers or buildings are hit.
+  alarms = 2,
+}
+-- What a plan may choose as well. Without them the side picks at random, and the upgrades by `choose_upgrade`.
+local CHOICES = { pack = "string", favourite = "string", charter = "string", province = "string", upgrades = "table" }
+-- The pack for growth is weak at first, so that side saves for a Township with fewer soldiers.
+local GROWTH_SOLDIERS = 3
 
--- It trains settlers up to this many at first, this many more each minute, and `most` at last.
-local SETTLERS = { first = 8, more = 1, most = 10 }
-
--- It sends this many soldiers to a landing place, from this time on, if so many more stay at home.
-local PARTY, PARTY_FROM, PARTY_LEAVES = 3, 150 * SECOND, 1
-local PARTY_REST = 40 * SECOND -- how long it waits after a party was lost or came home
-local GATHER = 15 * SECOND     -- an attack waits at a ford for its last ones no longer than this
+-- A whole plan: PLAN with `changes`, for a side with this pack.
+local function new_plan(pack, changes)
+  local plan = {}
+  for key, value in pairs(PLAN) do
+    if type(value) == "table" then
+      plan[key] = {}
+      for name, number in pairs(value) do plan[key][name] = number end
+    else
+      plan[key] = value
+    end
+  end
+  if pack == "growth" then plan.save_township.soldiers = GROWTH_SOLDIERS end
+  for key, value in pairs(changes or {}) do
+    local expected = CHOICES[key] or type(PLAN[key])
+    if type(value) ~= expected then error("Plan: " .. key .. " is a " .. type(value) .. ", and should be a " .. expected) end
+    if PLAN[key] and expected == "table" then
+      for name, number in pairs(value) do
+        if not PLAN[key][name] then error("Plan: " .. key .. " has no " .. name) end
+        plan[key][name] = number
+      end
+    else
+      plan[key] = value
+    end
+  end
+  return plan
+end
 
 local THREAT = 155             -- an enemy this near to one of its buildings is an attack,
 local GUN_THREAT = 215         -- and a siege gun from farther away
 
-local function new_brain()
-  return { wave = FIRST_WAVE, favourite = SOLDIERS[random(#SOLDIERS - 1)], attacking = false, sent = 0 }
+local function new_brain(pack)
+  local plan = new_plan(pack)
+  return { plan = plan, wave = plan.first_wave, favourite = SOLDIERS[random(#SOLDIERS - 1)], attacking = false, sent = 0 }
+end
+
+-- Changes how a side plays, best at the start of a match: `changes` has only what differs from PLAN.
+-- With `plays` this file plays the side, also if it is the player's.
+local function set_plan(team, changes, plays)
+  local side = state.sides[team]
+  local pack = changes.pack or side.pack
+  local plan = new_plan(pack, changes)
+  side.pack, side.plays = pack, plays or nil
+  side.brain.plan, side.brain.wave = plan, plan.first_wave
+  side.brain.favourite = plan.favourite or side.brain.favourite
 end
 
 local function count_people(team)
@@ -128,7 +172,7 @@ end
 local function needs_blockhouse(team)
   local side, built = state.sides[team], count_buildings(team, "blockhouse")
   return side.charter ~= nil and built < BUILDINGS.blockhouse.most
-    and ((side.shipped.blockhouse or 0) > 0 or side.buildings_lost + side.alarms / ALARMS >= built + 1)
+    and ((side.shipped.blockhouse or 0) > 0 or side.buildings_lost + side.alarms / side.brain.plan.alarms >= built + 1)
 end
 
 -- A place for a blockhouse on the side of the last attack.
@@ -170,7 +214,7 @@ end
 
 -- Is it large enough to stop training and save for the charter?
 local function saves_for_charter(side, count, soldiers)
-  local at = side.charter and PROVINCE_AT or side.pack == "growth" and GROWTH_AT or CHARTER_AT
+  local at = side.charter and side.brain.plan.save_province or side.brain.plan.save_township
   return Buildings.next_step(side) ~= nil and not side.advancing and count.settler >= at.settlers and #soldiers >= at.soldiers
 end
 
@@ -196,8 +240,11 @@ local function choose_charter(team, soldiers)
   return #soldiers >= #enemies and "growers" or "militia"
 end
 
--- The upgrade for the sort of soldiers it has many of, else the tools. Nil if there is none to make.
+-- The next of its plan, or the upgrade for the sort of soldiers it has many of, else the tools. Nil if there is none to make.
 local function choose_upgrade(team)
+  for _, kind in ipairs(state.sides[team].brain.plan.upgrades or {}) do
+    if Buildings.can_upgrade(team, kind) then return kind end
+  end
   local count, best, most = count_people(team), nil, nil
   for _, kind in ipairs(Rules.UPGRADE_ORDER) do
     local use = kind == "tools" and MANY - 0.5 or 0
@@ -210,12 +257,13 @@ end
 -- Does it want one more siege gun, and has it room for one? `waiting` are those in work.
 local function wants_gun(team, count, soldiers, waiting)
   local people, room = population(team)
-  return people + Colony.heads("gun") <= room and state.sides[team].province ~= nil and count.gun + waiting < MOST_GUNS and #soldiers - count.gun >= ESCORT
+  local plan = state.sides[team].brain.plan
+  return people + Colony.heads("gun") <= room and state.sides[team].province ~= nil and count.gun + waiting < plan.guns and #soldiers - count.gun >= plan.escort
 end
 
 -- The places that soldiers and settlers leave free, so that there is room for the next siege gun.
 local function gun_places(team, count, waiting)
-  return state.sides[team].province and count.gun + waiting < MOST_GUNS and Colony.heads("gun") or 0
+  return state.sides[team].province and count.gun + waiting < state.sides[team].brain.plan.guns and Colony.heads("gun") or 0
 end
 
 -- Is this enemy near enough to a building to attack it?
@@ -235,7 +283,7 @@ local function find_damaged(team, settlers)
 end
 
 local function run_economy(team, side, town, settlers, count, saving)
-  local minutes = state.tick / (60 * SECOND)
+  local minutes, plan = state.tick / (60 * SECOND), side.brain.plan
   local barracks, unfinished = {}, false
   for _, building in ipairs(state.buildings) do
     if building.team == team then
@@ -271,7 +319,7 @@ local function run_economy(team, side, town, settlers, count, saving)
     if column and builder then start_building(team, kind, column, row, { builder }) end
   end
   if not unfinished then
-    if #barracks == 0 and count.settler >= 7 or #barracks == 1 and minutes > 6 then
+    if #barracks == 0 and count.settler >= plan.barracks or #barracks == 1 and minutes > 6 then
       put_up("barracks")
     elseif room - people <= 2 and room < most_people(team) then
       put_up("house")
@@ -283,7 +331,7 @@ local function run_economy(team, side, town, settlers, count, saving)
       put_up("farm")
     end
   end
-  if #town.queue == 0 and not saving and count.settler < min(SETTLERS.most, SETTLERS.first + SETTLERS.more * minutes) then train(town, "settler") end
+  if #town.queue == 0 and not saving and count.settler < min(plan.settlers.most, plan.settlers.first + plan.settlers.more * minutes) then train(town, "settler") end
 end
 
 -- The kind that beats what the enemy has most of. `can` says which kinds it can train now.
@@ -305,7 +353,7 @@ local function choose_soldier(team, brain, can)
   local kinds = {}
   for _, kind in ipairs(SOLDIERS) do if can[kind] then kinds[#kinds + 1] = kind end end
   local kind = find_answer(team, can) or brain.favourite
-  return random(10) <= 6 and can[kind] and kind or kinds[random(#kinds)]
+  return random(10) <= brain.plan.counter and can[kind] and kind or kinds[random(#kinds)]
 end
 
 -- Can it pay for this and still have what it saves for? `reserve` is that price, or nil.
@@ -344,7 +392,7 @@ local function run_training(team, brain, soldiers, reserve)
   end
   local people, room = population(team)
   if people + gun_places(team, count, guns) >= room and not brain.alarmed then return end
-  local most = ARMY_AT_START + state.tick // ONE_MORE + (brain.alarmed and RESERVE or 0)
+  local most = brain.plan.army + state.tick // brain.plan.one_more + (brain.alarmed and brain.plan.reserve or 0)
   if not idle or #soldiers - count.gun + waiting >= most then return end
   -- It saves up for one kind, and does not take whatever is cheap.
   brain.next = brain.next or choose_soldier(team, brain, can)
@@ -376,13 +424,13 @@ local function run_party(team, brain, threat)
     if unit.posted and unit.team == team then members[#members + 1] = unit end
   end
   local place = state.landings[brain.place]
-  if #members == 0 and place then brain.place, brain.next_party = nil, max(brain.next_party or 0, state.tick + PARTY_REST) end
+  if #members == 0 and place then brain.place, brain.next_party = nil, max(brain.next_party or 0, state.tick + brain.plan.party.rest) end
   if #members > 0 then
     local enemies = place.here[3 - team]
     if enemies > #members or threat or state.tick >= Rules.LAST_BATTLE then
       if enemies > #members then retreat(members) emit("party gives up") end
       for _, unit in ipairs(members) do unit.posted = nil end
-      brain.next_party = state.tick + PARTY_REST
+      brain.next_party = state.tick + brain.plan.party.rest
     else
       local idle = {}
       for _, unit in ipairs(members) do
@@ -397,8 +445,9 @@ end
 
 -- Sends a few to a landing place, if enough stay at home.
 local function start_party(team, brain, home)
-  if state.tick < max(PARTY_FROM, brain.next_party or 0) or state.tick >= Rules.LAST_BATTLE or #home < PARTY + PARTY_LEAVES then return end
-  local i = find_landing(team, town_of(team), PARTY)
+  local plan = brain.plan.party
+  if state.tick < max(plan.from, brain.next_party or 0) or state.tick >= Rules.LAST_BATTLE or #home < plan.size + plan.leaves then return end
+  local i = find_landing(team, town_of(team), plan.size)
   if not i then return end
   local place = state.landings[i]
   table.sort(home, function(a, b)
@@ -406,7 +455,7 @@ local function start_party(team, brain, home)
     return far_a < far_b or far_a == far_b and a.id < b.id
   end)
   local party = {}
-  for k = 1, PARTY do
+  for k = 1, plan.size do
     party[k] = table.remove(home, 1)
     party[k].posted = true
   end
@@ -427,7 +476,7 @@ local function choose_shore(team, brain)
 end
 
 local function run_army(team, brain, town, soldiers)
-  local threat, attackers = nil, 0
+  local plan, threat, attackers = brain.plan, nil, 0
   for _, unit in ipairs(state.units) do
     if unit.team ~= team then
       local near = false
@@ -464,7 +513,7 @@ local function run_army(team, brain, town, soldiers)
   choose_shore(team, brain)
   -- In the last battle nobody stays at home, and nobody waits for more.
   local last = state.tick >= Rules.LAST_BATTLE
-  local guards = last and 0 or floor(#home * GUARD + 0.5)
+  local guards = last and 0 or floor(#home * plan.guard + 0.5)
   local ready = #home - guards + #party -- for an attack, which the party joins
   if threat then
     local free = {}
@@ -482,7 +531,7 @@ local function run_army(team, brain, town, soldiers)
     if #away <= brain.sent * 0.3 then
       if not last then retreat(away) end
       for _, unit in ipairs(away) do unit.raiding = nil end
-      brain.attacking, brain.wave = false, min(LARGEST_WAVE, brain.wave + 2)
+      brain.attacking, brain.wave = false, min(plan.largest_wave, brain.wave + plan.wave_step)
       return
     end
     local idle = {}
@@ -494,15 +543,15 @@ local function run_army(team, brain, town, soldiers)
     local through = state.landings[brain.through]
     if through and not last then
       brain.waits_from = brain.waits_from or state.tick
-      if state.tick - brain.waits_from < GATHER and (through.owner ~= team or #idle < #away) then return end
+      if state.tick - brain.waits_from < plan.gather and (through.owner ~= team or #idle < #away) then return end
     end
     brain.through = nil
     local target = nearest(state.buildings, idle[1].x, idle[1].y, function(b) return b.team ~= team end)
-    if #away >= LARGEST_WAVE then target = nearest(state.buildings, idle[1].x, idle[1].y, function(b) return b.team ~= team and b.kind == "blockhouse" end) or town_of(3 - team) end
+    if #away >= plan.largest_wave then target = nearest(state.buildings, idle[1].x, idle[1].y, function(b) return b.team ~= team and b.kind == "blockhouse" end) or town_of(3 - team) end
     if target then give(idle, "attack", target) end
-  elseif last and #home >= LAST_WAVE or not threat and state.tick > PEACE and ready >= ENOUGH * defenders and (ready >= min(brain.wave, FIRST_WAVE + 2 + defenders)
-    or #guns >= GUNS_READY and state.tick > Rules.SIEGE_TIME and ready >= ESCORT
-    or ready >= 4 and #soldiers >= OVERWHELMING * defenders) then
+  elseif last and #home >= plan.last_wave or not threat and state.tick > plan.peace and ready >= plan.enough * defenders and (ready >= min(brain.wave, plan.first_wave + 2 + defenders)
+    or #guns >= plan.guns_ready and state.tick > Rules.SIEGE_TIME and ready >= plan.escort
+    or ready >= 4 and #soldiers >= plan.overwhelming * defenders) then
     -- Small waves raid the nearest building. Large ones go for the town center.
     local target = town_of(3 - team)
     local raiders = {}
@@ -512,11 +561,11 @@ local function run_army(team, brain, town, soldiers)
     for _, unit in ipairs(party) do
       unit.posted, raiders[#raiders + 1] = nil, unit
     end
-    if #raiders < LARGEST_WAVE and not last then
+    if #raiders < plan.largest_wave and not last then
       target = nearest(state.buildings, town.x, town.y, function(b) return b.team ~= team and b.kind ~= "blockhouse" end)
     end
     -- Siege guns go along if enough soldiers walk with them, to a blockhouse first.
-    if #guns > 0 and (#raiders >= ESCORT or last) then
+    if #guns > 0 and (#raiders >= plan.escort or last) then
       for _, gun in ipairs(guns) do raiders[#raiders + 1] = gun end
       target = nearest(state.buildings, town.x, town.y, function(b) return b.team ~= team and b.kind == "blockhouse" end) or town_of(3 - team)
     end
@@ -560,7 +609,7 @@ local function choose_card(team, saving)
     elseif card.builds then
       use = 420
     elseif card.units[1] == "settler" then
-      use = count.settler < SETTLERS.first and 800 or 350
+      use = count.settler < side.brain.plan.settlers.first and 800 or 350
     else
       use = 300 * Colony.heads_of(card)
     end
@@ -575,7 +624,8 @@ local function think(team)
   local count, settlers, soldiers = count_people(team)
   local saving = saves_for_charter(side, count, soldiers)
   if saving and Buildings.can_advance(team) then
-    advance(team, (side.charter and Rules.PROVINCE_ORDER or Rules.CHARTER_ORDER)[random(2)])
+    local plan, order = brain.plan, side.charter and Rules.PROVINCE_ORDER or Rules.CHARTER_ORDER
+    advance(team, side.charter and plan.province or not side.charter and plan.charter or order[random(2)])
   end
   run_economy(team, side, town, settlers, count, saving)
   run_training(team, brain, soldiers, saving and Buildings.next_step(side) and Buildings.next_step(side).cost)
@@ -584,8 +634,8 @@ local function think(team)
 end
 
 return {
-  gun_places = gun_places, find_wants = find_wants, can_spare = can_spare, choose_upgrade = choose_upgrade, wants_gun = wants_gun, threatens = threatens, PARTY = PARTY, PARTY_FROM = PARTY_FROM, PARTY_REST = PARTY_REST, find_landing = find_landing, MOST_GUNS = MOST_GUNS, GUNS_READY = GUNS_READY, ESCORT = ESCORT,
-  THINK_EVERY = THINK_EVERY, LAST_WAVE = LAST_WAVE, COUNTER = COUNTER, new_brain = new_brain,
+  gun_places = gun_places, find_wants = find_wants, can_spare = can_spare, choose_upgrade = choose_upgrade, wants_gun = wants_gun, threatens = threatens, find_landing = find_landing,
+  THINK_EVERY = THINK_EVERY, PLAN = PLAN, COUNTER = COUNTER, new_brain = new_brain, set_plan = set_plan,
   count_people = count_people, find_place = find_place, needs_farm = needs_farm, far_picker = far_picker,
   find_guard_place = find_guard_place, find_damaged = find_damaged, needs_blockhouse = needs_blockhouse, count_buildings = count_buildings,
   find_answer = find_answer, saves_for_charter = saves_for_charter, choose_charter = choose_charter, choose_card = choose_card, think = think,

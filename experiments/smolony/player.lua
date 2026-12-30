@@ -104,11 +104,11 @@ local function send_party(town, soldiers, count, threat)
   local place, alive = state.landings[party_place], {}
   for _, id in ipairs(party) do if thing_by_id[id] then alive[#alive + 1] = thing_by_id[id] end end
   -- A whole army goes on once the place is taken. A few stay to hold it.
-  if place and place.owner == PLAYER and #party > Rival.PARTY then party, party_place, place = {}, nil, nil end
+  if place and place.owner == PLAYER and #party > Rival.PLAN.party.size then party, party_place, place = {}, nil, nil end
   if place then
     local more = place.here[RIVAL] > #alive
     if attacking or threat or #alive == 0 or more or state.tick > party_until and place.owner ~= PLAYER then
-      party, party_place, next_party = {}, nil, state.tick + Rival.PARTY_REST
+      party, party_place, next_party = {}, nil, state.tick + Rival.PLAN.party.rest
       if more and how.looks and #alive > 0 and not attacking then
         for _, unit in ipairs(alive) do
           tap_unit(unit)
@@ -119,7 +119,7 @@ local function send_party(town, soldiers, count, threat)
     end
     return false
   end
-  if attacking or threat or state.tick < max(Rival.PARTY_FROM, next_party) or state.tick >= Rules.LAST_BATTLE or #soldiers - count.gun <= Rival.PARTY then return false end
+  if attacking or threat or state.tick < max(Rival.PLAN.party.from, next_party) or state.tick >= Rules.LAST_BATTLE or #soldiers - count.gun <= Rival.PLAN.party.size then return false end
   local i = Rival.find_landing(PLAYER, town, #soldiers)
   if not i then return false end
   place = state.landings[i]
@@ -137,7 +137,7 @@ local function send_party(town, soldiers, count, threat)
     local far_a, far_b = Map.way(a.x, a.y, place.x, place.y), Map.way(b.x, b.y, place.x, place.y)
     return far_a < far_b or far_a == far_b and a.id < b.id
   end)
-  for k = 1, Rival.PARTY do
+  for k = 1, Rival.PLAN.party.size do
     party[k] = free[k].id
     tap_unit(free[k])
     tap_map(place)
@@ -181,7 +181,7 @@ local function decide()
     fighting = fighting or unit.foe ~= nil and (attacking or not posted)
   end
   local last = state.tick >= Rules.LAST_BATTLE -- then it attacks like the rival
-  if threat and #soldiers > 0 and not fighting and not attacking and not (last and #soldiers >= Rival.LAST_WAVE) then
+  if threat and #soldiers > 0 and not fighting and not attacking and not (last and #soldiers >= Rival.PLAN.last_wave) then
     press_button(ARMY)
     tap_unit(threat)
     return
@@ -353,9 +353,9 @@ local function decide()
       tap_map(target)
     end
   elseif last then
-    attacking = #soldiers >= Rival.LAST_WAVE
-  elseif how.looks and not threat and state.tick > SIEGE_TIME and count.gun >= Rival.GUNS_READY
-    and #soldiers - count.gun >= Rival.ESCORT and #soldiers > rivals then
+    attacking = #soldiers >= Rival.PLAN.last_wave
+  elseif how.looks and not threat and state.tick > SIEGE_TIME and count.gun >= Rival.PLAN.guns_ready
+    and #soldiers - count.gun >= Rival.PLAN.escort and #soldiers > rivals then
     attacking = true -- siege guns are of no use at home
   elseif #soldiers >= how.wave and not threat and (not how.waits or state.tick > SIEGE_TIME - 30 * SECOND) then
     -- Who compares also knows that a town center is hard to take before 9:00.
