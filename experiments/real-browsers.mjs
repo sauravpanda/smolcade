@@ -63,7 +63,7 @@ async function onHashes(name, agent, { hashes, seconds }) {
 }
 
 async function onPlay(name, folder, agent, report) {
-  const { from, inputs, hash, time, ...rest } = report;
+  const { from, seed, inputs, hash, time, ...rest } = report;
   // A reload starts a new game.
   if (from === 0) plays.set(name, { inputs: [], time: null });
   const play = plays.get(name);
@@ -72,7 +72,7 @@ async function onPlay(name, folder, agent, report) {
   play.time = time;
   play.inputs.push(...inputs);
   const ticks = play.inputs.length;
-  const game = { folder, ticks, seed: 1, steps: toSteps(play.inputs) };
+  const game = { folder, ticks, seed, steps: toSteps(play.inputs) };
   print({
     name,
     folder,

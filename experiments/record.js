@@ -2,6 +2,7 @@
 // the engine and reports it once a second. The player itself is unchanged.
 {
   const inputs = [];
+  let seed = 1;
   const errors = [];
   let core = null;
   let frames = [];
@@ -33,7 +34,13 @@
       inputs.push(pointing ? [buttons, x, y] : [buttons]);
       return core.tick(buttons, pointing, x, y);
     };
-    return { module, instance: { exports: { ...core, tick } } };
+    // A new game starts a new record.
+    const load = (length, newSeed) => {
+      seed = Number(newSeed);
+      inputs.length = sent = 0;
+      return core.load(length, newSeed);
+    };
+    return { module, instance: { exports: { ...core, tick, load } } };
   };
 
   const frame = (now) => {
@@ -67,6 +74,7 @@
     const gaps = frames.slice(1).map((time, i) => time - frames[i]);
     const body = JSON.stringify({
       from: sent,
+      seed,
       inputs: inputs.slice(sent),
       hash,
       time: performance.now(),

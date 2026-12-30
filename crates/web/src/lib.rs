@@ -1,6 +1,6 @@
 //! C interface to the core for a browser page. Each call returns true on
 //! success. Text goes in through `reserve` and comes out through `text_ptr`
-//! and `text_len`: the result of `hash` or `scene`, or the message after a failure.
+//! and `text_len`: the result of `hash`, `state` or `scene`, or the message after a failure.
 
 use serde_json::json;
 use smolcade_core::{Error, Game, Input};
@@ -176,6 +176,12 @@ pub extern "C" fn hash() -> bool {
     run(|player| Ok(format!("{:016x}", loaded(player)?.hash()?)))
 }
 
+/// Leaves the script's `state` table in the text buffer, as JSON.
+#[unsafe(no_mangle)]
+pub extern "C" fn state() -> bool {
+    run(|player| Ok(loaded(player)?.state()?.to_string()))
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn text_ptr() -> *const u8 {
     PLAYER.with_borrow(|player| player.text.as_ptr())
@@ -207,6 +213,8 @@ mod tests {
                 assert!(text().contains("#101820"), "{}", text());
             }
         }
+        assert!(state());
+        assert!(text().starts_with('{'), "{}", text());
         assert!(hash());
         text()
     }
