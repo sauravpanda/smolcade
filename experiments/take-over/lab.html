@@ -1,0 +1,162 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Take over: measurements</title>
+<link rel="icon" href="data:,">
+<!-- Opened by equal.mjs and speed.mjs. Uses the real guide of the player, but gives it the ticks
+     and the input itself, as fast as it can take them. -->
+<nav id="back"></nav>
+<main id="stage"><canvas id="screen" width="320" height="180"></canvas></main>
+<script type="module">
+import { GAMES } from "../../crates/web/games.js";
+import { loadGame } from "../../crates/web/smolcade.js";
+import { setUp } from "../../crates/web/takeover.js";
+import { Hand, Tape, versionOf } from "../../crates/web/tape.js";
+
+// Not a timer: browsers slow those down in tabs that nobody sees.
+const pause = () => new Promise((done) => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = done;
+  port2.postMessage(0);
+});
+const get = async (path) => {
+  const response = await fetch(`../../games/${path}`);
+  if (!response.ok) throw new Error(path);
+  return response.text();
+};
+const wasm = await (await fetch("../../target/wasm32-unknown-unknown/web/smolcade_web.wasm")).arrayBuffer();
+const start = async (name) => {
+  const [json, lua] = await Promise.all([get(`${name}/game.json`), get(`${name}/main.lua`)]);
+  const load = () => loadGame(wasm, json, lua, 1n, (file) => get(`${name}/${file}`));
+  return { game: await load(), load };
+};
+
+let state = 1;
+const random = (n) => (state = (state * 48271) % 2147483647) % n;
+
+// Random buttons and touches. The first ticks start a match in Kettle Clash.
+function randomInput([wide, high], begin) {
+  const script = begin ? [...Array(1 + random(40)).fill(0), 4, 4, 0, 0, 16, 16, 0] : [];
+  let [buttons, pointer] = [0, null];
+  return {
+    forget() {},
+    next() {
+      if (script.length) return { buttons: script.shift(), pointer: null };
+      if (random(12) === 0) buttons = random(64);
+      if (random(20) === 0) pointer = random(2) ? [random(wide * 10) / 10, random(high * 10) / 10] : null;
+      else if (pointer) pointer = pointer.map((v, i) => Math.max(0, Math.min([wide, high][i], v + (random(41) - 20) / 10)));
+      return { buttons, pointer };
+    },
+  };
+}
+const nothing = { forget() {}, next: () => ({ buttons: 0, pointer: null }) };
+const visible = (words) => [...document.querySelectorAll("#take-dialog[open] button")].find((b) => b.textContent.startsWith(words));
+
+window.lab = {
+  // Plays `count` games: one person plays and sends, another jumps about, takes over, plays and
+  // sends. Returns the links that come out of it.
+  async equal(name, count, seed) {
+    state = seed;
+    const { game, load } = await start(name);
+    const { size } = game.scene();
+    Object.defineProperty(navigator, "share", { value: undefined });
+    const guide = await setUp({ game, load, wasm, title: name, rules: GAMES[name].takeOver });
+    const play = (ticks, input) => {
+      for (let i = 0; i < ticks; i++) {
+        guide.run(1, input);
+        visible("Close")?.click();
+      }
+    };
+    const send = () => {
+      document.getElementById("take-pause").click();
+      visible("Send").click();
+      return document.querySelector("#take-dialog textarea").value;
+    };
+    const codes = [];
+    for (let i = 0; i < count; i++) {
+      history.replaceState(null, "", location.pathname);
+      document.getElementById("take-dialog").open && visible("Back").click();
+      document.getElementById("take-dialog").open && visible("Go on").click();
+      guide.start(() => {});
+      play(400 + random(400), randomInput(size, true));
+      history.replaceState(null, "", new URL(send()).hash);
+      visible("Back").click();
+      (visible("Go on") ?? visible("Close")).click();
+      guide.start(() => {});
+      visible("Watch").click();
+      const slider = document.getElementById("take-slider");
+      const whole = Number(slider.max);
+      for (let jump = 0; jump < 4; jump++) {
+        slider.value = random(whole);
+        slider.dispatchEvent(new Event("input"));
+        for (let n = random(20); n >= 0; n--) guide.run(3, nothing);
+        await pause();
+        visible("Choose")?.click();
+      }
+      // The end of the replay may have been reached, and shown its panel.
+      visible("Choose")?.click();
+      document.getElementById("take-over").click();
+      for (let n = 0; document.body.dataset.hands !== "you"; n++) {
+        if (n > 5000) throw new Error("never took over");
+        guide.run(30, nothing);
+      }
+      play(150 + random(400), randomInput(size, false));
+      const address = send();
+      codes.push({ code: new URL(address).hash.slice(3), version: versionOf(wasm, game.sources) });
+      if (i % 5 === 0) await pause();
+    }
+    return codes;
+  },
+
+  // Times the parts that a player would notice.
+  async speed(name, runs, seed) {
+    const { game, load } = await start(name);
+    const { game: copy } = await start(name);
+    const tape = new Tape();
+    for (const run of runs) tape.add(...run);
+    const time = (action) => {
+      const began = performance.now();
+      action();
+      return performance.now() - began;
+    };
+    const next = tape.from(0);
+    const step = (player, read) => {
+      const [buttons, x, y] = read();
+      player.tick(buttons, x < 0 ? null : [x, y]);
+    };
+    const every = Math.max(300, Math.ceil(tape.ticks / 30));
+    const moments = [];
+    const saves = [];
+    copy.restart(BigInt(seed));
+    const whole = time(() => {
+      for (let t = 0; t < tape.ticks; t++) {
+        if (t % every === 0) saves.push(time(() => moments.push(copy.save())));
+        step(copy, next);
+      }
+    });
+    const hash = copy.hash();
+    // To the tick right before each kept moment: the furthest that a jump has to play.
+    const jumps = moments.map((moment, i) => time(() => {
+      game.restore(moment);
+      const read = tape.from(i * every);
+      const last = Math.min(every - 1, tape.ticks - i * every);
+      for (let t = 0; t < last; t++) step(game, read);
+    })).sort((a, b) => a - b);
+    const fresh = time(() => {
+      game.restart(BigInt(seed));
+      const read = tape.from(0);
+      for (let t = 0; t < tape.ticks; t++) step(game, read);
+    });
+    // The cost of recording for one tick, without the game.
+    const [hand, record] = [new Hand(), new Tape()];
+    const recording = time(() => {
+      for (let t = 0; t < 200000; t++) record.add(...hand.next({ buttons: t & 63, pointer: [t % 320, t % 180] }));
+    }) / 200000;
+    const state = time(() => { for (let i = 0; i < 300; i++) game.state(); }) / 300;
+    return {
+      whole, fresh, same: hash === game.hash(), hash, kept: moments.length, megabytes: (moments.length * moments[0].memory.length) / 1e6,
+      save: saves.reduce((a, b) => a + b) / saves.length, jump: [jumps[jumps.length >> 1], jumps.at(-1)], recording, state,
+      version: time(() => versionOf(wasm, game.sources)),
+    };
+  },
+};
+</script>
