@@ -46,6 +46,7 @@ async function play(name, seed) {
       kills: times("kill"), waves: times("wave"), entities: Object.keys(entities).length,
       gaveUp: times("give up") > 0, timeUp: times("time up") > 0, record, charters: state.sides.map((side) => side.charter), provinces: state.sides.map((side) => side.province), damage: state.sides.map((side) => side.town_damage ?? {}),
       upgrades: state.sides.map((side) => Object.entries(side.upgrades ?? {}).sort((a, b) => a[1] - b[1]).map(([kind]) => kind)), made: state.sides.map((side) => side.made),
+      packs: state.sides.map((side) => side.pack), randomPack: /player: pack \w+ random/.test(stderr),
       ships: state.sides.map((side) => side.shipments).join("/"),
     };
   } catch (error) {
@@ -73,7 +74,7 @@ for (const r of results) {
   console.log(
     `${r.name.padEnd(9)} seed ${String(r.seed).padStart(2)}  ${r.result.padEnd(5)} ${clock(r.ticks).padStart(5)}` +
       `  kills ${r.kills}, enemy waves ${r.waves}, shipments ${r.ships}` +
-      (r.record ? `, ${r.gaveUp ? "gave up" : r.timeUp ? "time up" : "town fell"}, ${r.charters.map((c) => c ?? "none").join("/")}` +
+      (r.record ? `, ${r.packs.join("/")}${r.randomPack ? " (random)" : ""}, ${r.gaveUp ? "gave up" : r.timeUp ? "time up" : "town fell"}, ${r.charters.map((c) => c ?? "none").join("/")}` +
         ` at ${r.record.charter_at.map((t) => (t ? clock(t) : "-")).join("/")}, ` +
         `${r.provinces.map((c) => c ?? "none").join("/")} at ${r.record.province_at.map((t) => (t ? clock(t) : "-")).join("/")}, ` +
         `${r.upgrades.map((list) => list.join("+") || "none").join("/")}, guns ${r.made.map((m) => m.gun ?? 0).join("/")}` +
@@ -110,6 +111,14 @@ for (const [title, some] of [
       console.log(`  player with ${name} won ${share(own.filter((r) => r.result === "win").length, own.length)}`);
     }
   }
+}
+// Packs, and what the two sides got from them.
+const PACKS = ["growth", "raid", "siege"];
+for (const [title, some] of [["all", played], ["picked at random", played.filter((r) => r.randomPack)]]) {
+  const differ = some.filter((r) => r.packs[0] !== r.packs[1]);
+  const text = (list, name) => share(list.filter((r) => r.packs[winner(r)] === name).length, list.length);
+  console.log(`packs differ, ${title}: ${PACKS.map((name) => `${name} won ${text(differ.filter((r) => r.packs.includes(name)), name)}`).join(", ")}`);
+  console.log(`  ${PACKS.map((name, i) => [name, PACKS[(i + 1) % 3]]).map(([a, b]) => `${a} against ${b} ${text(differ.filter((r) => r.packs.includes(a) && r.packs.includes(b)), a)}`).join(", ")}`);
 }
 // Upgrades: what is taken by choice (the rival always chooses), and who wins with a random one.
 const UPGRADES = ["powder", "points", "tools"];

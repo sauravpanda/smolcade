@@ -11,8 +11,8 @@ local Colony = require("colony")
 local Work = require("work")
 local Rival = require("rival")
 local floor, max, random = math.floor, math.max, math.random
-local PLAYER, RIVAL, GOODS, CARDS, UNITS, BUILDINGS =
-  Rules.PLAYER, Rules.RIVAL, Rules.GOODS, Rules.CARDS, Rules.UNITS, Rules.BUILDINGS
+local PLAYER, RIVAL, GOODS, UNITS, BUILDINGS =
+  Rules.PLAYER, Rules.RIVAL, Rules.GOODS, Rules.UNITS, Rules.BUILDINGS
 local Buildings = require("buildings")
 local Landings = require("landings")
 local UPGRADE_ORDER, UNIT_ORDER, SOLDIERS, SECOND, SIEGE_TIME =
@@ -25,12 +25,13 @@ local CELL, find_source, thing_by_id = Map.CELL, Work.find_source, Map.thing_by_
 -- whether it compares the armies before it attacks or retreats and trains from what is left
 -- over while it saves, `balance` the seconds between moving settlers to other goods,
 -- `waits` whether it attacks nobody before the siege, and `barracks` how many
--- it builds when it has wood to spare.
+-- it builds when it has wood to spare. `pack` is what fits this plan. It is taken in half the matches,
+-- and a random one in the others.
 local SKILLS = {
-  idle = { gap = 60, wave = 99, looks = false, barracks = 2 },
-  beginner = { gap = 240, wave = 8, looks = false, barracks = 2 },
-  average = { gap = 90, wave = 11, looks = true, barracks = 2, balance = 10 },
-  quick = { gap = 30, wave = 12, looks = true, barracks = 3, balance = 4, waits = true },
+  idle = { pack = "growth", gap = 60, wave = 99, looks = false, barracks = 2 },
+  beginner = { pack = "raid", gap = 240, wave = 8, looks = false, barracks = 2 },
+  average = { pack = "growth", gap = 90, wave = 11, looks = true, barracks = 2, balance = 10 },
+  quick = { pack = "siege", gap = 30, wave = 12, looks = true, barracks = 3, balance = 4, waits = true },
 }
 local how = SKILLS[skill == "" and "average" or skill] or error("Unknown skill " .. skill)
 
@@ -39,7 +40,7 @@ local attacking, through = false, nil -- `through` is the landing place an attac
 local party, party_place, party_until, next_party = {}, nil, 0, 0 -- a few soldiers on their way to a landing place
 local next_balance = 0
 local looked, acted = 0, 0 -- how often it looked for something to do, and found it
-local at_random = random(2) == 1
+local at_random, pack_at_random = random(2) == 1, random(2) == 1
 local ended = false
 local charter_at, province_at, farms_seen, next_minute = {}, {}, { 0, 0 }, 1
 
@@ -145,10 +146,24 @@ local function send_party(town, soldiers, count, threat)
   return true
 end
 
+-- Takes a card. With a harbour the page stays open for the second one, and it goes on there.
+local function choose_shipment(side, count, soldiers)
+  if state.choosing ~= "shipment" then press_button(SHIP) end
+  -- Soldiers join an attack at a landing place, and come home at other times.
+  local shore = attacking and Landings.next_choice(PLAYER) or nil
+  if (side.land_at ~= nil) ~= (shore ~= nil) and (side.land_at or Landings.next_choice(PLAYER)) then
+    press_button(LAND)
+    if side.land_at and Landings.next_choice(PLAYER) then press_button(LAND) end
+  end
+  local step = Rival.saves_for_charter(side, count, soldiers) and Buildings.next_step(side)
+  press_button(Rival.choose_card(PLAYER, step and step.cost) * 2)
+end
+
 local function decide()
   local side, town = state.sides[PLAYER], town_of(PLAYER)
   local count, settlers, soldiers = Rival.count_people(PLAYER)
   local people, room = population(PLAYER)
+  if side.offer and state.choosing == "shipment" then return choose_shipment(side, count, soldiers) end
 
   local threat
   for _, unit in ipairs(state.units) do
@@ -171,22 +186,7 @@ local function decide()
     tap_unit(threat)
     return
   end
-  if side.offer then
-    press_button(SHIP)
-    -- Soldiers join an attack at a landing place, and come home at other times.
-    local shore = attacking and Landings.next_choice(PLAYER) or nil
-    if (side.land_at ~= nil) ~= (shore ~= nil) and (side.land_at or Landings.next_choice(PLAYER)) then
-      press_button(LAND)
-      if side.land_at and Landings.next_choice(PLAYER) then press_button(LAND) end
-    end
-    local choice = 1
-    for i = 2, 3 do
-      local card = CARDS[side.offer[i]]
-      if card.units and people + #card.units <= room then choice = i end
-    end
-    press_button(choice * 2)
-    return
-  end
+  if side.offer then return choose_shipment(side, count, soldiers) end
   local saving = Rival.saves_for_charter(side, count, soldiers)
   local barracks, trainers, can, unfinished = {}, {}, {}, nil
   for _, building in ipairs(state.buildings) do
@@ -277,10 +277,10 @@ local function decide()
       and can_pay(side, BUILDINGS.barracks.cost) and put_up(BARRACKS, "barracks", town) then return end
     if room - people <= 2 and room < most_people(PLAYER) and can_pay(side, BUILDINGS.house.cost)
       and put_up(HOUSE, "house", town) then return end
-    if Rival.needs_blockhouse(PLAYER) and can_pay(side, BUILDINGS.blockhouse.cost) and put_up(BLOCKHOUSE, "blockhouse", town) then return end
+    if Rival.needs_blockhouse(PLAYER) and can_pay(side, Buildings.cost_of(PLAYER, "blockhouse")) and put_up(BLOCKHOUSE, "blockhouse", town) then return end
     if side.charter and Rival.count_buildings(PLAYER, "foundry") == 0 and can_pay(side, BUILDINGS.foundry.cost)
       and put_up(FOUNDRY, "foundry", town) then return end
-    if Rival.needs_farm(PLAYER, town) and can_pay(side, BUILDINGS.farm.cost) and put_up(FARM, "farm", town) then return end
+    if Rival.needs_farm(PLAYER, town) and can_pay(side, Buildings.cost_of(PLAYER, "farm")) and put_up(FARM, "farm", town) then return end
   end
   if people < room and #town.queue < 2 and count.settler < 13 and not saving and not side.advancing
     and can_pay(side, UNITS.settler.cost) then
@@ -474,7 +474,10 @@ function play()
   end
   rest = how.gap
   if state.phase == "title" then
-    tap(320, 150)
+    local pack, spot = pack_at_random and random(#Rules.PACK_ORDER) or nil, Rules.PACK_BUTTON
+    for i, name in ipairs(Rules.PACK_ORDER) do if not pack and name == how.pack then pack = i end end
+    print("pack " .. Rules.PACK_ORDER[pack] .. (pack_at_random and " random" or " chosen"))
+    tap(spot.x + (pack - 1) * spot.step + spot.w / 2, spot.y + spot.h / 2)
   elseif skill ~= "idle" then
     Map.read_state()
     decide()

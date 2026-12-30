@@ -14,6 +14,9 @@ This scene stays, to look at every picture and action in one place.
 ![A siege gun and its escort](shots/siege.jpg)
 ![The rival takes a landing place](shots/landing.jpg)
 ![Soldiers go ashore at a landing place, at phone size](shots/landing_phone.jpg)
+![The title screen with the three packs](shots/title.jpg)
+![The title screen at phone size](shots/title_phone.jpg)
+![A harbour takes two cards of a shipment](shots/harbour.jpg)
 
 More: [a ford on that map](shots/ford.jpg), [people](shots/people.jpg), [buildings and their stages](shots/buildings.jpg), [river](shots/river.jpg),
 [buttons](shots/buttons.jpg), [closest zoom on a sharp screen](shots/close.jpg),

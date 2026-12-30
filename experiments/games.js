@@ -36,7 +36,9 @@ export const GAMES = [
   ...make("Maths script", "experiments/maths", 100, 1000, key),
   ...make("Platformer by buttons", "games/platformer", 50, 2000, button),
   ...make("Shooter by buttons and touch", "games/shooter", 50, 2000, buttonAndTouch),
-  ...make("Smolony by touch", "games/smolony", 20, 12000, tapOrDrag),
+  // The first tap picks a pack and starts the match.
+  ...make("Smolony by touch", "games/smolony", 20, 12000, tapOrDrag)
+    .map((game) => ({ ...game, steps: [["@320,180", 5], ["none", 5], ...game.steps] })),
 ];
 
 const BITS = { none: 0, up: 1, down: 2, left: 4, right: 8, a: 16, b: 32 };

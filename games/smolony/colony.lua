@@ -72,6 +72,13 @@ local function heads(kind)
   return UNITS[kind] and (UNITS[kind].people or 1) or 0
 end
 
+-- How much room the people on a card need.
+local function heads_of(card)
+  local count = 0
+  for _, kind in ipairs(card.units or {}) do count = count + heads(kind) end
+  return count
+end
+
 local function full_health(team, kind)
   return UNITS[kind].health * (kind == "settler" and 1 or bonus(team, "health"))
 end
@@ -93,7 +100,7 @@ local function population(team)
     end
   end
   for _, arrival in ipairs(state.sides[team].arrivals) do
-    people = people + #(CARDS[arrival.card].units or {})
+    if not arrival.instead then people = people + heads_of(CARDS[arrival.card]) end
   end
   return people, min(most_people(team), room)
 end
@@ -339,7 +346,7 @@ local function remove_node(node)
 end
 
 return {
-  price_of = price_of, heads = heads, can_pay = can_pay, pay = pay, earn = earn, worth = worth, bonus = bonus,
+  price_of = price_of, heads = heads, heads_of = heads_of, can_pay = can_pay, pay = pay, earn = earn, worth = worth, bonus = bonus,
   most_people = most_people, population = population, town_of = town_of, say = say, tell = tell,
   add_unit = add_unit, box_at = box_at, add_box = add_box, add_node = add_node,
   add_building = add_building, distance_between = distance_between, reach_to = reach_to, nearest = nearest,

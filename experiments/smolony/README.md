@@ -16,6 +16,9 @@ attacks nobody before 8:30. All but `idle` become a Township and then a Province
 and siege guns. In about half the matches they pick both charters and the upgrades at random, else by a rule: when
 ahead in soldiers Growers and Gunners, when behind Militia and Harbour. The rival picks its charters at random.
 
+In half the matches they pick a random pack of shipments. In the others `beginner` takes RAID, `average` GROWTH and `quick` SIEGE,
+which fit how they play. The rival always picks at random.
+
 All but `idle` send soldiers to the landing places from 2:30 on. `average` and `quick` send the whole army while they have at
 least as many soldiers as the rival, and else 3. They take a landing place on the way to an attack, and let shipped soldiers
 land there. `beginner` always sends everybody.
@@ -23,48 +26,83 @@ land there. `beginner` always sends everybody.
 After a change of the rules, tune on some seeds and measure on others. Check that no match is a
 stalemate, that `idle` always loses, and how often the others win.
 
-On seeds 12001 to 12100, which were not used for tuning (those were 1 to 120) and were played once:
+On seeds 13001 to 13100, which were not used for tuning (those were 1 to 120) and were played once:
 
 | Player | Won | Target | Length | Median | Under 10 min | 10 to 15 | Over 15 |
 |---|---|---|---|---|---|---|---|
-| idle (40 seeds) | 0 of 40 | 0 | 10:00 to 10:01 | 10:00 | 0 | 40 | 0 |
-| beginner | 29 of 100 | 25 to 50% | 10:00 to 20:00 | 14:03 | 0 | 80 | 20 |
-| average | 52 of 100 | 50 to 70% | 10:16 to 20:00 | 13:51 | 0 | 92 | 8 |
-| quick | 75 of 100 | 70 to 90% | 10:04 to 19:55 | 13:27 | 0 | 91 | 9 |
+| idle (40 seeds) | 0 of 40 | 0 | 10:00 to 10:51 | 10:00 | 0 | 40 | 0 |
+| beginner | 44 of 100 | 25 to 50% | 10:07 to 20:00 | 14:13 | 0 | 66 | 34 |
+| **average** | **73 of 100** | 50 to 70% | 10:22 to 20:00 | 13:28 | 0 | 94 | 6 |
+| quick | 82 of 100 | 70 to 90% | 9:32 to 18:26 | 12:07 | 7 | 90 | 3 |
 
-With 100 matches a share is accurate to about 10 points. On the 120 tuning seeds, with the same rules, the three won 28, 59 and
-76%. Neither the rules nor the players were changed after the fresh seeds were played.
+With 100 matches a share is accurate to about 10 points. On the 120 tuning seeds the three won 40, 63 and 83%, with 50 wood less on one
+card. Neither the rules nor the players were changed after the fresh seeds were played.
 
 Over the 300 matches without `idle`:
 
 | | Result | Target |
 |---|---|---|
-| Took 10 to 15 minutes | 263 (88%), none under 9:00 or over 20:00 | 75%, none over 20:00 |
-| A landing place was taken, in the median match | 12 times, 10 of them from the other side | from the other side 3 times or more |
-| Who held more of the landing places won | 203 (68%) | 55 to 70% |
-| Soldiers shipped to a landing place, by the player and by the rival | 372 and 443 times | |
-| Charters differ: Militia won, player chose at random | 29 of 64 (45%) | 40 to 60% |
-| The same, all matches | 66 of 142 (46%) | 40 to 60% |
-| Provinces differ: Gunners won, player chose at random | 20 of 33 (61%) | only reported |
-| The same, all matches | 42 of 76 (55%) | only reported |
-| Median Province | 8:27, reached by 404 of 600 colonies (67%, step 3: 84%) | |
-| Matches with a siege gun | 213 (71%, step 3: 84%) | |
-| Siege guns did half or more of the damage to a town center that fell | 82 of 205 (40%, step 3: 56%) | |
-| Free choices of an upgrade: powder, points, tools | 21, 18, 61% | |
-| Goods unused at 10:00, player and rival (medians) | 462, 339 | |
-| Town centers that fell without an attack | 0 of 205 | 0 |
-| The attack that took a town center lasted | 21 to 73 s, median 33 | median 20 s or more |
-| Matches that ended at 20:00, because the time was up | 3 (1%) | |
-| Matches that ended by giving up | 92 (31%) | |
-| Trained: musketeer, pikeman, cavalry, ranger, siege gun | 36, 30, 17, 13, 4% | |
-| **Comebacks:** under half the other's people at a minute mark from 5:00 on, and won | **8 of 141 (6%)** | 15% |
+| Took 10 to 15 minutes | 250 (83%), none under 9:00 or over 20:00 | 75%, none over 20:00 |
+| A landing place was taken, in the median match | 11 times, 9 of them from the other side | from the other side 3 times or more |
+| Who held more of the landing places won | 211 (70%) | 55 to 70% |
+| Soldiers shipped to a landing place, by the player and by the rival | 210 and 159 times | |
+| Charters differ: Militia won, player chose at random | 24 of 56 (43%) | 40 to 60% |
+| Median Province | 8:08, reached by 398 of 600 colonies (66%) | |
+| Matches with a siege gun | 253 (84%) | |
+| Siege guns did half or more of the damage to a town center that fell | 137 of 227 (60%) | |
+| Free choices of an upgrade: powder, points, tools | 26, 21, 53% (step 4: 21, 18, 61%) | |
+| Goods unused at 10:00, player and rival (medians) | 546, 397 | |
+| Town centers that fell without an attack | 0 of 227 | 0 |
+| The attack that took a town center lasted | 21 to 64 s, median 28 | median 20 s or more |
+| Matches that ended at 20:00, because the time was up | 5 (2%) | |
+| Matches that ended by giving up | 68 (23%) | |
+| Trained: musketeer, pikeman, cavalry, ranger, siege gun | 32, 32, 19, 13, 4% | |
+| Comebacks: under half the other's people at a minute mark from 5:00 on, and won | 7 of 172 (4%) | only reported |
 
-In "all matches" half the players choose by who is ahead, so those numbers also show who was ahead. In the same way, holding more
-landing places does not have to be the reason for a win: a stronger army also holds more.
+Holding more landing places does not have to be the reason for a win: a stronger army also holds more.
 
-There are fewer Provinces and siege guns than in step 3. On the tuning seeds the share of Provinces fell step by step: 89% at
-first, 83 to 85% once the rival's small groups joined its attacks, 72% once the players sent whole armies and went on after
-taking a place, and 67% with the weaker rival. The likely reason is that more fights cost more soldiers, so less is saved.
+## Packs of shipments and the harbour (step 5)
+
+A colony picks one of three packs of 6 cards before the match. An offer shows 3 cards of its pack, or all that are left, and a used card
+returns when all have been used. Three simple rules keep an offer from being empty or stuck:
+
+- A card that cannot be used yet (by the number of the shipment, or because it needs a Township or a Province) is not offered.
+- When only such cards are left, the used ones return at once. Each pack has at least 3 cards that are always open.
+- When there is no room for the people or the building of a card, it brings their price in goods instead.
+
+| Pack | Cards |
+|---|---|
+| GROWTH | 250 food; 300 wood; 3 settlers; a farm; 3 musketeers; 400 food and 200 gold (from the 4th shipment) |
+| RAID | 200 gold; 250 food; 2 cavalry; 3 pikemen; 2 rangers; 3 cavalry (from the 5th) |
+| SIEGE | 400 wood; 300 gold; 3 pikemen; 3 musketeers; a blockhouse; a gun and 2 pikemen (needs a Province) |
+
+With the amounts of the plan RAID won 57 of 80 matches (71%) against the other two on seeds 1 to 60, GROWTH 41% and SIEGE 40%. So RAID brings less now, SIEGE more, and GROWTH a little
+less food. With GROWTH a colony saves for its Township with 3 soldiers, not 5.
+
+**The packs are not balanced yet.** On the last tuning run (360 matches, seeds 1 to 60) they were, on fresh seeds they are not. The fresh numbers are from seeds
+13001 to 13100 where the player picked at random, and from 270 more matches on seeds 13101 to 13190 where it always did:
+
+| Won against the other two | Tuning | Fresh | Target |
+|---|---|---|---|
+| **GROWTH** | 88 of 172 (51%) | 106 of 173 (61%) | 40 to 60% |
+| RAID | 82 of 160 (51%) | 103 of 184 (56%) | 40 to 60% |
+| **SIEGE** | 86 of 180 (48%) | 61 of 183 (33%) | 40 to 60% |
+
+Each share is accurate to about 7 points. Tuning stopped there, so that the fresh seeds stay an honest check. The next thing to try
+would be a stronger SIEGE, because its best card needs a Province, which a third of the colonies never reach.
+
+**Harbour** used to make shipments 30% cheaper, and Gunners beat it about 6 times in 10. Now every second shipment, beginning with the second as a Province,
+lets it take two of the three cards. In copies of the game where the provinces always differ, with random packs and charters:
+
+| Harbour | Gunners won |
+|---|---|
+| two cards of every shipment | 12 of 59 (20%), tuning seeds, provinces at random |
+| two cards of every second one, beginning with the first | 108 of 283 (38%), the same, six versions of the packs and the rival (27 to 58%) |
+| **two cards of every second one, beginning with the second** | 67 of 153 (44%), tuning seeds |
+| the same, **fresh seeds 13101 to 13190** | 46 of 108 (43%, accurate to 9 points; target 40 to 60%) |
+
+The rival has at most 10 settlers now (before 11), and one more soldier every 100 seconds (before 160). It is a little slower at first and
+stronger later, which helps a slow player more than a quick one.
 
 ## River, fords and landing places
 
@@ -80,7 +118,7 @@ built in the river or near a ford. There is a landing place in the middle of eac
 - **The rival** sends 3 soldiers to a landing place from 2:30 on, if one more stays at home. They stay to hold it. They leave when
   more enemies are there, or when its town is attacked. The next group waits 40 seconds. Its attacks go by way of a ford and
   gather there. When both sides sent soldiers again at once, a place changed hands 34 times in one match.
-- It has at most 11 settlers now, before 14, and one soldier more every 160 seconds, before 105. With the old numbers `quick` won 45
+- In step 4 it had at most 11 settlers, before 14, and one soldier more every 160 seconds, before 105. With the old numbers `quick` won 45
   to 58% of the tuning matches.
 - **No path from town to town** is drawn any more, only from both towns to both fords. Looking for a way around the river took
   too much of the work that one tick may do.
@@ -96,7 +134,7 @@ the rival) were played with three rules:
 
 The winners did not change. The rule only ends lost matches sooner, so it was kept.
 
-## Gunners and Harbour (step 3)
+## Gunners and Harbour before the packs (steps 3 and 4)
 
 **Two tries to make Gunners weaker changed nothing.** Few matches have a random choice and different provinces, and in "all
 matches" half the players take Gunners when they are ahead. So copies of the game were played where the provinces always differ, on
@@ -168,7 +206,7 @@ players. After is on the same seeds.
   A message and a countdown say so from 18:30 on.
 - An earlier version let worn town centers fall by themselves from 14:00 on. About one in six fell with nobody attacking (20 of 118 on
   seeds 41 to 80). The 29% that was written here was counted wrong: it missed short attacks.
-- **The rival** trains up to 14 settlers (before 13, now 11), and sooner. It may have one soldier more every 105 seconds, before 130 (now 160). It does not
+- **The rival** trains up to 14 settlers (before 13, now 10), and sooner. It may have one soldier more every 105 seconds, before 130 (now 100). It does not
   attack with fewer than 0.7 times the enemy's soldiers. Without this the players won too often after the changes below.
 - **Same for both sides:** idle soldiers near home answer an attack on their town. A group waits for its slowest. Settlers go on to the
   next unfinished building, and repair for 1 wood per 10 health once nobody has hit the building for 10 seconds.
@@ -228,7 +266,7 @@ These are not distances. They were changed for the balance, or to stay within th
 
 - Damage to buildings after 9:00 grows with the square of the time, not evenly: 1 + 3 x minutes², before 1 + 4 x
   minutes. This made the long matches shorter without making the short ones shorter still.
-- The rival attacks with at most 9 soldiers, before 11, and it may have one soldier more every 135 seconds (now 160), before 170.
+- The rival attacks with at most 9 soldiers, before 11, and it may have one soldier more every 135 seconds (now 100), before 170.
 - A colony may have 10 houses, 6 barracks and 3 foundries. Before, there was no limit, and a player with much wood could have
   passed the 1,000 entities of the engine, which ends the match with an error. No simulated match came near it.
 
@@ -236,11 +274,11 @@ These are not distances. They were changed for the balance, or to stay within th
 
 | | Most | Limit |
 |---|---|---|
-| Entities in the 100 matches of `quick` | 595 | 1,000 |
-| Entities in whole matches with 60 people, siege guns and all buildings burning, 8 maps | 857 | 1,000 |
+| Entities in 40 matches of `quick` | 582 | 1,000 |
+| Entities in whole matches with 60 people, siege guns and all buildings burning, 8 maps | 897 | 1,000 |
 | Work of one tick there | 500,000 | 5,000,000 |
-| Work of one tick in the 100 matches of `quick` | 530,000 | 5,000,000 |
-| Work of the tick that makes a map, 1,500 maps | 3,170,000 | 5,000,000 |
+| Work of one tick in 40 matches of `quick` | 520,000 | 5,000,000 |
+| Work of the tick that makes a map, 1,500 maps | 3,110,000 | 5,000,000 |
 
 A simulated player shows length, balance and errors. It cannot show whether the game is
 fun or easy to understand.

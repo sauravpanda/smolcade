@@ -82,7 +82,7 @@ end
 local function finish_building(building)
   building.done = true
   hide_bar(building, "work")
-  add_points(building.team, floor(worth(BUILDINGS[building.kind].cost) * BUILD_POINTS))
+  if not building.from_ship then add_points(building.team, floor(worth(BUILDINGS[building.kind].cost) * BUILD_POINTS)) end
   tell(building.team, "The " .. BUILDINGS[building.kind].name .. " is ready." .. (BUILDINGS[building.kind].upgrades and " Tap it to choose an upgrade." or ""))
   Colony.count_made(building.team, building.kind)
   emit("built " .. building.kind)
@@ -126,9 +126,10 @@ local function build(unit)
   end
   if not approach(unit, building, 13, UNITS.settler.speed) then return end
   local rule = BUILDINGS[building.kind]
-  building.work = building.work + 1
-  building.health = min(rule.health, building.health + rule.health * 0.9 / rule.time)
-  if building.work % 15 == 0 then
+  local step = building.from_ship and 2 or 1 -- what came by ship takes half the time
+  building.work = building.work + step
+  building.health = min(rule.health, building.health + step * rule.health * 0.9 / rule.time)
+  if building.work % 15 < step then
     show_bar(building, "work", building.work / rule.time)
   end
   if building.work >= rule.time then finish_building(building) end
