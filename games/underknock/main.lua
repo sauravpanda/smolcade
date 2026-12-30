@@ -162,6 +162,8 @@ local function hints()
     state.title = { text = Rules.LAYERS[n].name, time = 200 }
     emit("layer" .. n)
   end
+  if pod.slip == "stone" then hint("stone", "Too hard for the drill. Dig around it.")
+  elseif pod.slip == "ceiling" and state.has.crown == 0 then hint("ceiling", "This drill cannot dig up. Go back the way you came.", 300) end
   if state.line_time > 0 then return end
   if near_door() then hint("door", "A door in the floor. Knock.")
   elseif #state.echoes > 0 and state.trip.time > 50 and state.phase == "dig" and state.trips > 1 and state.echoes[1].kind == "lost" then

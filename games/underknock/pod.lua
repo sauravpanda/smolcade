@@ -148,6 +148,18 @@ local function start_dig(pod, c, r, aim)
   return true
 end
 
+-- The drill slips on a stone, or on a ceiling without the crown drill.
+local function slip(pod, c, r, why)
+  local k = Land.kind(c, r)
+  if why == "stone" and k ~= Rules.STONE and k ~= Rules.LOOSE then return end
+  if why == "ceiling" and k == Rules.OPEN then return end
+  pod.slip = why
+  if state.time % 9 == 0 then
+    Fx.spark(pod.x + (c * T - T / 2 - pod.x) * 0.5, pod.y + (r * T - T / 2 - pod.y) * 0.5, 2)
+    state.shake = math.max(state.shake, 1.5)
+  end
+end
+
 local function finish_dig(pod, dig)
   local ember = Land.kind(dig.c, dig.r) == Rules.EMBER
   local find = Land.open(dig.c, dig.r)
@@ -169,7 +181,7 @@ end
 function Pod.fly(mx, my)
   local pod = state.pod
   if pod.hurt > 0 then pod.hurt = pod.hurt - 1 end
-  pod.thrust = false
+  pod.thrust, pod.slip = false, nil
   local dig = state.dig
   if dig then
     dig.time = dig.time + 1
@@ -228,18 +240,19 @@ function Pod.fly(mx, my)
   c, r = Land.cell(pod.x, pod.y)
   if my > 0 and pod.grounded then
     if not start_dig(pod, c, r + 1, "down") then
+      slip(pod, c, r + 1, "stone")
       -- It stands on an edge: slide towards the cell that it can fall into or dig.
       local want_x = (c - 0.5) * T
       if not Land.solid(c, r + 1) then pod.vx = math.max(-1.6, math.min(1.6, (want_x - pod.x) * 0.4)) end
     end
   elseif hit_x and mx ~= 0 and math.abs(pod.vy) < 2.2 and r >= 1 then
-    start_dig(pod, c + (mx > 0 and 1 or -1), r, mx > 0 and "right" or "left")
+    if not start_dig(pod, c + (mx > 0 and 1 or -1), r, mx > 0 and "right" or "left") then slip(pod, c + (mx > 0 and 1 or -1), r, "stone") end
   elseif my < 0 and hit_y and state.has.crown > 0 and r > 1 then
     start_dig(pod, c, r - 1, "up")
   elseif my < 0 and hit_y and r > 1 and not Land.solid(c, r - 1) then
     -- The same edge, seen from below.
     pod.vx = math.max(-1.6, math.min(1.6, ((c - 0.5) * T - pod.x) * 0.4))
-  end
+  elseif my < 0 and hit_y and r > 1 then slip(pod, c, r - 1, "ceiling") end
 end
 
 -- Uses up air. Returns true when the last breath is gone.

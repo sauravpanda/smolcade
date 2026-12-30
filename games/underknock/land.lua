@@ -200,6 +200,13 @@ function Land.make(seed)
     end
   end
 
+  -- Whoever just holds down for the first time meets no stone for a while, but two finds.
+  for y = 1, 14 do
+    local i = at(Rules.PAD, y)
+    if kind[i] == STONE or kind[i] == LOOSE then kind[i] = EARTH end
+  end
+  find[at(Rules.PAD, 5)], find[at(Rules.PAD, 10)] = 1, 2
+
   state.seed, state.kind, state.find, state.water, state.gas = seed, pack(kind), pack(find), pack(water), pack(gas)
   state.loose, state.vents, state.doors, state.falling = loose, vents, doors, {}
   state.changed = 0

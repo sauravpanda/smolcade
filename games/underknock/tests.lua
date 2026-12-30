@@ -516,6 +516,22 @@ test("40 undergrounds have a way to each door, a keepsake in each layer and enou
   end
 end)
 
+test("the first shaft has no stones and two finds, and stones and ceilings say why nothing happens", function()
+  for seed = 1, 20 do
+    Land.make(seed * 7919)
+    for r = 1, 14 do assert(Land.kind(Rules.PAD, r) ~= Rules.STONE and Land.kind(Rules.PAD, r) ~= Rules.LOOSE) end
+    step(1)
+  end
+  begin()
+  shaft(3)
+  Land.set(state.kind, Rules.PAD, 4, Rules.STONE)
+  step(40, "down")
+  assert(state.hints.stone, "the stone")
+  Land.set(state.kind, Rules.PAD, 1, Rules.EARTH)
+  step(90, "up")
+  assert(state.hints.ceiling, "the ceiling")
+end)
+
 test("the same seed makes the same underground", function()
   Land.make(5)
   local one = table.concat(state.kind) .. table.concat(state.find)
