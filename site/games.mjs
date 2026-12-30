@@ -44,12 +44,12 @@ export const SITE_GAMES = {
     length: "About 13 minutes for a night, and as long as you like in endless mode",
     painted: true,
     focus: 0.35,
-    play: { player: "experiments/snooze/player.lua", skill: "good", seed: 5 },
+    play: { player: "experiments/snooze/player.lua", skill: "good", seed: 11 },
     shots: [
-      { tick: 32600, alt: "Pale ghosts of glowing jars stand among the real ones and shoot at yellow birds and running clocks on a purple quilt" },
-      { tick: 43700, alt: "A big red alarm clock leads a crowd of drips, bells and birds through a maze of toys" },
-      { tick: 31585, alt: "Time runs back: a round clock over the bed, and streaks of light" },
-      { tick: 12000, alt: "The rooster, the first boss, walks past a row of jars" },
+      { tick: 32700, alt: "Pale ghosts of toys stand among the real ones and shoot at a crowd of bells and mugs on a purple quilt" },
+      { tick: 44350, alt: "A big red alarm clock and a crowd of bells push through a maze of toys" },
+      { tick: 31532, alt: "Time runs back: a round clock over the bed, and streaks of light" },
+      { tick: 12200, alt: "The rooster, the first boss, walks past a row of jars" },
     ],
   },
   arena: {

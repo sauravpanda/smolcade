@@ -32,8 +32,8 @@ R.TOY = {
     name = "Firefly jar", cost = 15, about = "Quick lights. Good at all, best at none.",
     base = { range = 96, every = 42, damage = 5, shots = 1 },
     paths = {
-      { name = "Swarm", about = "more fireflies at once", { cost = 45, shots = 3, damage = 5 }, { cost = 130, shots = 6, damage = 12 } },
-      { name = "Glow", about = "fewer, but far and strong", { cost = 45, range = 128, damage = 12 }, { cost = 130, range = 160, damage = 44 } },
+      { name = "Swarm", about = "more fireflies at once", { cost = 45, shots = 3, damage = 6 }, { cost = 130, shots = 6, damage = 13 } },
+      { name = "Glow", about = "fewer, but far and strong", { cost = 45, range = 128, damage = 14 }, { cost = 130, range = 160, damage = 48 } },
     },
   },
   globe = {
@@ -72,7 +72,7 @@ R.TOY = {
     name = "Jack-in-the-box", cost = 80, about = "Throws a heavy ball. Not at what flies.",
     base = { range = 112, every = 120, damage = 26, blast = 42, ground = true },
     paths = {
-      { name = "Big bang", about = "a much wider bang", { cost = 95, damage = 46, blast = 56 }, { cost = 210, damage = 110, blast = 76 } },
+      { name = "Big bang", about = "a much wider bang", { cost = 95, damage = 60, blast = 56 }, { cost = 210, damage = 155, blast = 76 } },
       { name = "Hard punch", about = "hits the strongest, through shells", { cost = 95, damage = 120, blast = 16, pierce = true, strongest = true }, { cost = 210, damage = 380, blast = 16, pierce = true, strongest = true, every = 105 } },
     },
   },
@@ -107,11 +107,11 @@ R.NOISE = {
   bin = { name = "Bin", hp = 32, speed = 0.58, size = 14, wakes = 1, shell = 4.5 },
   chirp = { name = "Chirp", hp = 11, speed = 0.75, size = 12, wakes = 1, flies = true },
   ringer = { name = "Ringer", hp = 20, speed = 0.7, size = 14, wakes = 2, splits = 3 },
-  ding = { name = "Ding", hp = 6, speed = 1.1, size = 8, wakes = 1 },
+  ding = { name = "Ding", hp = 5, speed = 1.1, size = 8, wakes = 1 },
   mug = { name = "Mug", hp = 26, speed = 0.66, size = 13, wakes = 1, heals = 0.02 },
   rooster = { name = "THE ROOSTER", hp = 200, speed = 0.5, size = 22, wakes = 6, boss = true },
   vacuum = { name = "THE VACUUM", hp = 200, speed = 0.46, size = 24, wakes = 10, boss = true, shell = 4, steady = true },
-  alarm = { name = "THE BIG ALARM", hp = 550, speed = 0.4, size = 28, wakes = 20, boss = true, shell = 2 },
+  alarm = { name = "THE BIG ALARM", hp = 580, speed = 0.4, size = 28, wakes = 20, boss = true, shell = 2 },
 }
 R.HINT = {
   drip = "Drips. Many, and simple.", tick = "Ticks. They run: slow them.",
@@ -130,7 +130,7 @@ R.SPREAD = 9 -- how far a noise walks from the middle of its way
 
 R.WAVES = 20
 R.PERIOD, R.FIRST_PERIOD, R.BOSS_PERIOD = 36 * 60, 24 * 60, 46 * 60
-function R.hp(wave) return (1 + 0.32 * (wave - 1)) * 1.133 ^ (wave - 1) end
+function R.hp(wave) return (1 + 0.35 * (wave - 1)) * 1.133 ^ (wave - 1) end
 function R.crowd(wave) return 1 + 0.05 * (math.min(wave, 24) - 1) end -- more of them, and each a little weaker
 -- A wave comes in a bunch, not in a long line. In a long line, a toy beside a straight way is busy nearly as
 -- long as one between two lanes of a maze.

@@ -110,13 +110,14 @@ local function build(now)
   return true
 end
 
-local CHOICE = {}
+local CHOICE, STRONGER = {}, { jar = 2, sock = 2, globe = 1, jack = 2, fan = 1, box = 1 }
 local function path_of(toy)
   if toy.level > 1 then return toy.path end
   if want.path == "1" or want.path == "2" then return tonumber(want.path) end
   local kind, path = (want.path or ""):match("^(%a+)(%d)$")
   if kind == toy.kind then return tonumber(path) end
-  CHOICE[toy.tile] = CHOICE[toy.tile] or math.random(1, 2)
+  -- A good builder knows the path that is mostly the stronger one, and still tries the other at times.
+  if not CHOICE[toy.tile] then CHOICE[toy.tile] = level == "good" and math.random() < 0.75 and STRONGER[toy.kind] or math.random(1, 2) end
   return CHOICE[toy.tile]
 end
 
