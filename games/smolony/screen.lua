@@ -81,10 +81,26 @@ end
 local countdown_back = picture("h_countdown", "board", 150, BAR_TOP + 4, 340, 16, PANEL)
 local countdown = label("u_countdown", 156, BAR_TOP + 7, 328, 10, "#ffd977")
 local message = label("u_message", 4, BAR + 3, screen.w - 8, 10, INK)
-local paper = picture("y_paper", "scroll", 110, 66, 420, 200, PANEL + 30)
-local big = label("z_big", 150, 82, 340, 42, PAPER_INK, PANEL + 31)
+-- The paper before and after a match: a title, two lines, the packs, and two more lines.
+local paper = picture("y_paper", "scroll", 36, 22, 568, 270, PANEL + 30)
+local big = label("z_big", 150, 45, 340, 34, PAPER_INK, PANEL + 31)
 local lines = {}
-for i = 1, 4 do lines[i] = label("z_line" .. i, 136, 118 + i * 24, 368, 13, PAPER_INK, PANEL + 31) end
+for i, y in ipairs({ 90, 121, 234, 252 }) do lines[i] = label("z_line" .. i, 84, y, 472, i == 2 and 14 or 12, PAPER_INK, PANEL + 31) end
+local pack_buttons, SPOT = {}, Rules.PACK_BUTTON
+for i, pack in ipairs(Rules.PACK_ORDER) do
+  local x, y, rule = SPOT.x + (i - 1) * SPOT.step, SPOT.y, Rules.PACKS[pack]
+  local button = {
+    back = picture("z_pack" .. i, "button", x, y, SPOT.w, SPOT.h, PANEL + 31),
+    icon = picture("z_packicon" .. i, rule.icon, x + 8, y + 14, 30, 36, PANEL + 32),
+    title = label("z_packname" .. i, x + 40, y + 8, SPOT.w - 46, 14, INK, PANEL + 32),
+    one = label("z_packplan" .. i, x + 40, y + 27, SPOT.w - 46, 10, "#e6cf9a", PANEL + 32),
+    two = label("z_packmore" .. i, x + 40, y + 40, SPOT.w - 46, 10, "#e6cf9a", PANEL + 32),
+    has = label("z_packhas" .. i, x + 6, y + 60, SPOT.w - 12, 9, "#c9c3b0", PANEL + 32),
+  }
+  button.icon.color = TEAM_COLORS[PLAYER]
+  button.title.text, button.one.text, button.two.text, button.has.text = rule.name, rule.lines[1], rule.lines[2], rule.has
+  pack_buttons[i] = button
+end
 
 local buttons = {}
 for i = 1, 10 do
@@ -482,19 +498,26 @@ local function menu()
   local side = state.sides[PLAYER]
   if state.choosing == "charter" then return charter_choices() end
   if state.choosing and side.offer then
-    local people, room = population(PLAYER)
     local list = {}
     for choice, number in ipairs(side.offer) do
       local card = CARDS[number]
+      local instead = Shipments.goods_instead(PLAYER, card)
+      local note, more = "arrives in 8 s", nil
+      if instead then
+        local one, two = price(instead)
+        note, more = "no room, so you get", one .. (two and ", " .. two or "")
+      elseif card.units then
+        more = "needs room for " .. Colony.heads_of(card)
+      elseif card.builds then
+        note, more = "your next one is free", "and built twice as fast"
+      end
       list[choice * 2] = {
         title = card.name, wide = true,
-        icon = card.units and "icon_" .. card.units[1] or card.goods.food and "good_food" or card.goods.wood and "good_wood" or "good_gold",
-        note = card.units and "arrives in 8 s, needs " .. #card.units .. " room" or "arrives in 8 s",
-        ready = not card.units or people + #card.units <= room,
-        special = not card.units or people + #card.units <= room,
+        icon = card.builds and "icon_" .. card.builds or card.units and "icon_" .. card.units[1] or card.goods.food and "good_food" or card.goods.wood and "good_wood" or "good_gold",
+        note = note, more = more, ready = true, special = not instead,
         run = function()
           local ok, why = take_card(PLAYER, choice)
-          if ok then state.choosing = nil else say(why) end
+          if not ok then say(why) elseif not side.offer then state.choosing = nil end
         end,
       }
     end
@@ -541,6 +564,7 @@ local function menu()
     for i, kind in ipairs(BUILD_ORDER) do
       local chosen, locked = state.placing == kind, BUILDINGS[kind].charter and not side.charter
       local one, two = price(BUILDINGS[kind].cost)
+      if (side.shipped[kind] or 0) > 0 then one, two = "free, from", "the ship" end
       list[i] = {
         title = chosen and "CANCEL" or BUILDINGS[kind].name:upper(), special = chosen, icon = "icon_" .. kind,
         note = locked and "needs a" or one, more = locked and "Township" or two,
@@ -569,7 +593,7 @@ local function menu()
     title = "SHIPMENT", icon = "icon_ship", note = side.offer and "ready!" or floor(100 * side.points / points_needed(side)) .. "%",
     ready = side.offer ~= nil, special = side.offer ~= nil,
     run = function()
-      if side.offer then state.choosing, state.placing = "shipment", nil else say("Gather, build and fight to fill the blue bar.") end
+      if side.offer then state.choosing, state.placing, state.message_until = "shipment", nil, 0 else say("Gather, build and fight to fill the blue bar.") end
     end,
   }
   return list
@@ -586,6 +610,12 @@ local function describe_selection()
     for _, good in ipairs(GOODS) do if step.cost[good] then parts[#parts + 1] = step.cost[good] .. " " .. good end end
     return (step == Rules.PROVINCE and "A Province has siege guns and a second upgrade." or "A Township has room for " .. MOST_PEOPLE .. " people, farms, foundries and blockhouses.")
       .. " It costs " .. table.concat(parts, ", ") .. " and " .. step.time // SECOND .. " s without new settlers."
+  end
+  if state.choosing == "shipment" and state.sides[PLAYER].offer then
+    local side = state.sides[PLAYER]
+    local left = #Rules.PACKS[side.pack].cards - #side.used
+    return (Shipments.cards_each(side) - side.taken > 1 and "Choose two cards. " or "Choose a card. ")
+      .. "Your " .. Rules.PACKS[side.pack].name .. " pack has " .. left .. " of " .. #Rules.PACKS[side.pack].cards .. " left. When all are used, they return."
   end
   if state.boxing then return "Drag a box around units to select them." end
   if state.placing then
@@ -839,7 +869,25 @@ local function read_pointer()
   end
 end
 
+-- The pack whose button is at x, y on the screen.
+local function pack_at(x, y)
+  if y < SPOT.y or y >= SPOT.y + SPOT.h then return end
+  for i, pack in ipairs(Rules.PACK_ORDER) do
+    local left = SPOT.x + (i - 1) * SPOT.step
+    if x >= left and x < left + SPOT.w then return pack end
+  end
+end
+
+-- The one that is held shines.
+local function draw_packs()
+  local held = state.holding and state.holding.from == state.holding.on and state.holding.on
+  for i, pack in ipairs(Rules.PACK_ORDER) do set(pack_buttons[i].back, "frame", held == pack and 1 or 0) end
+end
+
 local function show_words(title, ...)
+  for _, button in ipairs(pack_buttons) do
+    for _, entity in pairs(button) do entity.visible = title ~= nil end
+  end
   big.visible, paper.visible = title ~= nil, title ~= nil
   big.text = title or " "
   local words = { ... }
@@ -851,5 +899,5 @@ end
 
 return {
   mark = mark,  select_army = select_army, select_idle = select_idle, clock = clock, draw = draw, hide_drag = hide_drag,
-  read_pointer = read_pointer, show_words = show_words,
+  read_pointer = read_pointer, pack_at = pack_at, draw_packs = draw_packs, show_words = show_words,
 }

@@ -113,7 +113,7 @@ local CHARTERS = {
   growers = { name = "GROWERS", text = "settlers gather 20% faster", lines = { "settlers gather", "20% faster" }, gathering = 1.2 },
   militia = { name = "MILITIA", text = "soldiers have 10% more health", lines = { "soldiers have", "10% more health" }, health = 1.1 },
   gunners = { name = "GUNNERS", text = "siege guns cost and take 25% less", lines = { "siege guns cost", "and take 25% less" }, guns = 0.75, province = true },
-  harbour = { name = "HARBOUR", text = "shipments need 30% fewer points", lines = { "shipments need", "30% fewer points" }, points = 0.7, province = true },
+  harbour = { name = "HARBOUR", text = "every second shipment brings two cards", lines = { "every second shipment", "brings two cards" }, doubles = true, province = true },
 }
 local CHARTER_ORDER, PROVINCE_ORDER = { "growers", "militia" }, { "gunners", "harbour" }
 -- Made in a foundry, in the same queue as its units. A Township can have one and a Province two.
@@ -141,18 +141,35 @@ local FORAGE_EVERY = 2 * SECOND -- each town center finds one food this often, s
 local BUILD_POINTS, FIGHT_POINTS = 1, 1
 local FIRST_SHIPMENT, NEXT_SHIPMENT = 500, 250  -- points for the first, and more for each next one
 local SHIP_TIME = 8 * SECOND
+-- What a card brings: `goods`, `units`, or the price and half the work of the next building of the
+-- kind `builds`. Only later can it be offered if it has `first` (the number of the shipment),
+-- `charter` (as a Township) or `province`.
 local CARDS = {
-  { name = "300 FOOD", goods = { food = 300 } },
+  { name = "250 FOOD", goods = { food = 250 } },
   { name = "300 WOOD", goods = { wood = 300 } },
-  { name = "250 GOLD", goods = { gold = 250 } },
-  { name = "3 SETTLERS", units = { "settler", "settler", "settler" }, last = 4 },
+  { name = "200 GOLD", goods = { gold = 200 } },
+  { name = "3 SETTLERS", units = { "settler", "settler", "settler" } },
+  { name = "A FARM", builds = "farm", charter = true },
   { name = "3 MUSKETEERS", units = { "musketeer", "musketeer", "musketeer" } },
-  { name = "3 PIKEMEN", units = { "pikeman", "pikeman", "pikeman" } },
+  { name = "400 FOOD, 200 GOLD", goods = { food = 400, gold = 200 }, first = 4 },
   { name = "2 CAVALRY", units = { "cavalry", "cavalry" } },
-  { name = "500 FOOD, 200 GOLD", goods = { food = 500, gold = 200 }, first = 4 },
-  { name = "5 PIKEMEN", units = { "pikeman", "pikeman", "pikeman", "pikeman", "pikeman" }, first = 4 },
-  { name = "4 CAVALRY", units = { "cavalry", "cavalry", "cavalry", "cavalry" }, first = 5 },
+  { name = "3 PIKEMEN", units = { "pikeman", "pikeman", "pikeman" } },
+  { name = "2 RANGERS", units = { "ranger", "ranger" } },
+  { name = "3 CAVALRY", units = { "cavalry", "cavalry", "cavalry" }, first = 5 },
+  { name = "A BLOCKHOUSE", builds = "blockhouse", charter = true },
+  { name = "A GUN, 2 PIKEMEN", units = { "gun", "pikeman", "pikeman" }, province = true },
+  { name = "400 WOOD", goods = { wood = 400 } },
+  { name = "300 GOLD", goods = { gold = 300 } },
 }
+-- Each colony picks a pack before the match. `cards` are numbers in CARDS. An offer shows OFFER
+-- cards of the pack, and each comes once until all have been used. The last line is what it has.
+local OFFER = 3
+local PACKS = {
+  growth = { name = "GROWTH", lines = { "grow first,", "fight later" }, has = "settlers, food, a farm", icon = "icon_settler", cards = { 1, 2, 4, 5, 6, 7 } },
+  raid = { name = "RAID", lines = { "take the landings,", "strike far away" }, has = "cavalry, rangers, gold", icon = "icon_cavalry", cards = { 3, 1, 8, 9, 10, 11 } },
+  siege = { name = "SIEGE", lines = { "hold out at first,", "win with guns" }, has = "a gun, a blockhouse, wood", icon = "icon_gun", cards = { 14, 15, 9, 6, 12, 13 } },
+}
+local PACK_ORDER = { "growth", "raid", "siege" }
 
 -- The river between the towns is `half` wide to each side of its middle. Nobody walks in it but at
 -- the two fords, which reach `ford` up and down from their middle. Within `free_x` and `free_y` of
@@ -168,6 +185,8 @@ local TEAM_COLORS = { "#3b79f8", "#f04026" }
 -- The screen. The bars cover the land above BAR_TOP and below BAR.
 local BAR_TOP, BAR = 16, 306
 local BUTTON_W, BUTTON_H, BUTTON_Y = 64, 36, BAR + 16
+-- The three wide buttons that pick a pack and start a match.
+local PACK_BUTTON = { x = 74, y = 144, w = 160, h = 80, step = 166 }
 -- The small map, in the corner above the lower bar.
 local SMALL_MAP = { x = 5, y = BAR - 80, w = 90, h = 75 }
 
@@ -182,5 +201,5 @@ return {
   BUILD_POINTS = BUILD_POINTS, FIGHT_POINTS = FIGHT_POINTS, FIRST_SHIPMENT = FIRST_SHIPMENT,
   NEXT_SHIPMENT = NEXT_SHIPMENT, SHIP_TIME = SHIP_TIME, CARDS = CARDS, TEAM_COLORS = TEAM_COLORS,
   BAR_TOP = BAR_TOP, BAR = BAR, BUTTON_W = BUTTON_W, BUTTON_H = BUTTON_H, BUTTON_Y = BUTTON_Y,
-  SMALL_MAP = SMALL_MAP, RIVER = RIVER, LANDING = LANDING,
+  SMALL_MAP = SMALL_MAP, PACKS = PACKS, PACK_ORDER = PACK_ORDER, PACK_BUTTON = PACK_BUTTON, OFFER = OFFER, RIVER = RIVER, LANDING = LANDING,
 }

@@ -32,17 +32,18 @@ local MOST_RANGERS = 0.4       -- of all its soldiers
 local FIRST_WAVE, LARGEST_WAVE = 6, 9 -- with the guard, no more than a full colony has
 -- It keeps at most this many soldiers, and one more for each time in ONE_MORE. These two
 -- set how hard it is: they hold it back, and never give it anything.
-local ARMY_AT_START, ONE_MORE = 5, 160 * SECOND
+local ARMY_AT_START, ONE_MORE = 5, 100 * SECOND
 local RESERVE = 5              -- this many more while enemy soldiers stand at its door
 -- It leaves this share of its soldiers at home, and calls its raiders back when more
 -- soldiers than that stand at its door.
 local GUARD = 0.25
 local PEACE = 4 * 60 * SECOND  -- it does not attack before this
 local CHARTER_AT = { settlers = 10, soldiers = 5 }  -- it saves for a Township with this many
+local GROWTH_AT = { settlers = 10, soldiers = 3 }   -- with the pack for growth, which is weak at first
 local PROVINCE_AT = { settlers = 10, soldiers = 6 } -- and for a Province
 local MOST_GUNS, ESCORT = 3, 6 -- siege guns, and the soldiers without whom they stay at home
 local GUNS_READY = 2           -- in the siege it attacks with this many siege guns and an escort, and waits for no more
-local MANY = 5                 -- with this many soldiers of one sort it makes their upgrade first
+local MANY = 4                 -- with this many soldiers of one sort it makes their upgrade first
 local ENOUGH = 0.7             -- it does not attack with fewer than this many times the enemy's soldiers
 local LAST_WAVE = 5            -- in the last battle it attacks with this many or more, whatever the enemy has
 local OVERWHELMING = 1.5       -- with this many times the enemy's soldiers it attacks at once
@@ -54,7 +55,7 @@ local NEAR_HOME = Rules.HOME_FOOD.near -- resources within this are at home
 local ALARMS, GUARD_AT = 2, 130
 
 -- It trains settlers up to this many at first, this many more each minute, and `most` at last.
-local SETTLERS = { first = 8, more = 1.5, most = 11 }
+local SETTLERS = { first = 8, more = 1, most = 10 }
 
 -- It sends this many soldiers to a landing place, from this time on, if so many more stay at home.
 local PARTY, PARTY_FROM, PARTY_LEAVES = 3, 150 * SECOND, 1
@@ -127,7 +128,7 @@ end
 local function needs_blockhouse(team)
   local side, built = state.sides[team], count_buildings(team, "blockhouse")
   return side.charter ~= nil and built < BUILDINGS.blockhouse.most
-    and side.buildings_lost + side.alarms / ALARMS >= built + 1
+    and ((side.shipped.blockhouse or 0) > 0 or side.buildings_lost + side.alarms / ALARMS >= built + 1)
 end
 
 -- A place for a blockhouse on the side of the last attack.
@@ -152,7 +153,8 @@ local function needs_farm(team, town)
       full = full and building.done and workers_of(building) >= BUILDINGS.farm.workers
     end
   end
-  return state.sides[team].charter ~= nil and berries < 500 and full and farms < BUILDINGS.farm.most
+  local side = state.sides[team]
+  return side.charter ~= nil and farms < BUILDINGS.farm.most and ((side.shipped.farm or 0) > 0 or berries < 500 and full)
 end
 
 -- A settler who picks berries far away, and a farm at home that has room for it.
@@ -168,7 +170,7 @@ end
 
 -- Is it large enough to stop training and save for the charter?
 local function saves_for_charter(side, count, soldiers)
-  local at = side.charter and PROVINCE_AT or CHARTER_AT
+  local at = side.charter and PROVINCE_AT or side.pack == "growth" and GROWTH_AT or CHARTER_AT
   return Buildings.next_step(side) ~= nil and not side.advancing and count.settler >= at.settlers and #soldiers >= at.soldiers
 end
 
@@ -273,7 +275,7 @@ local function run_economy(team, side, town, settlers, count, saving)
       put_up("barracks")
     elseif room - people <= 2 and room < most_people(team) then
       put_up("house")
-    elseif needs_blockhouse(team) and can_pay(side, BUILDINGS.blockhouse.cost) then
+    elseif needs_blockhouse(team) and can_pay(side, Buildings.cost_of(team, "blockhouse")) then
       put_up("blockhouse")
     elseif side.charter and count_buildings(team, "foundry") == 0 then
       put_up("foundry")
@@ -449,11 +451,13 @@ local function run_army(team, brain, town, soldiers)
   local party = run_party(team, brain, threat)
   -- Those who came ashore in front of an attack join it.
   if brain.attacking then
-    for i = #home, 1, -1 do
-      local unit = home[i]
-      if unit.order == "idle" and not unit.foe and distance_between(unit, town) > 300 then
-        unit.raiding, away[#away + 1] = true, table.remove(home, i)
-        brain.sent = brain.sent + 1
+    for _, list in ipairs({ home, guns }) do
+      for i = #list, 1, -1 do
+        local unit = list[i]
+        if unit.order == "idle" and not unit.foe and distance_between(unit, town) > 300 then
+          unit.raiding, away[#away + 1] = true, table.remove(list, i)
+          brain.sent = brain.sent + 1
+        end
       end
     end
   end
@@ -540,14 +544,29 @@ local function run_army(team, brain, town, soldiers)
   end
 end
 
-local function choose_shipment(team, side)
-  if not side.offer then return end
-  local people, room = population(team)
-  for choice = 3, 1, -1 do
-    local card = CARDS[side.offer[choice]]
-    if card.units and people + #card.units <= room then take_card(team, choice) return end
+-- Which card of the offer to take: what it saves for first, then settlers while it has few, then
+-- soldiers if there is room, then a building, and last the goods of which it has least.
+local function choose_card(team, saving)
+  local side, count = state.sides[team], count_people(team)
+  local best, most
+  for choice, number in ipairs(side.offer) do
+    local card, use = CARDS[number], 0
+    local goods = Shipments.goods_instead(team, card) or card.goods
+    if goods then
+      for good, amount in pairs(goods) do
+        local short = max(0, (saving and saving[good] or 0) - side.stock[good])
+        use = use + min(short, amount) * 5 + amount * 100 / (100 + side.stock[good])
+      end
+    elseif card.builds then
+      use = 420
+    elseif card.units[1] == "settler" then
+      use = count.settler < SETTLERS.first and 800 or 350
+    else
+      use = 300 * Colony.heads_of(card)
+    end
+    if not best or use > most then best, most = choice, use end
   end
-  take_card(team, 1) -- the first card always holds goods
+  return best
 end
 
 local function think(team)
@@ -561,7 +580,7 @@ local function think(team)
   run_economy(team, side, town, settlers, count, saving)
   run_training(team, brain, soldiers, saving and Buildings.next_step(side) and Buildings.next_step(side).cost)
   run_army(team, brain, town, soldiers)
-  choose_shipment(team, side)
+  if side.offer then take_card(team, choose_card(team, saving and Buildings.next_step(side) and Buildings.next_step(side).cost)) end
 end
 
 return {
@@ -569,5 +588,5 @@ return {
   THINK_EVERY = THINK_EVERY, LAST_WAVE = LAST_WAVE, COUNTER = COUNTER, new_brain = new_brain,
   count_people = count_people, find_place = find_place, needs_farm = needs_farm, far_picker = far_picker,
   find_guard_place = find_guard_place, find_damaged = find_damaged, needs_blockhouse = needs_blockhouse, count_buildings = count_buildings,
-  find_answer = find_answer, saves_for_charter = saves_for_charter, choose_charter = choose_charter, think = think,
+  find_answer = find_answer, saves_for_charter = saves_for_charter, choose_charter = choose_charter, choose_card = choose_card, think = think,
 }

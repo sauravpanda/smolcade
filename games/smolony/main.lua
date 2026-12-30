@@ -39,9 +39,11 @@ local act = Work.act
 local advance, can_place, run_building = Buildings.advance, Buildings.can_place, Buildings.run_building
 local run_shipments = Shipments.run_shipments
 
-local function new_side()
+-- `pack` is the pack of shipments it picked.
+local function new_side(pack)
   local side = {
     stock = {}, earned = {}, spent = {}, points = 0, shipments = 0, arrivals = {},
+    pack = pack, used = {}, taken = 0, shipped = {},
     next_alarm = 0, alarms = 0, buildings_lost = 0, upgrades = {}, town_damage = {}, repaired = 0, made = {}, held = 0, landing_gold = 0, landed = 0, brain = Rival.new_brain(),
   }
   for _, good in ipairs(GOODS) do
@@ -50,13 +52,14 @@ local function new_side()
   return side
 end
 
-local function new_match()
+-- `pack` is what the player picked. The rival picks at random.
+local function new_match(pack)
   state.tick, state.last_id = 0, 0
   Looks.clear_all()
   Landings.clear()
   for id in pairs(thing_by_id) do thing_by_id[id] = nil end
   state.units, state.buildings, state.nodes, state.rocks = {}, {}, {}, {}
-  state.sides = { new_side(), new_side() }
+  state.sides = { new_side(pack), new_side(Rules.PACK_ORDER[random(#Rules.PACK_ORDER)]) }
   state.selected, state.building, state.placing, state.choosing, state.boxing, state.page = {}, nil, nil, nil, nil, "train"
   state.message, state.message_until, state.mark_until = "", 0, 0
   state.message_place, state.last_tap = nil, nil
@@ -115,18 +118,19 @@ local function finish(winner, gave_up, time_up)
   clear_old_shots(true) -- the engine would keep moving them
   Screen.draw() -- without the countdown
   local time = Screen.clock()
+  local again, had = "Pick a pack to play again:", "You had the " .. Rules.PACKS[state.sides[PLAYER].pack].name .. " pack, and the rival " .. Rules.PACKS[state.sides[RIVAL].pack].name .. "."
   emit(winner == PLAYER and "win" or "lose")
   if gave_up then emit("give up") end
   if time_up then
     emit("time up")
     local won = winner == PLAYER
     return Screen.show_words(won and "VICTORY" or "DEFEAT", "Time is up after " .. time .. ", and "
-      .. (won and "your " or "the rival's ") .. time_up .. ".", "Tap to play again.")
+      .. (won and "your " or "the rival's ") .. time_up .. ".", again, had)
   end
   if winner == PLAYER then
-    Screen.show_words("VICTORY", (gave_up and "The rival gave up after " or "The rival town center fell after ") .. time .. ".", "Tap to play again.")
+    Screen.show_words("VICTORY", (gave_up and "The rival gave up after " or "The rival town center fell after ") .. time .. ".", again, had)
   else
-    Screen.show_words("DEFEAT", (gave_up and "Your colony had too few people left and gave up after " or "Your town center fell after ") .. time .. ".", "Tap to play again.")
+    Screen.show_words("DEFEAT", (gave_up and "Your colony had too few people left and gave up after " or "Your town center fell after ") .. time .. ".", again, had)
   end
 end
 
@@ -203,11 +207,22 @@ smolony = {
 }
 
 state.phase = "title"
-new_match()
+new_match(Rules.PACK_ORDER[1])
 Screen.show_words("SMOLONY", "You lead the blue colony. Destroy the red town center to win.",
+  "Pick what your ships bring. One tap begins:",
   "Tap a settler, then tap berries, trees or gold. Drag the land to look around.",
-  "Pikemen beat cavalry, cavalry beat musketeers, musketeers beat pikemen.", "Tap to begin.")
+  "Pikemen beat cavalry, cavalry beat musketeers, musketeers beat pikemen.")
 Screen.draw()
+
+local function begin(pack)
+  new_match(pack)
+  state.phase, state.holding = "playing", nil
+  Screen.show_words()
+  local rival = Rules.PACKS[state.sides[RIVAL].pack]
+  say("The rival has the " .. rival.name .. " pack: " .. table.concat(rival.lines, " ") .. ".")
+  state.message_until = state.tick + 8 * SECOND
+  Screen.draw()
+end
 
 function update()
   if state.phase == "playing" then
@@ -216,14 +231,22 @@ function update()
     -- Waiting draws random numbers, so the moment of the tap decides the next map.
     random()
     state.wait = max(0, (state.wait or 0) - 1)
-    if input.pointer() and state.wait == 0 then
-      state.holding = true
-    elseif state.holding and not input.pointer() then
+    -- A press counts if it begins and ends on the same pack, and began after the wait.
+    -- On the title screen Z or Space begins with the first pack.
+    local x, y = input.pointer()
+    if state.phase == "title" and input.pressed("a") then
+      begin(Rules.PACK_ORDER[1])
+    elseif x then
+      local pack = Screen.pack_at(x, y)
+      state.holding = state.holding or { from = state.wait == 0 and pack or nil }
+      state.holding.on = pack
+    elseif state.holding then
+      local from, on = state.holding.from, state.holding.on
       state.holding = nil
-      new_match()
-      state.phase = "playing"
-      Screen.show_words()
-      Screen.draw()
+      if from and from == on then
+        begin(from)
+      end
     end
+    if state.phase ~= "playing" then Screen.draw_packs() end
   end
 end

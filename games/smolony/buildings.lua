@@ -143,7 +143,7 @@ local function run_charter(team, town)
     if team == PLAYER then
       say("You are a Province now: " .. CHARTERS[charter].text .. ". Your foundry can make siege guns and a second upgrade.")
     else
-      say("The rival is a Province now: its " .. CHARTERS[charter].text .. ".")
+      say("The rival is a Province now. Its advantage: " .. CHARTERS[charter].text .. ".")
     end
     emit("province " .. charter)
     return
@@ -218,16 +218,36 @@ local function can_place(kind, column, row)
   return box_is_open(box_at(column, row, BUILDINGS[kind]), 1)
 end
 
--- Can the colony pay for a building and have one more? If not, also why not.
-local function can_build(team, kind)
-  local side, rule = state.sides[team], BUILDINGS[kind]
-  if rule.charter and not side.charter then return false, "A " .. rule.name .. " needs a Township. Tap CHARTER." end
+-- What a building costs a colony now: nothing if a shipment brought all for it.
+local function cost_of(team, kind)
+  return (state.sides[team].shipped[kind] or 0) > 0 and {} or BUILDINGS[kind].cost
+end
+
+local function count_of(team, kind)
   local count = 0
   for _, building in ipairs(state.buildings) do
     if building.team == team and building.kind == kind then count = count + 1 end
   end
+  return count
+end
+
+-- May a colony have one more of a kind, besides those that shipments bring already?
+local function has_place_for(team, kind)
+  local side = state.sides[team]
+  local count = count_of(team, kind) + (side.shipped[kind] or 0)
+  for _, arrival in ipairs(side.arrivals) do
+    if Rules.CARDS[arrival.card].builds == kind and not arrival.instead then count = count + 1 end
+  end
+  return count < (BUILDINGS[kind].most or math.huge)
+end
+
+-- Can the colony pay for a building and have one more? If not, also why not.
+local function can_build(team, kind)
+  local side, rule = state.sides[team], BUILDINGS[kind]
+  if rule.charter and not side.charter then return false, "A " .. rule.name .. " needs a Township. Tap CHARTER." end
+  local count = count_of(team, kind)
   if count >= (rule.most or math.huge) then return false, "You have " .. count .. " " .. (rule.many or rule.name .. "s") .. ", the most there can be." end
-  local ok, missing = can_pay(side, rule.cost)
+  local ok, missing = can_pay(side, cost_of(team, kind))
   if not ok then return false, "Not enough " .. missing .. " for a " .. rule.name .. "." end
   return true
 end
@@ -239,8 +259,11 @@ local function start_building(team, kind, column, row, settlers)
   if not ok then return false, why end
   if #settlers == 0 then return false, "You need a settler to build." end
   if not can_place(kind, column, row) then return false, "No room there. Buildings need a gap around them." end
-  pay(side, BUILDINGS[kind].cost)
+  pay(side, cost_of(team, kind))
   local building = add_building(team, kind, column, row, false)
+  if (side.shipped[kind] or 0) > 0 then
+    side.shipped[kind], building.from_ship = side.shipped[kind] - 1, true
+  end
   give(settlers, "build", building)
   emit("place " .. kind)
   return building
@@ -248,6 +271,6 @@ end
 
 return {
   can_upgrade = can_upgrade, count_upgrades = count_upgrades, upgrade = upgrade, next_step = next_step, train = train, spawn = spawn, can_advance = can_advance, advance = advance,
-  run_building = run_building, can_place = can_place, can_build = can_build,
+  run_building = run_building, can_place = can_place, cost_of = cost_of, has_place_for = has_place_for, can_build = can_build,
   start_building = start_building,
 }

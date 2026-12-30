@@ -1,5 +1,6 @@
 -- Tests play by touch wherever a person would. `smolony` is what main.lua lends them.
 local Rules = require("rules")
+local Shipments, Buildings = require("shipments"), require("buildings")
 local PLAYER, RIVAL = 1, 2
 -- Numbers of buttons. Those from 1 to 6 are on two pages, and IDLE is RETREAT while
 -- soldiers are selected.
@@ -8,6 +9,7 @@ local HOUSE, BARRACKS, FARM, FOUNDRY, BLOCKHOUSE, CHARTER = 1, 2, 3, 4, 5, 6
 local ARMY, IDLE, RETREAT, PAGE, SHIPMENT = 7, 8, 8, 9, 10
 local GROWERS, MILITIA = 2, 4 -- the wide buttons
 local GUNNERS, HARBOUR, POWDER, POINTS, TOOLS = 2, 4, 2, 4, 6
+local PIKEMEN = 9 -- the card with three pikemen
 
 -- On the screen.
 local function tap(x, y)
@@ -53,10 +55,15 @@ local function drag(x1, y1, x2, y2)
   step(1)
 end
 
--- Starts a match. The rival does nothing unless asked for.
-local function start(with_rival)
-  tap(320, 150)
-  assert(state.phase == "playing")
+-- Starts a match with a pack, or RAID. The rival does nothing unless asked for.
+local function tap_pack(pack)
+  for i, name in ipairs(Rules.PACK_ORDER) do
+    if name == pack then tap(Rules.PACK_BUTTON.x + (i - 1) * Rules.PACK_BUTTON.step + 20, Rules.PACK_BUTTON.y + 20) end
+  end
+end
+local function start(with_rival, pack)
+  tap_pack(pack or "raid")
+  assert(state.phase == "playing" and state.sides[PLAYER].pack == (pack or "raid"))
   state.rival_awake = with_rival or false
 end
 
@@ -381,13 +388,14 @@ end)
 test("a full bar offers three cards, and goods arrive by ship", function()
   start()
   local side = state.sides[PLAYER]
+  side.used = { 8 } -- so that an offer has goods
   button(SHIPMENT)
   assert(not state.choosing, "nothing to choose yet")
   smolony.add_points(PLAYER, 500)
   step(1)
   assert(#side.offer == 3 and side.points < 10)
-  assert(smolony.CARDS[side.offer[1]].goods and smolony.CARDS[side.offer[2]].units)
-  local goods = smolony.CARDS[side.offer[1]].goods
+  side.offer[1] = 1
+  local goods = smolony.CARDS[1].goods
   local before = { food = side.stock.food, wood = side.stock.wood, gold = side.stock.gold }
   button(SHIPMENT)
   assert(state.choosing)
@@ -399,23 +407,6 @@ test("a full bar offers three cards, and goods arrive by ship", function()
   smolony.add_points(PLAYER, 500)
   step(1)
   assert(side.offer == nil, "the next one takes more points")
-end)
-
-test("units come by ship only if there is room", function()
-  start()
-  local side = state.sides[PLAYER]
-  smolony.add_points(PLAYER, 500)
-  step(1)
-  side.offer[2] = 6 -- three pikemen
-  for _ = 1, 3 do smolony.add_unit(PLAYER, "musketeer", 600, 500) end
-  button(SHIPMENT)
-  button(4)
-  assert(side.offer and state.message:find("No room"), state.message)
-  clear_soldiers()
-  button(4)
-  assert(side.offer == nil)
-  step(8 * 60 + 5)
-  assert(#own("pikeman") == 3)
 end)
 
 test("gathering, building and fighting fill the bar", function()
@@ -617,16 +608,18 @@ test("the rival pays the same prices and obeys the same limits", function()
     assert(room <= (side.charter and 30 or 22) and people <= (side.charter and 30 or 22), "people " .. people)
     if people > room then assert(event_count("destroy") > 0, people .. "/" .. room) end
     for _, arrival in ipairs(side.arrivals) do
-      if not last_arrivals[arrival.at] then
-        last_arrivals[arrival.at] = arrival.card
+      local name = arrival.at .. " " .. arrival.card
+      if not last_arrivals[name] then
+        last_arrivals[name] = { card = arrival.card, at = arrival.at, instead = arrival.instead }
         cards = cards + 1
       end
     end
-    for at, card in pairs(last_arrivals) do
-      if card ~= 0 and state.tick >= at then
-        last_arrivals[at] = 0
-        for good, amount in pairs(smolony.CARDS[card].goods or {}) do shipped[good] = shipped[good] + amount end
-        for _, kind in ipairs(smolony.CARDS[card].units or {}) do free[kind] = free[kind] + 1 end
+    for _, arrival in pairs(last_arrivals) do
+      local card = arrival.card
+      if not arrival.here and state.tick >= arrival.at then
+        arrival.here = true
+        for good, amount in pairs(arrival.instead or smolony.CARDS[card].goods or {}) do shipped[good] = shipped[good] + amount end
+        for _, kind in ipairs(not arrival.instead and smolony.CARDS[card].units or {}) do free[kind] = free[kind] + 1 end
       end
     end
     for _, unit in ipairs(state.units) do
@@ -641,7 +634,7 @@ test("the rival pays the same prices and obeys the same limits", function()
       if building.team == RIVAL then
         if not seen[building.id] then
           seen[building.id] = true
-          pay_for(smolony.BUILDINGS[building.kind].cost, 1)
+          if not building.from_ship then pay_for(smolony.BUILDINGS[building.kind].cost, 1) end
         end
         for _, kind in ipairs(building.queue) do queued[#queued + 1] = kind end
         if building.kind == "farm" then
@@ -1711,7 +1704,7 @@ test("a siege gun shoots at a blockhouse in its range before the town center it 
   assert(tower.health < smolony.BUILDINGS.blockhouse.health and gun.target == town.id and gun.x < 560, gun.x)
 end)
 
-test("gunners pay and wait 25% less for siege guns only, and harbour needs 30% fewer points", function()
+test("gunners pay and wait 25% less for siege guns only, and harbour does not", function()
   start()
   local side = state.sides[PLAYER]
   side.charter = "militia"
@@ -1729,7 +1722,7 @@ test("gunners pay and wait 25% less for siege guns only, and harbour needs 30% f
   step(24 * 60 + 5)
   assert(#own("gun") == 1)
   side.province = "harbour"
-  assert(smolony.points_needed(side) == math.floor(before * 0.7) and smolony.price_of(PLAYER, "gun").wood == 120)
+  assert(smolony.points_needed(side) == before and smolony.price_of(PLAYER, "gun").wood == 120)
 end)
 
 test("one upgrade as a Township, a second as a Province, and the third is refused", function()
@@ -2076,7 +2069,7 @@ test("shipped soldiers land at the chosen place while it is held, and settlers a
   place.owner = PLAYER
   smolony.add_points(PLAYER, 500)
   step(1)
-  side.offer[2] = 6 -- three pikemen
+  side.offer[2] = PIKEMEN
   button(SHIPMENT)
   assert(entities.u_title8.text == "LAND AT HOME", entities.u_title8.text)
   button(8) -- home goes on to the only place that is held
@@ -2091,7 +2084,7 @@ test("shipped soldiers land at the chosen place while it is held, and settlers a
   for _, unit in ipairs(own("settler")) do assert(math.abs(unit.x - town.x) < 250) end
   -- The other side takes it while a ship is on its way.
   clear_soldiers()
-  side.arrivals[1] = { card = 5, at = state.tick + 700 }
+  side.arrivals[1] = { card = 6, at = state.tick + 700 } -- musketeers
   soldiers_at(RIVAL, "pikeman", 1, place.x, place.y)
   step(705)
   assert(place.owner == RIVAL and side.land_at == nil)
@@ -2153,4 +2146,229 @@ test("the small map shows the river, the fords and who holds the landing places"
   state.landings[1].owner = PLAYER
   step(12)
   assert(dots("#efe6cf") == 1 and dots(Rules.TEAM_COLORS[PLAYER]) == own_before + 1)
+end)
+
+-- Packs of shipments.
+
+-- Gives a side enough points and returns its offer.
+local function next_offer(team)
+  local side = state.sides[team]
+  side.points = smolony.points_needed(side)
+  step(1)
+  return side.offer
+end
+
+local function has(list, value)
+  for _, other in ipairs(list) do if other == value then return true end end
+  return false
+end
+
+test("a card brings its price in goods when there is no room for its people", function()
+  start()
+  local side = state.sides[PLAYER]
+  next_offer(PLAYER)
+  side.offer = { PIKEMEN }
+  for _ = 1, 3 do smolony.add_unit(PLAYER, "musketeer", 600, 500) end
+  button(SHIPMENT)
+  assert(note(2) == "no room, so you get 135 food, 90 wood", note(2))
+  local food, wood = side.stock.food, side.stock.wood
+  button(2)
+  clear_soldiers() -- room that comes later changes nothing
+  step(8 * 60 + 5)
+  assert(#own("pikeman") == 0 and side.stock.wood == wood + 90 and side.stock.food >= food + 135 and state.message:find("no room"), state.message)
+  next_offer(PLAYER)
+  side.offer = { PIKEMEN }
+  button(SHIPMENT)
+  assert(note(2) == "arrives in 8 s needs room for 3", note(2))
+  button(2)
+  local people = smolony.population(PLAYER)
+  assert(people == 8, "those on the ship count: " .. people)
+  step(8 * 60 + 5)
+  assert(#own("pikeman") == 3)
+end)
+
+test("each card comes once until all six are used, and offers get smaller, for both sides", function()
+  for team = PLAYER, RIVAL do
+    for _, pack in ipairs(Rules.PACK_ORDER) do
+      state.phase = "title"
+      step(1)
+      start(false, pack)
+      local side = state.sides[team]
+      -- Everything is open from the start.
+      side.pack, side.charter, side.province, side.shipments = pack, "growers", "gunners", 10
+      for _ = 1, 2 do
+        local seen = {}
+        for i = 1, 6 do
+          local offer = next_offer(team)
+          assert(#offer == math.min(3, 7 - i), "offer " .. i .. " has " .. #offer)
+          for _, number in ipairs(offer) do assert(has(Rules.PACKS[pack].cards, number) and not has(seen, number)) end
+          local choice = i % #offer + 1
+          seen[i] = offer[choice]
+          assert(Shipments.take_card(team, choice) and not side.offer)
+        end
+        assert(#seen == 6 and #side.used == 6)
+      end
+    end
+  end
+end)
+
+test("a locked card is not offered, and no offer is ever empty", function()
+  for _, pack in ipairs(Rules.PACK_ORDER) do
+    state.phase = "title"
+    step(1)
+    start(false, pack)
+    local side, cards = state.sides[PLAYER], Rules.PACKS[pack].cards
+    side.shipments = 0
+    local open = Shipments.cards_left(side)
+    for _, number in ipairs(open) do
+      local card = smolony.CARDS[number]
+      assert(not card.charter and not card.province and (card.first or 1) <= 1, card.name)
+    end
+    assert(#open >= 3 and #open < 6, pack .. " begins with " .. #open)
+    -- Only locked cards are left in this round: the used ones return.
+    side.used = { table.unpack(open) }
+    assert(#Shipments.cards_left(side) == 0)
+    assert(#next_offer(PLAYER) == 3 and #side.used == 0, "a new round")
+    -- Long play without a charter never gets stuck.
+    for _ = 1, 30 do
+      side.offer = side.offer or next_offer(PLAYER)
+      assert(#side.offer >= 1)
+      for _, number in ipairs(side.offer) do
+        local card = smolony.CARDS[number]
+        assert(not card.charter and not card.province and side.shipments + 1 >= (card.first or 1), card.name)
+      end
+      assert(Shipments.take_card(PLAYER, 1))
+      side.arrivals = {}
+    end
+    side.charter, side.province, side.used, side.shipments = "growers", "harbour", {}, 5
+    assert(#Shipments.cards_left(side) == #cards, "all are open now")
+  end
+end)
+
+test("a farm or a blockhouse from a ship costs nothing and is built in half the time", function()
+  for card, kind in pairs({ [5] = "farm", [12] = "blockhouse" }) do
+    state.phase = "title"
+    step(1)
+    start(false, kind == "farm" and "growth" or "siege")
+    local side = state.sides[PLAYER]
+    side.charter = "growers"
+    give_goods(0, 0, 0)
+    side.arrivals[1] = { card = card, at = state.tick + 1 }
+    step(3)
+    assert(side.shipped[kind] == 1 and state.message:find("place it"), state.message)
+    local x, y = open_place(kind)
+    local settler = own("settler")[1]
+    settler.x, settler.y = x, y + 30
+    press_unit(settler)
+    local spent, points = side.spent.wood, side.points
+    local number = kind == "farm" and FARM or BLOCKHOUSE
+    if state.page == "train" then button(PAGE) end
+    assert(note(number) == "free, from the ship", note(number))
+    button(number)
+    press(x, y)
+    assert(side.shipped[kind] == 0 and side.spent.wood == spent, state.message)
+    local building = state.buildings[#state.buildings]
+    assert(building.kind == kind and not building.done)
+    for _ = 1, 600 do if building.work > 0 then break end step(1) end
+    local from = state.tick
+    for _ = 1, 3000 do if building.done then break end step(1) end
+    local time = smolony.BUILDINGS[kind].time
+    assert(building.done and math.abs(state.tick - from - time / 2) <= 3, "it took " .. state.tick - from .. " of " .. time)
+    assert(building.health == smolony.BUILDINGS[kind].health and side.points == points, "a gift gives no points")
+    -- The next one costs what it always does.
+    assert(Buildings.cost_of(PLAYER, kind).wood == smolony.BUILDINGS[kind].cost.wood)
+    -- With the most there can be, the card brings the price.
+    for i = 2, smolony.BUILDINGS[kind].most do smolony.add_building(PLAYER, kind, 50 + i * 9, 5, true) end
+    assert(Shipments.goods_instead(PLAYER, smolony.CARDS[card]).wood == smolony.BUILDINGS[kind].cost.wood)
+  end
+end)
+
+test("a harbour takes two cards from every second shipment, for either side", function()
+  for team = PLAYER, RIVAL do
+    state.phase = "title"
+    step(1)
+    start()
+    local side = state.sides[team]
+    side.charter, side.province, side.pack = "growers", "harbour", "raid"
+    next_offer(team)
+    Shipments.take_card(team, 1)
+    assert(not side.offer and side.shipments == 1, "one of the first")
+    side.used, side.arrivals = {}, {}
+    next_offer(team)
+    side.offer = { 1, 3, PIKEMEN }
+    if team == PLAYER then
+      button(SHIPMENT)
+      button(2)
+      assert(state.choosing and entities.u_title2.text == "200 GOLD" and entities.u_title6.text == " ", "it stays open for the second")
+      assert(state.message:find("one more card"), state.message)
+      button(2)
+      assert(not state.choosing)
+    else
+      Shipments.take_card(team, 1)
+      assert(#side.offer == 2)
+      Shipments.take_card(team, 1)
+    end
+    assert(not side.offer and side.shipments == 2 and #side.arrivals == 2 and #side.used == 2)
+    local gold = side.stock.gold
+    step(8 * 60 + 5)
+    assert(#side.arrivals == 0 and side.stock.gold == gold + 200)
+    -- The second card comes from a new round if the first was the last one left.
+    assert(#next_offer(team) == 3)
+    Shipments.take_card(team, 1)
+    assert(not side.offer and side.shipments == 3, "one of the next")
+    side.used = { table.unpack(Rules.PACKS.raid.cards, 1, 5) }
+    side.shipments = 5
+    assert(#next_offer(team) == 1)
+    Shipments.take_card(team, 1)
+    assert(#side.offer == 3 and #side.used == 0)
+    Shipments.take_card(team, 1)
+    assert(not side.offer and side.shipments == 6)
+  end
+end)
+
+test("a pack is picked by one tap on its button, and by nothing else", function()
+  local shown = entities.z_packname1
+  assert(shown.visible and shown.text == "GROWTH" and entities.z_packname3.text == "SIEGE")
+  tap(320, 60)
+  tap(320, 340)
+  assert(state.phase == "title", "not beside the buttons")
+  -- Down on one and up on another.
+  step(2, "@100,180")
+  step(2, "@320,180")
+  step(1)
+  assert(state.phase == "title", "not by a drag")
+  step(1, "a")
+  assert(state.phase == "playing" and state.sides[PLAYER].pack == "growth", "Z or Space begins too")
+  for _, pack in ipairs(Rules.PACK_ORDER) do
+    state.phase = "title"
+    step(1)
+    tap_pack(pack)
+    assert(state.phase == "playing" and state.sides[PLAYER].pack == pack and not shown.visible)
+    local rival = Rules.PACKS[state.sides[RIVAL].pack].name
+    assert(state.message:find("The rival has the " .. rival .. " pack") and entities.u_message.text == state.message, state.message)
+  end
+end)
+
+test("after a match one tap picks another pack, but not a finger that was down before", function()
+  start(false, "siege")
+  smolony.town_of(RIVAL).health = 0
+  state.anyone_died = true
+  step(20, "@320,180")
+  assert(state.phase == "over" and entities.z_packname2.visible and entities.z_line3.text:find("You had the SIEGE pack"), entities.z_line3.text)
+  step(80, "@320,180")
+  step(2)
+  assert(state.phase == "over", "it was down since the match")
+  tap_pack("growth")
+  assert(state.phase == "playing" and state.sides[PLAYER].pack == "growth")
+end)
+
+test("the rival gets a random pack", function()
+  local seen = {}
+  for _ = 1, 25 do
+    state.phase = "title"
+    step(7)
+    start()
+    seen[state.sides[RIVAL].pack] = true
+  end
+  assert(seen.growth and seen.raid and seen.siege)
 end)
