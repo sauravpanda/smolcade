@@ -82,6 +82,20 @@ export const GAMES = {
     pad: [],
     actions: [],
   },
+  pudding: {
+    title: "Second Helping",
+    about: "Fling a pudding, and hop off the throws you made before, all the way to the cherry. About 10 to 30 minutes.",
+    picture: "pudding.jpg",
+    hold: "either",
+    controls: [
+      ["Fling", "Hold the mouse button or Space, let go at the top", "Hold, let go at the top"],
+      ["Dive onto things", "Hold", "Hold"],
+      ["Hop off a leftover, or squirt cream", "Click, or a short press of Space", "Tap"],
+      ["Shop", "Click, or arrow keys and Space", "Tap"],
+    ],
+    pad: [],
+    actions: [],
+  },
   arena: {
     title: "Kettle Clash",
     about: "Two kettles fight, each driven by a small script. Pick two and watch, or take a side yourself.",

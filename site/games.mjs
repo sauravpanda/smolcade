@@ -76,6 +76,21 @@ export const SITE_GAMES = {
       link: ["Read how to write a bot", "games/arena/BOTS.md"],
     },
   },
+  pudding: {
+    color: "#ffb3c7",
+    line: "Your best throw starts with your worst ones.",
+    about:
+      "Fling a pudding off a spoon and steer it across a land made of food. Your earlier throws fly along as leftovers: catch them, and hop off them when you run out of bounce. Buy upgrades, and go again until there is a cherry on top.",
+    length: "Simulated players needed 6 to 35 minutes",
+    painted: true,
+    play: { player: "experiments/pudding/player.lua", skill: "good", seed: 108 },
+    shots: [
+      { tick: 18310, alt: "A yellow pudding in a bubble bounces off a red jelly, ten in a row, with a green leftover of an earlier throw behind it" },
+      { tick: 17140, alt: "The pudding dives onto a leftover high over a green meadow, for a second helping" },
+      { tick: 18600, alt: "The pudding and a leftover ride a tea trolley through a desert of toast" },
+      { tick: 21240, alt: "A cherry on top: the pudding sits on a tall ice cream sundae at night" },
+    ],
+  },
   factory: {
     color: "#bdb6ff",
     line: "The lighthouse is dark. Dig, melt and join until it shines again.",
