@@ -615,6 +615,45 @@ for a win, because a stronger army also holds more. No person has played these r
 `node experiments/smolony/matches.mjs 40 beginner average quick --from 83001`, then `100 beginner --from 84001`.
 More details: [experiments/smolony](experiments/smolony/README.md).
 
+## 22. Smolony with packs of shipments
+
+**Why it matters.** Every colony used to draw from the same shipments. Now each side picks one of three packs before the match:
+GROWTH, RAID or SIEGE. Harbour also got a new advantage, because Gunners beat it too often: it takes two cards of every
+second shipment.
+
+**What we did.** The rules were tuned on other seeds. Then the author played seeds 13001 to 13100 and the reviewer seeds
+85001 to 85040, with each player. The author played 330 more matches, on seeds up to 13300, only for the choices between
+packs and between Gunners and Harbour. The rules were not changed after that.
+
+| Player | Author | Reviewer | Together (95% range) | Target |
+|---|---|---|---|---|
+| beginner | 44 of 100 | 16 of 40 | 60 of 140, 43% (35% to 51%) | 25 to 50% |
+| average | 73 of 100 | 26 of 40 | 99 of 140, 71% (63% to 78%) | 50 to 70%: **a point above** |
+| quick | 82 of 100 | 32 of 40 | 114 of 140, 81% (74% to 87%) | 70 to 90% |
+
+Doing nothing lost all 40 matches.
+
+| Question | Author | Reviewer | Together (95% range) | Target |
+|---|---|---|---|---|
+| GROWTH beat the other packs, picked at random | 181 of 312 | 14 of 27 | 58% (52% to 63%) | 40 to 60% |
+| RAID did | 182 of 326 | 17 of 25 | 57% (51% to 62%) | 40 to 60% |
+| SIEGE did | 120 of 328 | 9 of 28 | 36% (31% to 41%) | 40 to 60%: **missed** |
+| Gunners beat Harbour, picked at random | 101 of 230 | 14 of 21 | 46% (40% to 52%) | 40 to 60% |
+| Militia beat Growers, picked at random | 24 of 56 | 8 of 32 | 36% (27% to 47%) | 40 to 60%: **missed** |
+| Took 10 to 15 minutes | 250 of 300 | 95 of 120 | 82% (78% to 86%) | 75% |
+| Who held more landing places won | 211 of 300 | 86 of 120 | 71% (66% to 75%) | 55 to 70%: **a point above** |
+| Won after falling under half the other's people | 7 of 172 | 6 of 64 | 6% (3% to 9%) | only reported |
+
+No match took more than 20 minutes.
+
+**In plain words.** The new Harbour is now about as good as Gunners, and the weakest player wins more often than before
+(25% in step 4). But SIEGE is the worst pack, and Militia the worse of the two first choices. A player who wants to win should
+pick GROWTH or RAID.
+
+**What this cannot show:** whether the packs feel different to a person, or whether picking one is fun. No person has played
+these rules in a test. To repeat the reviewer's part: `node experiments/smolony/matches.mjs 40 beginner average quick --from 85001`.
+More details: [experiments/smolony](experiments/smolony/README.md).
+
 ## Not proven yet
 
 - That the browser version works on real phones, and that Pong plays well in Safari on

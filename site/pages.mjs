@@ -70,7 +70,7 @@ const FINDINGS = [
   ["The same input always gives the same game.", "We ran 100 games of Pong ten times each. 0 of 900 reruns differed.", "On one Mac, with one game.", "1-does-the-same-game-always-replay-the-same-way"],
   ["It needs no screen.", "An hour of Pong takes about half a second to simulate.", "Pong is tiny, so bigger games are slower.", "2-how-fast-is-it"],
   ["Errors say what to do.", "We made 1,000 typos in names. Every error gave the right line and listed the valid names.", "Its guess of the one right name was correct 76% of the time.", "4-do-error-messages-help-fix-typos"],
-  ["Scripts can play whole matches.", "Smolony was balanced with 420 matches between scripts at three levels of skill and the computer.", "That says nothing about whether it is fun.", "20-smolony-with-a-province-siege-guns-and-upgrades"],
+  ["Scripts can play whole matches.", "Smolony was balanced with 420 matches between scripts at three levels of skill and the computer.", "That says nothing about whether it is fun.", "22-smolony-with-packs-of-shipments"],
   ["The browser plays the same game.", "In Firefox, in Safari on a Mac and in two iPhone simulators, 400 of 400 games ended as they did natively.", "No real phone has been tested yet.", "12-real-browsers"],
 ];
 
