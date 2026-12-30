@@ -79,7 +79,7 @@ Screen.near_door = near_door
 
 local function knock()
   local pod = state.pod
-  if state.knock_wait > 0 or state.dig and state.has.hard == 0 then return end
+  if state.knock_wait > 0 then return end
   state.knock_wait = 34
   local door, n = near_door()
   if not door then pod.air = math.max(0, pod.air - Rules.KNOCK_AIR) end
@@ -91,7 +91,7 @@ local function knock()
   if door and door.time == 0 then
     local with = 1
     for _, e in ipairs(state.echoes) do
-      if e.door == n then with = with + 1 end
+      if e.door == n and e.trip ~= state.trip.number then with = with + 1 end
     end
     door.heard, door.time, door.opens = math.min(with, door.need), 1, with >= door.need
     if not door.opens and state.trip.kept ~= n then Echo.keep(n) end

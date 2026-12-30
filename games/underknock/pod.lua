@@ -254,7 +254,7 @@ function Pod.breathe(shared)
   local use = Pod.heat() / 60
   if pod.wet then use = use * 1.4 end
   if shared then use = use * Rules.ECHO_AIR end
-  if pod.gassed then use = use + 4 / 60 end
+  if pod.gassed then use = use + 5 / 60 end
   pod.air = pod.air - use
   if pod.air > 0 then
     pod.breath = Rules.BREATH

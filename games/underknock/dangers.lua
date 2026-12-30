@@ -33,6 +33,15 @@ local function stones()
   end
 end
 
+-- Is there room next to a cell full of bad air? If not, it is still shut in.
+local function airy(c, r)
+  for d = 1, 4 do
+    local x, y = c + (d == 1 and 1 or d == 2 and -1 or 0), r + (d == 3 and 1 or d == 4 and -1 or 0)
+    if Land.kind(x, y) == OPEN and Land.gas(x, y) < 8 then return true end
+  end
+  return false
+end
+
 -- Water runs down and sideways, bad air up and sideways, ten times a second and only around the pod.
 -- `ahead` is 1 for down and -1 for up. Rows without any are skipped, which is nearly all of them.
 local function flow(rows, top, bottom, ahead, thins)
@@ -64,7 +73,7 @@ local function flow(rows, top, bottom, ahead, thins)
               changed[r] = true
             end
           end
-          if thins and n > 0 and n < 8 then
+          if thins and n > 0 and (n < 8 or airy(c, r)) then
             n = n - 1
             changed[r] = true
           end

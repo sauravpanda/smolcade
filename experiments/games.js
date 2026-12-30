@@ -20,6 +20,12 @@ const tapOrDrag = () => {
   return `@${random(6401) / 10},${random(2) === 0 ? 340 : 16 + random(2900) / 10}`;
 };
 
+// Mostly down, so that Underknock gets deep, with its two buttons and a thumb that slides.
+const digging = () => {
+  const held = random(3) === 0 ? `@${random(3601) / 10},${random(4801) / 10}` : ["down", "down", "down", "left", "right", "up"][random(6)];
+  return held + ["", "", "", "+a", "+b"][random(5)];
+};
+
 // One game holds each thing in `steps` for a number of ticks, then nothing.
 const make = (kind, folder, count, ticks, held) =>
   Array.from({ length: count }, (_, i) => ({
@@ -37,6 +43,7 @@ export const GAMES = [
   ...make("Platformer by buttons", "games/platformer", 50, 2000, button),
   ...make("Shooter by buttons and touch", "games/shooter", 50, 2000, buttonAndTouch),
   ...make("Smolony by touch", "games/smolony", 20, 12000, tapOrDrag),
+  ...make("Underknock by keys and touch", "games/underknock", 20, 6000, digging),
 ];
 
 const BITS = { none: 0, up: 1, down: 2, left: 4, right: 8, a: 16, b: 32 };

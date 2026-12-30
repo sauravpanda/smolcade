@@ -183,7 +183,7 @@ function Land.make(seed)
       local side = room.c + (random(2) == 1 and 1 or -1)
       local y = room.r
       while y < H and kind[at(side, y)] == OPEN do y = y + 1 end
-      if y > room.r and kind[at(side, y)] ~= WALL then
+      if y > room.r and kind[at(side, y)] ~= WALL and find[at(side, y)] < Rules.FIRST_KEEP then
         kind[at(side, y)], find[at(side, y)] = VENT, 0
         vents[#vents + 1] = { c = side, r = y, time = random(240) }
       end

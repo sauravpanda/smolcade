@@ -34,7 +34,7 @@ local function add(kind, extra)
   local path = {}
   for i, p in ipairs(state.trip.path) do path[i] = p end
   local x, y = unpack_point(path[1])
-  local e = { kind = kind, name = state.digger.name, color = state.digger.color, path = path, at = 1, x = x, y = y, there = false }
+  local e = { kind = kind, trip = state.trip.number, name = state.digger.name, color = state.digger.color, path = path, at = 1, x = x, y = y, there = false }
   for key, value in pairs(extra) do e[key] = value end
   state.echoes[#state.echoes + 1] = e
 end
@@ -72,6 +72,7 @@ end
 function Echo.tick()
   local pod, shared = state.pod, false
   for _, e in ipairs(state.echoes) do
+    if e.trip == state.trip.number then goto next end -- not yet: this is you
     local path = e.path
     local door = e.door and state.doors[e.door]
     if door and math.abs(pod.y - (door.row - 2) * T) < 120 and math.abs(pod.x - (door.c - 0.5) * T) < 200 then
@@ -100,6 +101,7 @@ function Echo.tick()
     e.x, e.y = x + 0.0, y + 0.0
     local dx, dy = e.x - pod.x, e.y - pod.y
     if dx * dx + dy * dy < Rules.ECHO_REACH * Rules.ECHO_REACH then shared = true end
+    ::next::
   end
   if shared and not state.shared then emit("share") end
   state.shared = shared

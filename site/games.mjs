@@ -76,6 +76,19 @@ export const SITE_GAMES = {
       link: ["Read how to write a bot", "games/arena/BOTS.md"],
     },
   },
+  underknock: {
+    color: "#f2a65e",
+    line: "Three knocks last night. From below.",
+    about:
+      "A digging game with a new underground every time. Dig down, bring up what was lost, and turn home before your air runs out. Whoever stays below leaves an echo that shows the next one the way.",
+    length: "To be measured",
+    painted: true,
+    focus: 0.5,
+    play: { player: "experiments/underknock/player.lua", skill: "average", seed: 3 },
+    shots: [
+      { tick: 300, alt: "To be chosen" },
+    ],
+  },
   factory: {
     color: "#bdb6ff",
     line: "The lighthouse is dark. Dig, melt and join until it shines again.",
