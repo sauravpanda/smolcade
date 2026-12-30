@@ -160,7 +160,7 @@ Nobody has played the new games yet. Results: [experiments 23 and 24](EXPERIMENT
 ## 6. First public release
 
 - Done: a demo page with all games and on-screen buttons for phones.
-- Done: the website is online at https://smolcade.replit.app since 29 December 2026. Next: connect smolcade.com.
+- Done: the website is online at https://smolcade.com since 29 December 2026, with all ten games.
 - Done: licence notices for everything in the engine. The demo is not built without them.
 - Still open: a try on a real phone.
 - Still open: the newest `smolcade` on crates.io.
