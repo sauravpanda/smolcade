@@ -130,7 +130,7 @@ R.SPREAD = 9 -- how far a noise walks from the middle of its way
 
 R.WAVES = 20
 R.PERIOD, R.FIRST_PERIOD, R.BOSS_PERIOD = 36 * 60, 24 * 60, 46 * 60
-function R.hp(wave) return (1 + 0.35 * (wave - 1)) * 1.133 ^ (wave - 1) end
+function R.hp(wave) return (1 + 0.33 * (wave - 1)) * 1.133 ^ (wave - 1) end
 function R.crowd(wave) return 1 + 0.05 * (math.min(wave, 24) - 1) end -- more of them, and each a little weaker
 -- A wave comes in a bunch, not in a long line. In a long line, a toy beside a straight way is busy nearly as
 -- long as one between two lanes of a maze.
