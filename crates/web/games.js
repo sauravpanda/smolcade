@@ -7,6 +7,13 @@
 //   picture   a file in pictures/, 16:9 and at least 640 x 360. A list without it works too
 //   hold      how to hold a phone: "sideways", or "either" if both ways are good (the default)
 //   featured  true for the game that a list shows first and larger
+//   takeOver  lets people send a game as a link, in which others watch it and take over (see
+//             takeover.js). {} is enough. These are places in the script's `state`, such as "match.over":
+//     begun     something there means that a game is on, for a game with a menu
+//     over      true there means that it has ended
+//     result    what was reached, the most important first, as [label, place]. {person} in a place
+//               stands for the value of `state.person`. [label, place, other, [no, yes]] shows a
+//               word instead: whether the values at both places are the same
 //
 // bundle.mjs writes the same list to games.json, for programs that cannot read this file.
 
@@ -46,6 +53,7 @@ export const GAMES = {
     ],
     pad: ["up", "down", "left", "right"],
     actions: [["a", "A"]],
+    takeOver: { over: "over", result: [["Score", "score"], ["Wave", "wave"]] },
   },
   smolony: {
     title: "Smolony",
@@ -96,6 +104,11 @@ export const GAMES = {
     ],
     pad: ["up", "down", "left", "right"],
     actions: [["b", "Lid / dash"], ["a", "Shoot"]],
+    takeOver: {
+      begun: "match",
+      over: "match.over",
+      result: [["Match", "match.winner", "person", ["Lost", "Won"]], ["Health left", "match.sides.{person}.health"]],
+    },
   },
   lawn: {
     title: "Lawn",

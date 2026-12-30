@@ -19,6 +19,7 @@ const root = resolve(here, "../..");
 const FILES = [
   "index.html", "play.html", "style.css",
   "start.js", "games.js", "play.js", "player.js", "text.js", "webgl.js", "recolor.js", "input.js", "buttons.js", "smolcade.js",
+  "tape.js", "takeover.js", "takeover.css",
 ];
 
 const folders = (await readdir(join(root, "games"), { withFileTypes: true }))

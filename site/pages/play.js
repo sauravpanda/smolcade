@@ -76,21 +76,28 @@ try {
   const json = await read("game.json");
   byId("status").textContent = "Preparing the game";
   const addresses = new Map();
+  const lua = await read("main.lua");
+  const loadOnce = () => loadGame(wasm, json, lua, 1n, read);
   const [game, art] = await Promise.all([
-    loadGame(wasm, json, await read("main.lua"), 1n, read),
+    loadOnce(),
     loadArt(JSON.parse(json), (file) => {
       if (!addresses.has(file)) addresses.set(file, URL.createObjectURL(blobs.get(file)));
       return addresses.get(file);
     }),
   ]);
+  const guide = setup.takeOver
+    ? await (await load("takeover.js")).setUp({ game, load: loadOnce, wasm, title: game.scene().name, rules: setup.takeOver })
+    : null;
 
   const start = () => {
     byId("loading").hidden = true;
-    const press = play(game, art, byId("stage"), byId("screen"), fail);
-    addButtons({ pad: byId("pad"), actions: byId("actions") }, setup.buttons, press);
+    const press = play(game, art, byId("stage"), byId("screen"), fail, guide);
+    const mark = addButtons({ pad: byId("pad"), actions: byId("actions") }, setup.buttons, press);
     offerFullScreen();
+    guide?.start(mark);
   };
-  if (setup.wait) {
+  // A link from somebody has its own panel, which waits too.
+  if (setup.wait && !guide?.hasLink) {
     byId("progress").hidden = true;
     byId("status").textContent = "Ready. The game begins when you start it.";
     byId("go").hidden = false;

@@ -36,7 +36,8 @@ function directions(pad, names, x, y) {
 }
 
 // Fills the elements `pad` and `actions`, and calls `press` with every button
-// held on the screen whenever that changes.
+// held on the screen whenever that changes. Returns a function that marks the buttons that a
+// replay holds.
 export function addButtons({ pad, actions }, game, press) {
   const fingers = new Map();
   const all = [];
@@ -118,4 +119,8 @@ export function addButtons({ pad, actions }, game, press) {
     };
     window.addEventListener("pointerdown", onTouch);
   }
+
+  return (bits) => {
+    for (const button of all) button.classList.toggle("shown", (bits & BITS[button.dataset.button]) !== 0);
+  };
 }

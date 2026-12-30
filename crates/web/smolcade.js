@@ -31,6 +31,8 @@ function wasi(memory) {
   };
 }
 
+const PAGE = 65536; // bytes in a page of WebAssembly memory
+
 // `wasm` holds the bytes of smolcade_web.wasm. One instance runs one game.
 // `readFile` gets the name of another Lua file of the game, such as "units.lua", and
 // returns its text, or null if there is none. It may return a promise.
@@ -59,6 +61,7 @@ export async function loadGame(wasm, gameJson, mainLua, seed = 1n, readFile = ()
   };
   // Only a game itself knows which files it needs. So start it, and each time it asks for
   // one that is not there yet, get that one and start it afresh.
+  const sources = new Map([["game.json", gameJson], ["main.lua", mainLua]]);
   while (!core.load(write(gameJson, mainLua), seed)) {
     const error = new Error(text());
     core.missing_file();
@@ -66,12 +69,15 @@ export async function loadGame(wasm, gameJson, mainLua, seed = 1n, readFile = ()
     const source = name ? await readFile(name) : null;
     if (source === null) throw error;
     check(core.add_file(write(name, source)));
+    sources.set(name, source);
   }
 
   // The still pictures in the order in which to draw them. Never changed in place.
   let landscape = [];
   let revision = 0;
   return {
+    // The texts of the game's files that the engine has read, by name.
+    sources,
     // `buttons` has one bit per button. `pointer` is [x, y] in game pixels, or null.
     tick(buttons = 0, pointer = null) {
       const [x, y] = pointer ?? [0, 0];
@@ -96,6 +102,29 @@ export async function loadGame(wasm, gameJson, mainLua, seed = 1n, readFile = ()
     hash() {
       check(core.hash());
       return text();
+    },
+    // The script's `state` table.
+    state() {
+      check(core.state());
+      return JSON.parse(text());
+    },
+    // Starts the same game from the beginning.
+    restart(newSeed) {
+      check(core.load(write(gameJson, mainLua), newSeed));
+      landscape = [];
+      revision = 0;
+    },
+    // Keeps this moment, to come back to it with `restore`. Between two calls, everything the
+    // engine knows is in its memory. It also fits a second game loaded from the same files.
+    save: () => ({ memory: new Uint8Array(core.memory.buffer).slice(), landscape, revision }),
+    restore(moment) {
+      const missing = moment.memory.length - core.memory.buffer.byteLength;
+      if (missing > 0) core.memory.grow(missing / PAGE);
+      const memory = new Uint8Array(core.memory.buffer);
+      memory.set(moment.memory);
+      // Memory cannot shrink. What came later has to look new again.
+      memory.fill(0, moment.memory.length);
+      ({ landscape, revision } = moment);
     },
   };
 }

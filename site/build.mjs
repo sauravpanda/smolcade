@@ -25,6 +25,7 @@ const root = resolve(here, "..");
 const out = resolve(process.argv[2] ?? join(root, "target/site"));
 const ENGINE = [
   "buttons.js", "input.js", "player.js", "recolor.js", "smolcade.js", "text.js", "webgl.js", "smolcade_web.wasm",
+  "tape.js", "takeover.js", "takeover.css",
 ];
 
 const without = Object.keys(GAMES).filter((name) => !SITE_GAMES[name]);

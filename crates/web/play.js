@@ -36,7 +36,8 @@ try {
     if (!response.ok) throw new Error(`Could not load ${file}: HTTP ${response.status}`);
     return response.text();
   };
-  const game = await loadGame(wasm, json, lua, 1n, readFile);
+  const load = () => loadGame(wasm, json, lua, 1n, readFile);
+  const game = await load();
   const art = await loadArt(
     JSON.parse(json),
     (file) => new URL(`${GAMES_FOLDER}${name}/${file}`, import.meta.url),
@@ -44,9 +45,14 @@ try {
   const title = game.scene().name;
   document.title = `${title} - Smolcade`;
   byId("screen").setAttribute("aria-label", title);
-  const press = play(game, art, byId("stage"), byId("screen"), showError);
   const buttons = Object.hasOwn(GAMES, name) ? GAMES[name] : ALL_BUTTONS;
-  addButtons({ pad: byId("pad"), actions: byId("actions") }, buttons, press);
+  // Not in the iPhone app: its pages have an address that opens nowhere else.
+  const guide = buttons.takeOver && location.protocol.startsWith("http")
+    ? await (await import("./takeover.js")).setUp({ game, load, wasm, title, rules: buttons.takeOver })
+    : null;
+  const press = play(game, art, byId("stage"), byId("screen"), showError, guide);
+  const mark = addButtons({ pad: byId("pad"), actions: byId("actions") }, buttons, press);
+  guide?.start(mark);
 } catch (error) {
   showError(error);
 }

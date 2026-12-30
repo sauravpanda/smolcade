@@ -118,4 +118,5 @@ jobs:
           WASI_SDK_PATH: ${{ runner.temp }}/wasi-sdk
       - run: node experiments/browser.mjs
       - run: node crates/web/tests/objects.mjs
+      - run: node crates/web/tests/take-over.mjs
       - run: node crates/web/bundle.mjs
