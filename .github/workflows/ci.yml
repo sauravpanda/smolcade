@@ -69,6 +69,8 @@ jobs:
       - run: cargo run --locked -- test games/pudding
       - run: cargo run --locked -- check games/snooze
       - run: cargo run --locked -- test games/snooze
+      - run: cargo run --locked -- check games/underknock
+      - run: cargo run --locked -- test games/underknock
 
   # The tests pin state hashes, so this also checks that a game plays out the
   # same on every platform.

@@ -105,6 +105,20 @@ export const SITE_GAMES = {
       { tick: 17140, alt: "The pudding dives onto a leftover high over a green meadow, for a second helping" },
       { tick: 18600, alt: "The pudding and a leftover ride a tea trolley through a desert of toast" },
       { tick: 21240, alt: "A cherry on top: the pudding sits on a tall ice cream sundae at night" },
+  underknock: {
+    color: "#f2a65e",
+    line: "Three knocks last night. From below.",
+    about:
+      "A digging game with a new underground every time. Dig down, bring up what was lost, and turn home before your air runs out. Whoever stays below leaves an echo that shows the next one the way.",
+    length: "Most simulated players needed 23 to 40 minutes",
+    painted: true,
+    focus: 0.5,
+    play: { player: "experiments/underknock/player.lua", skill: "average", seed: 6 },
+    shots: [
+      { tick: 99386, alt: "Deep below, a digger in a small pod stands on an old door with three knockers, beside the glowing echoes of two earlier trips" },
+      { tick: 35450, alt: "A digger in a pod follows the orange echo of a lost digger down through tunnels in brown earth" },
+      { tick: 41450, alt: "A pale worm bites at a pod where the purple earth ends and the hot stone begins" },
+      { tick: 51500, alt: "A pod hovers in a hall of cracked, glowing stone, right beside a tall jet of fire" },
     ],
   },
   factory: {

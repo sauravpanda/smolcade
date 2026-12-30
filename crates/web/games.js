@@ -68,6 +68,20 @@ export const GAMES = {
     pad: [],
     actions: [],
   },
+  underknock: {
+    title: "Underknock",
+    about: "Something knocks from below. Dig down, bring up what was lost, and follow the echoes of those who stayed.",
+    picture: "underknock.jpg",
+    hold: "either",
+    controls: [
+      ["Dig and fly", "Arrow keys or WASD, or hold the mouse button", "Hold a thumb anywhere and slide it"],
+      ["Knock: show what is near", "Z or Space", "Knock button"],
+      ["Throw out a find, or send the balloon", "X", "Drop button"],
+      ["Buy something above", "Click it, or arrow keys and Z", "Tap it"],
+    ],
+    pad: [],
+    actions: [["b", "Drop"], ["a", "Knock"]],
+  },
   factory: {
     title: "Wickwork",
     about: "Dig, melt and join until the lighthouse shines. A small factory game of about 15 to 25 minutes.",
