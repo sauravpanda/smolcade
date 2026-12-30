@@ -2372,3 +2372,53 @@ test("the rival gets a random pack", function()
   end
   assert(seen.growth and seen.raid and seen.siege)
 end)
+
+test("a plan changes only what it names, for one side", function()
+  start()
+  smolony.set_plan(RIVAL, { pack = "siege", first_wave = 4, party = { size = 2 }, favourite = "cavalry" })
+  local own, plan = state.sides[PLAYER].brain.plan, state.sides[RIVAL].brain.plan
+  assert(plan.first_wave == 4 and plan.party.size == 2 and state.sides[RIVAL].pack == "siege")
+  assert(state.sides[RIVAL].brain.wave == 4 and state.sides[RIVAL].brain.favourite == "cavalry")
+  assert(plan.party.from == smolony.PLAN.party.from and plan.largest_wave == smolony.PLAN.largest_wave)
+  assert(own.first_wave == smolony.PLAN.first_wave and own.party.size == smolony.PLAN.party.size and smolony.PLAN.first_wave ~= 4)
+end)
+
+test("a plan with a wrong name or kind is refused", function()
+  start()
+  for text, changes in pairs({
+    ["first_wav is a number, and should be a nil"] = { first_wav = 4 },
+    ["guns is a string, and should be a number"] = { guns = "many" },
+    ["party has no many"] = { party = { many = 4 } },
+  }) do
+    local fine, why = pcall(smolony.set_plan, RIVAL, changes)
+    assert(not fine and tostring(why):find(text, 1, true), tostring(why))
+  end
+end)
+
+test("both sides can be played by the rival's code, with different plans", function()
+  start(true)
+  smolony.set_plan(PLAYER, { settlers = { first = 6, most = 6 }, army = 0, one_more = 1000000 }, true)
+  smolony.set_plan(RIVAL, { charter = "militia", peace = 1000000 })
+  step(60 * 60 * 5)
+  local count = { settler = { 0, 0 }, soldier = { 0, 0 } }
+  for _, unit in ipairs(state.units) do
+    local kind = unit.kind == "settler" and "settler" or "soldier"
+    count[kind][unit.team] = count[kind][unit.team] + 1
+  end
+  assert(count.settler[PLAYER] == 6 and count.settler[RIVAL] > 6, "settlers as planned")
+  assert(count.soldier[RIVAL] > count.soldier[PLAYER], "soldiers as planned")
+  assert((state.sides[RIVAL].charter or "militia") == "militia")
+end)
+
+test("a plan chooses charters and upgrades", function()
+  start(true)
+  local side = state.sides[RIVAL]
+  smolony.set_plan(RIVAL, { charter = "growers", province = "harbour", upgrades = { "points", "powder" }, peace = 1000000 })
+  for _ = 1, 40 do
+    for _, good in ipairs({ "food", "wood", "gold" }) do side.stock[good] = 2000 end
+    step(60 * 15)
+    if side.province and side.upgrades.points and side.upgrades.powder then break end
+  end
+  assert(side.charter == "growers" and side.province == "harbour", tostring(side.charter) .. " " .. tostring(side.province))
+  assert(side.upgrades.points and side.upgrades.powder and side.upgrades.points < side.upgrades.powder and not side.upgrades.tools)
+end)

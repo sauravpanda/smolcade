@@ -44,7 +44,7 @@ local function new_side(pack)
   local side = {
     stock = {}, earned = {}, spent = {}, points = 0, shipments = 0, arrivals = {},
     pack = pack, used = {}, taken = 0, shipped = {},
-    next_alarm = 0, alarms = 0, buildings_lost = 0, upgrades = {}, town_damage = {}, repaired = 0, made = {}, held = 0, landing_gold = 0, landed = 0, brain = Rival.new_brain(),
+    next_alarm = 0, alarms = 0, buildings_lost = 0, upgrades = {}, town_damage = {}, repaired = 0, made = {}, held = 0, landing_gold = 0, landed = 0, brain = Rival.new_brain(pack),
   }
   for _, good in ipairs(GOODS) do
     side.stock[good], side.earned[good], side.spent[good] = START[good], START[good], 0
@@ -158,7 +158,10 @@ local function run_match()
     say("The match ends at 20:00. If both town centers still stand, the one with more health wins.")
     state.message_until = state.tick + 8 * SECOND
   end
-  if state.rival_awake and state.tick % Rival.THINK_EVERY == 0 then Rival.think(RIVAL) end
+  if state.rival_awake and state.tick % Rival.THINK_EVERY == 0 then
+    Rival.think(RIVAL)
+    if state.sides[PLAYER].plays then Rival.think(PLAYER) end -- never in a real match, see Rival.set_plan
+  end
   for _, building in ipairs(state.buildings) do run_building(building) end
   Orders.keep_together()
   for _, unit in ipairs(state.units) do act(unit) end
@@ -203,7 +206,7 @@ end
 smolony = {
   UNITS = UNITS, BUILDINGS = BUILDINGS, CARDS = CARDS, add_unit = add_unit, add_building = add_building,
   add_points = add_points, population = population, can_place = can_place, thing = function(id) return thing_by_id[id] end, town_of = town_of, remove_node = Colony.remove_node,
-  TOWNSHIP = TOWNSHIP, advance = advance, train = Buildings.train, upgrade = Buildings.upgrade, price_of = Colony.price_of, points_needed = Shipments.points_needed, COVER = COVER, GIVE_UP = GIVE_UP, workers_of = workers_of, open_land = open_land, Map = Map, choose_landing = Landings.choose,
+  TOWNSHIP = TOWNSHIP, advance = advance, train = Buildings.train, upgrade = Buildings.upgrade, price_of = Colony.price_of, points_needed = Shipments.points_needed, COVER = COVER, GIVE_UP = GIVE_UP, workers_of = workers_of, open_land = open_land, Map = Map, choose_landing = Landings.choose, set_plan = Rival.set_plan, PLAN = Rival.PLAN,
 }
 
 state.phase = "title"
