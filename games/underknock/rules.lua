@@ -56,9 +56,9 @@ Rules.FIRST_KEEP = 16
 
 -- Tracks grow in steps, tools are bought once. `now` holds the value at each level, from 0.
 Rules.UPGRADES = {
-  { id = "tank", name = "Air", now = { 60, 82, 108, 138, 170, 205 }, cost = { 40, 220, 1000, 3600, 9500 }, says = "%d seconds of air" },
+  { id = "tank", name = "Air", now = { 60, 82, 108, 138, 170, 205 }, cost = { 30, 220, 1000, 3600, 9500 }, says = "%d seconds of air" },
   { id = "drill", name = "Drill", now = { 1, 1.4, 2.0, 2.9, 4.2, 6.0 }, cost = { 50, 240, 1050, 3600, 9500 }, says = "Digs %.1fx as fast" },
-  { id = "hold", name = "Hold", now = { 6, 9, 12, 16, 20 }, cost = { 45, 220, 1100, 4400 }, says = "Room for %d finds" },
+  { id = "hold", name = "Hold", now = { 6, 9, 12, 16, 20 }, cost = { 40, 220, 1100, 4400 }, says = "Room for %d finds" },
   { id = "rotor", name = "Rotor", now = { 2.7, 3.3, 3.9, 4.6, 5.4 }, cost = { 60, 300, 1300, 4800 }, says = "Climbs %.1fx as fast", of = 2.7 },
   { id = "crown", name = "Crown drill", cost = { 320 }, says = "Digs up, too" },
   { id = "hard", name = "Hard knock", cost = { 650 }, says = "Knocks break stones" },

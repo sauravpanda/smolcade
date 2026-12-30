@@ -93,11 +93,23 @@ try {
     await wait(250);
     await p.touch("touchEnd");
     await p.shoot("knock");
-    await p.touch("touchStart", at(180, 60));
-    await wait(5000);
+    // Back to the shaft and home with one hold: the thumb slides up and to the left.
+    await p.touch("touchStart", at(250, 300));
+    for (let i = 1; i <= 8; i++) { await p.touch("touchMove", at(250 - i * 10, 300 - i * 10)); await wait(16); }
+    await wait(6500);
     await p.touch("touchEnd");
     await wait(900);
     await p.shoot("home");
+    await p.touch("touchStart", at(90, 210)); // the card of the air
+    await wait(80);
+    await p.touch("touchEnd");
+    await wait(150);
+    await p.shoot("shop");
+    await p.touch("touchStart", at(180, 448));
+    await wait(80);
+    await p.touch("touchEnd");
+    await wait(900);
+    await p.shoot("next-trip");
     console.log("phone: buttons", names);
   }
   {

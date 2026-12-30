@@ -197,7 +197,7 @@ test("buying needs the money, by key and by touch", function()
   step(1)
   state.money = 100
   step(1, "a")
-  assert(state.has.tank == 1 and state.money == 60)
+  assert(state.has.tank == 1 and state.money == 70)
   step(1)
   step(1, "@250,200")
   assert(state.has.drill == 1, "the second card")
@@ -530,6 +530,27 @@ test("the first shaft has no stones and two finds, and stones and ceilings say w
   Land.set(state.kind, Rules.PAD, 1, Rules.EARTH)
   step(90, "up")
   assert(state.hints.ceiling, "the ceiling")
+end)
+
+test("steering away stops the drill, and up finds a shaft one cell away", function()
+  begin()
+  shaft(4)
+  state.kind[4] = string.rep("1", W)
+  for c = Rules.PAD, Rules.PAD + 2 do put("kind", c, 4, Rules.OPEN) end
+  step(4, "down")
+  assert(state.dig and state.dig.aim == "down")
+  step(12, "up")
+  assert(not state.dig and Land.kind(Rules.PAD, 5) == Rules.EARTH, "it backed out")
+  state.pod.x, state.pod.y, state.pod.vx, state.pod.vy = (Rules.PAD + 0.5) * T, 4 * T - 12, 0, 0
+  assert(until_phase("reel", 200, "up"), "up into the shaft beside it")
+
+  -- Up and to the side at once goes along the ceiling and into the shaft, without digging.
+  begin()
+  shaft(4)
+  for c = Rules.PAD, Rules.PAD + 4 do put("kind", c, 4, Rules.OPEN) end
+  state.pod.x = (Rules.PAD + 3.5) * T
+  assert(until_phase("reel", 300, "up+left"), "home with one hold")
+  assert(Land.kind(Rules.PAD - 1, 3) == Rules.EARTH and Land.kind(Rules.PAD - 1, 2) == Rules.EARTH)
 end)
 
 test("the same seed makes the same underground", function()

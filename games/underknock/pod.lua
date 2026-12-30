@@ -184,7 +184,15 @@ function Pod.fly(mx, my)
   pod.thrust, pod.slip = false, nil
   local dig = state.dig
   if dig then
-    dig.time = dig.time + 1
+    -- Steering another way stops the drill and backs out, unless the cell is nearly done.
+    local to = { down = { 0, 1 }, up = { 0, -1 }, left = { -1, 0 }, right = { 1, 0 } }
+    local aim = to[dig.aim]
+    if (mx ~= 0 or my ~= 0) and mx * aim[1] + my * aim[2] <= 0 and dig.time < dig.need * 0.75 then dig.back = true end
+    dig.time = dig.time + (dig.back and -math.max(2, dig.need // 12) or 1)
+    if dig.back and dig.time <= 0 then
+      pod.x, pod.y, state.dig = dig.x0, dig.y0, nil
+      return
+    end
     local k = dig.time / dig.need
     pod.x, pod.y = dig.x0 + (dig.x - dig.x0) * k, dig.y0 + (dig.y - dig.y0) * k
     if dig.time % 3 == 0 then Fx.crumble((dig.c - 0.5) * T, (dig.r - 0.5) * T, Rules.layer(dig.r), 1) end
@@ -245,14 +253,24 @@ function Pod.fly(mx, my)
       local want_x = (c - 0.5) * T
       if not Land.solid(c, r + 1) then pod.vx = math.max(-1.6, math.min(1.6, (want_x - pod.x) * 0.4)) end
     end
-  elseif hit_x and mx ~= 0 and math.abs(pod.vy) < 2.2 and r >= 1 then
+  elseif hit_x and mx ~= 0 and math.abs(pod.vy) < 2.2 and r >= 1 and not (my < 0 and not hit_y and pod.vy < -0.5) then
     if not start_dig(pod, c + (mx > 0 and 1 or -1), r, mx > 0 and "right" or "left") then slip(pod, c + (mx > 0 and 1 or -1), r, "stone") end
   elseif my < 0 and hit_y and state.has.crown > 0 and r > 1 then
     start_dig(pod, c, r - 1, "up")
   elseif my < 0 and hit_y and r > 1 and not Land.solid(c, r - 1) then
     -- The same edge, seen from below.
     pod.vx = math.max(-1.6, math.min(1.6, ((c - 0.5) * T - pod.x) * 0.4))
-  elseif my < 0 and hit_y and r > 1 then slip(pod, c, r - 1, "ceiling") end
+  elseif my < 0 and hit_y and r > 1 then
+    -- A shaft one cell to the side: slide below it.
+    local side = pod.x < (c - 0.5) * T and -1 or 1
+    for _, d in ipairs({ side, -side }) do
+      if mx == 0 and not Land.solid(c + d, r) and not Land.solid(c + d, r - 1) then
+        pod.vx = d * 1.8
+        return
+      end
+    end
+    if mx == 0 then slip(pod, c, r - 1, "ceiling") end
+  end
 end
 
 -- Uses up air. Returns true when the last breath is gone.
