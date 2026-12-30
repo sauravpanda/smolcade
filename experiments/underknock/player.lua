@@ -145,6 +145,7 @@ local function deepest_open()
   return math.max(6, rows)
 end
 
+local avoid = {} -- places that led nowhere
 local function plan()
   local pod = state.pod
   local c, r = pod.x // T + 1, math.max(1, pod.y // T + 1)
@@ -159,6 +160,9 @@ local function plan()
   local function offer(i, worth)
     if not cost[i] then return end
     if worth <= floor_worth then return end
+    for _, a in ipairs(avoid) do
+      if math.abs((i - 1) % W + 1 - a[1]) < 5 and math.abs((i - 1) // W + 1 - a[2]) < 5 and worth < 100000 then return end
+    end
     -- On the way down, cheap things are left where they are.
     if r < deep - 8 and worth < Rules.FINDS[(Rules.layer(math.min(168, deep)) - 1) * 3 + 1].worth * 0.7 and #state.pod.load >= value("hold") // 2 then return end
     local s = worth / (cost[i] + 45)
@@ -307,10 +311,13 @@ function play()
   local pod = state.pod
   if chance(how.wrong) then return ({ "left", "right", "down", "up" })[1 + math.floor(number % 4)], 6 + number % 14 end
 
-  -- Nobody goes to and fro for 20 seconds without anything new.
-  local now = state.cells * 100 + #pod.load
+  -- Nobody goes to and fro for 40 seconds without anything new, or looks at the same place again.
+  local now = (state.trip.deepest // 60 * 1000 + state.cells) * 100 + #pod.load
   if now ~= last_new or state.trip.number ~= new_trip then last_new, new_trip, new_time = now, state.trip.number, state.time
-  elseif mode == "down" and state.time - new_time > 1200 then mode, path = "home", nil end
+  elseif mode == "down" and state.time - new_time > 2400 then
+    avoid[#avoid + 1] = { pod.x // T + 1, pod.y // T + 1 }
+    mode, path = "home", nil
+  end
 
   -- A door: knock when all echoes are there.
   if state.trip.kept then mode = "home" end
