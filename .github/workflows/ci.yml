@@ -47,30 +47,31 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: check-${{ runner.os }}-${{ runner.arch }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ hashFiles('Cargo.lock') }}
+          key: check-release-${{ runner.os }}-${{ runner.arch }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ hashFiles('Cargo.lock') }}
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
-      - run: cargo run --locked -- check games/pong
-      - run: cargo run --locked -- test games/pong
-      - run: cargo run --locked -- check games/lawn
-      - run: cargo run --locked -- test games/lawn
-      - run: cargo run --locked -- check games/platformer
-      - run: cargo run --locked -- test games/platformer
-      - run: cargo run --locked -- check games/shooter
-      - run: cargo run --locked -- test games/shooter
-      - run: cargo run --locked -- check games/smolony
-      - run: cargo run --locked -- test games/smolony
-      - run: cargo run --locked -- check games/factory
-      - run: cargo run --locked -- test games/factory
-      - run: cargo run --locked -- check games/arena
-      - run: cargo run --locked -- test games/arena
-      - run: cargo run --locked -- check games/pudding
-      - run: cargo run --locked -- test games/pudding
-      - run: cargo run --locked -- check games/snooze
-      - run: cargo run --locked -- test games/snooze
-      - run: cargo run --locked -- check games/underknock
-      - run: cargo run --locked -- test games/underknock
+      # Optimized, as the tests of the large games play for many minutes. Without that, those of Smolony took 5 minutes.
+      - run: cargo run --release --locked -- check games/pong
+      - run: cargo run --release --locked -- test games/pong
+      - run: cargo run --release --locked -- check games/lawn
+      - run: cargo run --release --locked -- test games/lawn
+      - run: cargo run --release --locked -- check games/platformer
+      - run: cargo run --release --locked -- test games/platformer
+      - run: cargo run --release --locked -- check games/shooter
+      - run: cargo run --release --locked -- test games/shooter
+      - run: cargo run --release --locked -- check games/smolony
+      - run: cargo run --release --locked -- test games/smolony
+      - run: cargo run --release --locked -- check games/factory
+      - run: cargo run --release --locked -- test games/factory
+      - run: cargo run --release --locked -- check games/arena
+      - run: cargo run --release --locked -- test games/arena
+      - run: cargo run --release --locked -- check games/pudding
+      - run: cargo run --release --locked -- test games/pudding
+      - run: cargo run --release --locked -- check games/snooze
+      - run: cargo run --release --locked -- test games/snooze
+      - run: cargo run --release --locked -- check games/underknock
+      - run: cargo run --release --locked -- test games/underknock
 
   # The tests pin state hashes, so this also checks that a game plays out the
   # same on every platform.
