@@ -654,6 +654,53 @@ pick GROWTH or RAID.
 these rules in a test. To repeat the reviewer's part: `node experiments/smolony/matches.mjs 40 beginner average quick --from 85001`.
 More details: [experiments/smolony](experiments/smolony/README.md).
 
+## 23. Three new games: do their ideas matter?
+
+**Why it matters.** Each new game is an old kind of browser game with one new idea. We wanted to know whether that idea changes how
+a game goes, or is only decoration. So simulated players played whole games with and without it.
+
+| Game | The idea | With it | Without it | Verdict |
+|---|---|---|---|---|
+| Second Helping (launch a pudding) | Your earlier throws fly along, and you can hop off them | beginner needs 48 throws to the end, good player 18 | 66 and 23 | It matters |
+| Five More Minutes (tower defence) | SNOOZE turns back 30 seconds, and the toys of your first try fight on as ghosts | good player wins 38 of 40, average 25 of 40 | without ghosts 24 and 0 | It matters |
+| Underknock (digging) | Lost diggers leave an echo that shows their way and saves air | poor player finishes in 36:33, greedy in 27:55 | 34:31 and 28:06, if echoes save no air | **No measurable difference** |
+
+The first two rows are 40 games for each number, the last one 20. In Underknock the idea stayed because the story is built on it.
+
+**Did it hold on new seeds?** The reviewer played seeds from 7001 on, which the authors had not used:
+
+| Game | Player | Author | Reviewer |
+|---|---|---|---|
+| Second Helping | beginner reached the end | 40 of 40, median 23:43 | 20 of 20, median 23:05 |
+| Second Helping | good player did | 40 of 40, median 15:58 | 20 of 20, median 18:57 |
+| Five More Minutes | good player won | 38 of 40 | 19 of 20 |
+| Five More Minutes | average player won | 25 of 40 | 13 of 20 |
+| Underknock | careful player reached the end | 40 of 40, median 29:42 | 10 of 10, median 28:31 |
+| Underknock | poor player did | 40 of 40, median 33:58 | 10 of 10, median 35:04 |
+
+**In plain words.** Two of the three ideas change the game a lot. All three games can be finished by weak and by strong players.
+
+**What this cannot show:** whether any of them is fun. No person has played them, and none has run on a real phone. Details:
+[pudding](experiments/pudding/README.md), [snooze](experiments/snooze/README.md), [underknock](experiments/underknock/README.md).
+
+## 24. Take over from here: a game in a link
+
+**Why it matters.** Because the same input always gives the same game, a short list of what was pressed is a whole game. Shooter and
+Kettle Clash can now be sent as a link. Whoever opens it sees the game played again and can take the controls at any moment.
+
+| Question | Result |
+|---|---|
+| Did a game that was taken over end as in the native engine? | 240 of 240 random games in Chromium |
+| How long is a link? | About 400 characters for a minute with buttons, up to 1,800 with the mouse held all the time |
+| How long does it take to play five minutes again? | 1.6 s for Shooter, 3.7 s for Kettle Clash |
+| What do broken, huge and forged links do? | They end in a message. A link only ever becomes numbers, and each is checked |
+
+In the review the browser test failed once while the computer was busy with other work, and passed four of four times alone.
+
+**What this cannot show:** whether it works on a real phone, in Safari or Firefox, or through a chat app. Two people have not tried it
+with each other. Old links stop working when the engine or the game changes, and say so. Details:
+[experiments/take-over](experiments/take-over/README.md).
+
 ## Not proven yet
 
 - That the browser version works on real phones, and that Pong plays well in Safari on

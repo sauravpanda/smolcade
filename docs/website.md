@@ -71,6 +71,7 @@ Replit's names for buttons may have changed since this was written, from its doc
 1. Open the Replit project and press **Publish** at the upper right (or **Tools > Publishing**).
 2. Check that the type is **Static**, under **Adjust settings**, and that the sharing is **Public**. If Replit offers only
    another type, or asks for a payment you do not expect, stop there.
+   If it asks for a public directory, that is `publicDir = "artifacts/smolcade-site/public"` under `[deployment]` in `.replit`.
 3. Press **Publish**, and open the `.replit.app` address it gives. Check what the preview cannot show:
 
    ```bash
@@ -113,7 +114,12 @@ Share pictures and the site map name `https://smolcade.com`, so links on X show 
 - An unknown address shows `404.html`.
 - Replit's documentation does not say whether a static site is compressed, or how `.wasm` is labeled. The player also
   works without the label. Without compression, pages are larger than `site/serve.mjs` shows, as that one compresses.
-- The site loads nothing from other sites, and sets no cookies.
+- Replit adds a script of its own to every page, which counts visitors and sends the whole address. Our pages forbid every
+  script but ours (`OWN_SCRIPTS` in `site/pages.mjs`), so browsers do not load it. To count visitors after all, remove that line
+  and the sentence at the foot of every page.
+- The site loads nothing else from other sites, and sets no cookies.
+- Measured on 29 December 2026: Replit did not send the `Cache-Control` headers that `.replit` asks for, and does not compress
+  `.wasm`. The site works without both, but a browser may show an old page for a while after an update.
 
 ## The painted games
 
