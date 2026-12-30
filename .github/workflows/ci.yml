@@ -65,6 +65,12 @@ jobs:
       - run: cargo run --locked -- test games/factory
       - run: cargo run --locked -- check games/arena
       - run: cargo run --locked -- test games/arena
+      - run: cargo run --locked -- check games/pudding
+      - run: cargo run --locked -- test games/pudding
+      - run: cargo run --locked -- check games/snooze
+      - run: cargo run --locked -- test games/snooze
+      - run: cargo run --locked -- check games/underknock
+      - run: cargo run --locked -- test games/underknock
 
   # The tests pin state hashes, so this also checks that a game plays out the
   # same on every platform.
@@ -118,4 +124,5 @@ jobs:
           WASI_SDK_PATH: ${{ runner.temp }}/wasi-sdk
       - run: node experiments/browser.mjs
       - run: node crates/web/tests/objects.mjs
+      - run: node crates/web/tests/take-over.mjs
       - run: node crates/web/bundle.mjs

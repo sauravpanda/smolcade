@@ -7,6 +7,13 @@
 //   picture   a file in pictures/, 16:9 and at least 640 x 360. A list without it works too
 //   hold      how to hold a phone: "sideways", or "either" if both ways are good (the default)
 //   featured  true for the game that a list shows first and larger
+//   takeOver  lets people send a game as a link, in which others watch it and take over (see
+//             takeover.js). {} is enough. These are places in the script's `state`, such as "match.over":
+//     begun     something there means that a game is on, for a game with a menu
+//     over      true there means that it has ended
+//     result    what was reached, the most important first, as [label, place]. {person} in a place
+//               stands for the value of `state.person`. [label, place, other, [no, yes]] shows a
+//               word instead: whether the values at both places are the same
 //
 // bundle.mjs writes the same list to games.json, for programs that cannot read this file.
 
@@ -46,6 +53,7 @@ export const GAMES = {
     ],
     pad: ["up", "down", "left", "right"],
     actions: [["a", "A"]],
+    takeOver: { over: "over", result: [["Score", "score"], ["Wave", "wave"]] },
   },
   smolony: {
     title: "Smolony",
@@ -68,6 +76,20 @@ export const GAMES = {
     pad: [],
     actions: [],
   },
+  underknock: {
+    title: "Underknock",
+    about: "Something knocks from below. Dig down, bring up what was lost, and follow the echoes of those who stayed.",
+    picture: "underknock.jpg",
+    hold: "either",
+    controls: [
+      ["Dig and fly", "Arrow keys or WASD, or hold the mouse button", "Hold a thumb anywhere and slide it"],
+      ["Knock: show what is near", "Z or Space", "Knock button"],
+      ["Throw out a find, or send the balloon", "X", "Drop button"],
+      ["Buy something above", "Click it, or arrow keys and Z", "Tap it"],
+    ],
+    pad: [],
+    actions: [["b", "Drop"], ["a", "Knock"]],
+  },
   factory: {
     title: "Wickwork",
     about: "Dig, melt and join until the lighthouse shines. A small factory game of about 15 to 25 minutes.",
@@ -78,6 +100,37 @@ export const GAMES = {
       ["Set down a machine", "Click it below, then click the map or a belt", "Tap it below, then tap the map or a belt"],
       ["Turn, improve or remove", "Click a machine, then a button", "Tap a machine, then a button"],
       ["Cross two belts", "Drag straight across", "Drag straight across"],
+    ],
+    pad: [],
+    actions: [],
+  },
+  pudding: {
+    title: "Second Helping",
+    about: "Fling a pudding, and hop off the throws you made before, all the way to the cherry. About 10 to 30 minutes.",
+    picture: "pudding.jpg",
+    hold: "either",
+    controls: [
+      ["Fling", "Hold the mouse button or Space, let go at the top", "Hold, let go at the top"],
+      ["Dive onto things", "Hold", "Hold"],
+      ["Hop off a leftover, or squirt cream", "Click, or a short press of Space", "Tap"],
+      ["Shop", "Click, or arrow keys and Space", "Tap"],
+    ],
+    pad: [],
+    actions: [],
+  },
+  snooze: {
+    title: "Five More Minutes",
+    about: "Set toys on the bed so that no morning noise wakes you. Toys are walls too, and a snooze turns back time.",
+    picture: "snooze.jpg",
+    hold: "either",
+    controls: [
+      ["Set down a toy", "Click a toy below, then a patch of the quilt", "Tap a toy below, then a patch of the quilt"],
+      ["Aim first", "Press on the quilt, slide, and let go", "Hold a finger on the quilt, slide, and let go"],
+      ["Improve or sell a toy", "Click the toy, then a button", "Tap the toy, then a button"],
+      ["Turn back half a minute", "SNOOZE button", "SNOOZE button"],
+      ["Next wave now, for a bonus", "NEXT button, or Z or Space", "NEXT button"],
+      ["Faster", "Arrow button, or X", "Arrow button"],
+      ["Other beds", "Button at the top right", "Button at the top right"],
     ],
     pad: [],
     actions: [],
@@ -96,6 +149,11 @@ export const GAMES = {
     ],
     pad: ["up", "down", "left", "right"],
     actions: [["b", "Lid / dash"], ["a", "Shoot"]],
+    takeOver: {
+      begun: "match",
+      over: "match.over",
+      result: [["Match", "match.winner", "person", ["Lost", "Won"]], ["Health left", "match.sides.{person}.health"]],
+    },
   },
   lawn: {
     title: "Lawn",

@@ -13,6 +13,13 @@ const KEYS = new Map([
   ["KeyX", BITS.b],
 ]);
 
+// Dialogs, sliders and buttons of the page need some keys themselves. They say which with
+// data-own-keys: "all", or "press" for the keys that press a button.
+function isOwnKey({ target, code }) {
+  const own = target.closest?.("[data-own-keys]")?.dataset.ownKeys;
+  return own === "all" || (own === "press" && (code === "Space" || code === "Enter"));
+}
+
 // `toGame` converts a position in the window to game pixels.
 export function listen(stage, toGame) {
   const held = new Set();
@@ -34,7 +41,7 @@ export function listen(stage, toGame) {
     // macOS sends no keyup for keys let go while Command is held.
     if (event.key === "Meta") release();
     const button = KEYS.get(event.code);
-    if (!button || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (!button || isOwnKey(event) || event.metaKey || event.ctrlKey || event.altKey) return;
     event.preventDefault();
     if (event.repeat) return;
     held.add(event.code);
@@ -67,6 +74,11 @@ export function listen(stage, toGame) {
     press(buttons) {
       tapped |= buttons & ~onScreen;
       onScreen = buttons;
+    },
+    // Forgets presses that were let go. What is still held counts.
+    forget() {
+      tapped = 0;
+      touched = null;
     },
     next() {
       let buttons = tapped | onScreen;

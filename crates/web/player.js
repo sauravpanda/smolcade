@@ -147,8 +147,9 @@ export function draw(canvas, art, { size, background, camera, entities, landscap
 }
 
 // Runs until the script fails, then calls `onError`. Returns the function that
-// sets which on-screen buttons are held.
-export function play(game, art, stage, canvas, onError) {
+// sets which on-screen buttons are held. With a `guide` (see takeover.js), that one runs the
+// game: `run` gets the ticks that are due and the input, and returns whether anything changed.
+export function play(game, art, stage, canvas, onError, guide = null) {
   const { size } = game.scene();
   const clamp = (value, max) => Math.max(0, Math.min(max, value));
   const input = listen(stage, (clientX, clientY) => {
@@ -176,7 +177,10 @@ export function play(game, art, stage, canvas, onError) {
       }
       last = now;
       let changed = resize(canvas, stage, size, art.pixelated);
-      for (; owed >= TICK_MS; owed -= TICK_MS) {
+      let due = 0;
+      for (; owed >= TICK_MS; owed -= TICK_MS) due++;
+      if (guide) changed = guide.run(due, input) || changed;
+      else for (; due > 0; due--) {
         const { buttons, pointer } = input.next();
         game.tick(buttons, pointer);
         changed = true;

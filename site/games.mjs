@@ -36,6 +36,22 @@ export const SITE_GAMES = {
       { tick: 37200, alt: "The red town center burns while blue soldiers keep shooting" },
     ],
   },
+  snooze: {
+    color: "#c6b2ff",
+    line: "It is 5:20 in the morning. Everything wants you awake. You want five more minutes.",
+    about:
+      "A tower defense game on a patchwork quilt. Toys keep the noises of the morning from your pillow, and they are walls too: build a maze. If a wave goes wrong, hit snooze. Time runs back half a minute, and the toys of your first try fight on as ghosts.",
+    length: "About 13 minutes for a night, and as long as you like in endless mode",
+    painted: true,
+    focus: 0.35,
+    play: { player: "experiments/snooze/player.lua", skill: "good", seed: 33 },
+    shots: [
+      { tick: 32300, alt: "Pale ghosts of toys stand among the real ones and shoot at a flock of yellow birds and running clocks on a purple quilt" },
+      { tick: 44350, alt: "A big red alarm clock pushes a crowd of bins, bells and drips through a maze of toys" },
+      { tick: 31493, alt: "Time runs back: a round clock over the bed, and streaks of light" },
+      { tick: 12200, alt: "The rooster, the first boss, walks into a maze of toys" },
+    ],
+  },
   arena: {
     color: "#ff9f66",
     line: "Two kettles, one kitchen table. Win by hand, or write the script that wins for you.",
@@ -75,6 +91,37 @@ export const SITE_GAMES = {
       codeSays: "A complete bot",
       link: ["Read how to write a bot", "games/arena/BOTS.md"],
     },
+  },
+  pudding: {
+    color: "#ffb3c7",
+    line: "Your best throw starts with your worst ones.",
+    about:
+      "Fling a pudding off a spoon and steer it across a land made of food. Your earlier throws fly along as leftovers: catch them, and hop off them when you run out of bounce. Buy upgrades, and go again until there is a cherry on top.",
+    length: "Simulated players needed 6 to 35 minutes",
+    painted: true,
+    play: { player: "experiments/pudding/player.lua", skill: "good", seed: 108 },
+    shots: [
+      { tick: 18310, alt: "A yellow pudding in a bubble bounces off a red jelly, ten in a row, with a green leftover of an earlier throw behind it" },
+      { tick: 17140, alt: "The pudding dives onto a leftover high over a green meadow, for a second helping" },
+      { tick: 18600, alt: "The pudding and a leftover ride a tea trolley through a desert of toast" },
+      { tick: 21240, alt: "A cherry on top: the pudding sits on a tall ice cream sundae at night" },
+    ],
+  },
+  underknock: {
+    color: "#f2a65e",
+    line: "Three knocks last night. From below.",
+    about:
+      "A digging game with a new underground every time. Dig down, bring up what was lost, and turn home before your air runs out. Whoever stays below leaves an echo that shows the next one the way.",
+    length: "Most simulated players needed 23 to 40 minutes",
+    painted: true,
+    focus: 0.5,
+    play: { player: "experiments/underknock/player.lua", skill: "average", seed: 6 },
+    shots: [
+      { tick: 99386, alt: "Deep below, a digger in a small pod stands on an old door with three knockers, beside the glowing echoes of two earlier trips" },
+      { tick: 35450, alt: "A digger in a pod follows the orange echo of a lost digger down through tunnels in brown earth" },
+      { tick: 41450, alt: "A pale worm bites at a pod where the purple earth ends and the hot stone begins" },
+      { tick: 51500, alt: "A pod hovers in a hall of cracked, glowing stone, right beside a tall jet of fire" },
+    ],
   },
   factory: {
     color: "#bdb6ff",

@@ -240,7 +240,7 @@ ${footer()}
 export function playPage({ engine, pages, wasmBytes }, game) {
   const setup = {
     engine, at: game.at, files: game.files, wasmBytes, wait: Boolean(game.wait),
-    buttons: { pad: game.pad, actions: game.actions },
+    buttons: { pad: game.pad, actions: game.actions }, takeOver: game.takeOver,
   };
   return `${head({
     title: `Play ${game.title} - Smolcade`, description: game.line, path: `/games/${game.name}/play`, color: "#000000", pages,
