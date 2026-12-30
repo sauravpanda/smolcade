@@ -266,10 +266,14 @@ local function things(left, top)
 
   for i, e in ipairs(state.echoes) do
     if state.phase ~= "shop" and e.trip ~= state.trip.number and near(e.x, e.y, 90) then
+      -- At a door they stand side by side, each by a knocker.
+      local x, door = e.x, e.door and state.doors[e.door]
+      local lined = door and door.shut and e.y > (door.row - 3.4) * T
+      if lined then x = (door.c - 0.5) * T + (i % 2 == 0 and 34 or -34) end
       local blink = 0.92 + 0.08 * math.sin(state.time * 0.11 + i)
-      sprite("echo" .. i, "glow", e.x, e.y, 0, 11, { color = e.color, scale = 3 * blink })
-      sprite("echocore" .. i, "ghost", e.x, e.y + 1.5 * math.sin(state.time * 0.07 + i), state.time // 4 % 4, 11, { color = e.color, scale = POD })
-      lamp(e.x, e.y, 150)
+      sprite("echo" .. i, "glow", x, e.y, 0, 11, { color = e.color, scale = 3 * blink })
+      sprite("echocore" .. i, "ghost", x, e.y + 1.5 * math.sin(state.time * 0.07 + i), state.time // 4 % 4, 11, { color = e.color, scale = POD })
+      lamp(x, e.y, 150)
       -- The next steps of the way it goes.
       for k = 1, 6 do
         local p = e.path[floor(e.at) + k * 3]
@@ -279,7 +283,7 @@ local function things(left, top)
           sprite(id, "glow", x, y, 0, 11, { color = e.color, scale = 0.3 - k * 0.025 })
         else hide(id) end
       end
-      words("echoname" .. i, e.name, e.x - 40, e.y - 34, 80, 11, e.color, 12, true)
+      words("echoname" .. i, e.name, x - 40, e.y - 34, 80, 11, e.color, 12, true)
     else
       hide("echo" .. i) hide("echocore" .. i) hide("echoname" .. i)
       for k = 1, 6 do hide("way" .. (i - 1) * 6 + k) end
@@ -336,11 +340,11 @@ local function things(left, top)
 
   -- The room at the bottom.
   local last = state.doors[2]
-  if pod.y > (last.row - 8) * T then
+  if pod.y > (last.row - 8) * T and not last.shut then
     local t = state.phase == "end" and state.phase_time or 0
     local seen = t < 330 and 0 or t < 600 and 1 or 2
     sprite("room", "room", (last.c - 0.5) * T, (H - 2) * T - 96, seen, 2, { scale = 1.2 })
-    lamp((last.c - 0.5) * T + 60, (H - 4) * T, seen == 0 and 170 or 260, seen == 0 and 0.7 or 1)
+    if pod.y > (last.row - 1) * T then lamp((last.c - 0.5) * T + 60, (H - 4) * T, seen == 0 and 170 or 260, seen == 0 and 0.7 or 1) end
   else hide("room") end
 
   for i = 1, 70 do
@@ -385,7 +389,7 @@ local function player()
   local reach = Rules.LAYERS[Rules.layer(r)].lamp
   if pod.air <= 0 then reach = 70 + reach * 0.35 * pod.breath / Rules.BREATH + 8 * math.sin(state.time * 0.25) end
   lamp(pod.x, pod.y + 6, reach * 1.12)
-  if pod.y > 60 then sprite("podglow", "glow", pod.x, pod.y, 0, 5, { color = "#ffdf9a", scale = reach / 58 }) else hide("podglow") end
+  if pod.y > 60 and state.phase ~= "end" then sprite("podglow", "glow", pod.x, pod.y, 0, 5, { color = "#ffdf9a", scale = reach / 58 }) else hide("podglow") end
 end
 
 -- What a knock shows glitters through the earth for a moment.
@@ -446,9 +450,10 @@ local function bars()
     for i = #pod.load + 1, 20 do hide("held" .. i) end
   end
   if state.phase ~= "wait" and state.phase ~= "end" then
+    if state.phase ~= "shop" then sprite("purse", "strip", 284, 6, 0, 43, { fixed = true, w = 74, h = 28 }) else hide("purse") end
     sprite("coin", "coin", 336, 12, 0, 44, { fixed = true })
     words("money", tostring(state.money), 292, 12, 42, 15, "#ffe08a", 44)
-  else hide("coin") hide("money") end
+  else hide("coin") hide("money") hide("purse") end
 
   local alarm = state.phase == "dig" and (pod.air <= 0 or pod.hurt > 38 or pod.gassed)
   if alarm and (pod.air > 0 or state.time // 14 % 3 > 0) then sprite("alarm", "alarm", 0, 0, 0, 39, { fixed = true, w = 360, h = 480 }) else hide("alarm") end

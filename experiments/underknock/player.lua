@@ -291,6 +291,7 @@ local function shop()
 end
 
 local stuck, sx, sy = 0, 0, 0
+local last_new, new_trip, new_time = -1, 0, 0
 function play()
   local phase = state.phase
   if phase == "wait" then return "down", 3 end
@@ -305,6 +306,11 @@ function play()
   look()
   local pod = state.pod
   if chance(how.wrong) then return ({ "left", "right", "down", "up" })[1 + math.floor(number % 4)], 6 + number % 14 end
+
+  -- Nobody goes to and fro for 20 seconds without anything new.
+  local now = state.cells * 100 + #pod.load
+  if now ~= last_new or state.trip.number ~= new_trip then last_new, new_trip, new_time = now, state.trip.number, state.time
+  elseif mode == "down" and state.time - new_time > 1200 then mode, path = "home", nil end
 
   -- A door: knock when all echoes are there.
   if state.trip.kept then mode = "home" end
