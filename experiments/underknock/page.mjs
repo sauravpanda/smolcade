@@ -26,7 +26,7 @@ const server = createServer((request, response) => {
   } catch { response.statusCode = 404; response.end(); }
 });
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
-const page = `http://127.0.0.1:${server.address().port}/crates/web/play.html?game=underknock`;
+const page = `http://127.0.0.1:${server.address().port}/crates/web/play.html?game=underknock&seed=1`;
 const profile = mkdtempSync(join(tmpdir(), "underknock-"));
 const chrome = spawn(CHROME, ["--headless", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
 const address = await new Promise((done) => { let text = ""; chrome.stderr.on("data", (part) => { text += part; const found = /ws:\/\/\S+/.exec(text); if (found) done(found[0]); }); });

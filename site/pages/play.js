@@ -64,7 +64,7 @@ function offerFullScreen() {
 try {
   if (!canRun()) throw Object.assign(new Error("No exnref in this browser."), { old: true });
   const load = (file) => import(`${setup.engine}${file}`);
-  const [{ addButtons }, { loadArt, play }, { loadGame }, wasm, ...files] = await Promise.all([
+  const [{ addButtons }, { loadArt, play }, { loadGame, pickSeed }, wasm, ...files] = await Promise.all([
     load("buttons.js"),
     load("player.js"),
     load("smolcade.js"),
@@ -77,7 +77,10 @@ try {
   byId("status").textContent = "Preparing the game";
   const addresses = new Map();
   const lua = await read("main.lua");
-  const loadOnce = () => loadGame(wasm, json, lua, 1n, read);
+  // A new one at each load. ?seed=5 in the address fixes it.
+  const seed = pickSeed(location.search);
+  byId("screen").dataset.seed = seed;
+  const loadOnce = () => loadGame(wasm, json, lua, BigInt(seed), read);
   const [game, art] = await Promise.all([
     loadOnce(),
     loadArt(JSON.parse(json), (file) => {

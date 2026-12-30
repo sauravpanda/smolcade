@@ -97,7 +97,7 @@ async function open(size) {
   await send("Emulation.setDeviceMetricsOverride", { ...size, deviceScaleFactor: size.mobile ? 3 : 1 });
   await send("Emulation.setTouchEmulationEnabled", { enabled: !!size.mobile });
   touch = !!size.mobile;
-  await send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/crates/web/play.html?game=snooze` });
+  await send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/crates/web/play.html?game=snooze&seed=1` });
   await until("the game", () => look("!!globalThis.theGame && document.getElementById('screen').width > 0"));
   const patchSize = await look("document.getElementById('screen').getBoundingClientRect().width / 10");
   console.log(`${size.width}x${size.height}: a patch is ${patchSize.toFixed(0)} pixels wide`);

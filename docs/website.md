@@ -15,6 +15,11 @@ visitor's browser: there is no server code and no database.
 | `site/serve.mjs` | Shows the built site on your computer |
 | `site/publish.sh` | Puts the built site on the branch `site-build`, from which the host takes it |
 
+Each load of a game starts with a random seed, so its map and its dice differ. `/games/smolony/play?seed=5` always starts the
+same way, for tests, bug reports and playing the same map as a friend. It takes whole numbers from 0 to 4294967295; anything
+else is ignored. The seed of the game on the screen is in `data-seed` of the canvas. The local player (`play.html?game=smolony&seed=5`)
+works the same way.
+
 ## Add a game
 
 Every game in `games/` gets a page. The build stops if one has none.

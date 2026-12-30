@@ -120,7 +120,7 @@ Write `local Units = require("units")` at the top of each file that uses it. Two
 | `move(e, dx, dy, "wall")` | Move by `dx`, then by `dy`, up to the first entity whose name starts with `wall`, at any speed. Returns what stopped it each way, or `nil` |
 | `emit("bounce")` | Record an event for tests and `sim` |
 | `screen.w`, `screen.h` | Screen size |
-| `math.random(lo, hi)` | Seeded: same seed, same game |
+| `math.random(lo, hi)` | Seeded: same seed, same game. In a browser each load has a new seed; `?seed=5` in the address fixes it |
 | `print(...)` | Debug output, shown by `sim` |
 
 Standard `math`, `string`, `table`, `utf8`, `pairs` and `ipairs` work. There is no `next`, `os`, `io`, `string.pack`, `string.dump`, `__gc` or `__mode`, and `%p` prints `(hidden)`.

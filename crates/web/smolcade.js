@@ -31,6 +31,14 @@ function wasi(memory) {
   };
 }
 
+// The seed for a page that starts a game: the one in its address, as in ?seed=5, or else a
+// random one. Anything but a whole number from 0 to 4294967295 counts as no seed.
+export function pickSeed(search) {
+  const wanted = new URLSearchParams(search).get("seed") ?? "";
+  if (/^\d{1,10}$/.test(wanted) && Number(wanted) < 2 ** 32) return Number(wanted);
+  return crypto.getRandomValues(new Uint32Array(1))[0];
+}
+
 const PAGE = 65536; // bytes in a page of WebAssembly memory
 
 // `wasm` holds the bytes of smolcade_web.wasm. One instance runs one game.

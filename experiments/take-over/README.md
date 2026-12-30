@@ -47,7 +47,7 @@ node experiments/take-over/examples.mjs
 - A game switches it on with `takeOver` in `crates/web/games.js`. `{}` is enough. If it also names places in the
   script's `state`, the page knows when the game ends and what was reached.
 - `crates/core` did not change. `crates/web` got one more call, `state`, which returns the script's `state` table.
-- In these games, each new game now has a new random seed. All others start with seed 1, as before.
+- In these games, each new game has a new random seed, like every load of any game. `?seed=5` in the address fixes it, also for "New game".
 - The website has it too. The iPhone app does not: its pages have an address that opens nowhere else.
 
 A pointer costs the most room, so what the player does is made a little calmer *before the game gets it*: a

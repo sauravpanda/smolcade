@@ -125,4 +125,5 @@ jobs:
       - run: node experiments/browser.mjs
       - run: node crates/web/tests/objects.mjs
       - run: node crates/web/tests/take-over.mjs
+      - run: node crates/web/tests/seed.mjs
       - run: node crates/web/bundle.mjs

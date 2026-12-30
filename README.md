@@ -156,6 +156,8 @@ Open http://127.0.0.1:8000/crates/web/ for a list of the games and their control
 buttons where a game needs them. To play your own game there, put its folder in `games/` and add it to `crates/web/games.js`, which says
 how it is played and which buttons it uses.
 
+Each load of a game starts with a random seed. Add `&seed=5` to the address of a game to always start it the same way.
+
 `node crates/web/bundle.mjs` puts the page, the engine and the games into `target/demo`. Those are plain static
 files that work from any path of a web server. It stops if the licence notice of anything in the engine is missing.
 With `--draft` it goes on, for testing only.
