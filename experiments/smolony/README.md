@@ -79,16 +79,17 @@ returns when all have been used. Three simple rules keep an offer from being emp
 With the amounts of the plan RAID won 57 of 80 matches (71%) against the other two on seeds 1 to 60, GROWTH 41% and SIEGE 40%. So RAID brings less now, SIEGE more, and GROWTH a little
 less food. With GROWTH a colony saves for its Township with 3 soldiers, not 5.
 
-**The packs are not balanced yet.** On the last tuning run (360 matches, seeds 1 to 60) they were, on fresh seeds they are not. The fresh numbers are from seeds
-13001 to 13100 where the player picked at random, and from 270 more matches on seeds 13101 to 13190 where it always did:
+**SIEGE is still too weak.** On the last tuning run (360 matches, seeds 1 to 60) the packs were level, on fresh seeds they are not. The fresh
+numbers are from seeds 13001 to 13100 where the player picked at random, and from 600 more matches on seeds 13101 to 13300 where it always did:
 
 | Won against the other two | Tuning | Fresh | Target |
 |---|---|---|---|
-| **GROWTH** | 88 of 172 (51%) | 106 of 173 (61%) | 40 to 60% |
-| RAID | 82 of 160 (51%) | 103 of 184 (56%) | 40 to 60% |
-| **SIEGE** | 86 of 180 (48%) | 61 of 183 (33%) | 40 to 60% |
+| GROWTH | 88 of 172 (51%) | 181 of 312 (58%) | 40 to 60% |
+| RAID | 82 of 160 (51%) | 182 of 326 (56%) | 40 to 60% |
+| **SIEGE** | 86 of 180 (48%) | 120 of 328 (37%) | 40 to 60% |
 
-Each share is accurate to about 7 points. Tuning stopped there, so that the fresh seeds stay an honest check. The next thing to try
+The fresh shares are accurate to about 5 points. Seeds from 13191 were added after a first look, to measure Harbour more closely, with the same
+rules; before that GROWTH had 61% and SIEGE 33%. Tuning stopped there, so that the fresh seeds stay an honest check. The next thing to try
 would be a stronger SIEGE, because its best card needs a Province, which a third of the colonies never reach.
 
 **Harbour** used to make shipments 30% cheaper, and Gunners beat it about 6 times in 10. Now every second shipment, beginning with the second as a Province,
@@ -99,7 +100,7 @@ lets it take two of the three cards. In copies of the game where the provinces a
 | two cards of every shipment | 12 of 59 (20%), tuning seeds, provinces at random |
 | two cards of every second one, beginning with the first | 108 of 283 (38%), the same, six versions of the packs and the rival (27 to 58%) |
 | **two cards of every second one, beginning with the second** | 67 of 153 (44%), tuning seeds |
-| the same, **fresh seeds 13101 to 13190** | 46 of 108 (43%, accurate to 9 points; target 40 to 60%) |
+| the same, **fresh seeds 13101 to 13300** | 101 of 230 (44%, accurate to 6 points; target 40 to 60%) |
 
 The rival has at most 10 settlers now (before 11), and one more soldier every 100 seconds (before 160). It is a little slower at first and
 stronger later, which helps a slow player more than a quick one.
