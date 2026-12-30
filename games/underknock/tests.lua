@@ -197,7 +197,7 @@ test("buying needs the money, by key and by touch", function()
   step(1)
   state.money = 100
   step(1, "a")
-  assert(state.has.tank == 1 and state.money == 65)
+  assert(state.has.tank == 1 and state.money == 60)
   step(1)
   step(1, "@250,200")
   assert(state.has.drill == 1, "the second card")

@@ -6,16 +6,16 @@ local Rules = {
   OPEN = 0, EARTH = 1, STONE = 2, LOOSE = 3, WALL = 4, EMBER = 5, VENT = 6, DOOR = 7,
   BREATH = 360, -- ticks that a digger holds out without air
   KNOCK_AIR = 1.5, KNOCK_REACH = 6.5, -- seconds of air, cells
-  ECHO_REACH = 84, ECHO_AIR = 0.4, -- close to an echo, air lasts longer
+  ECHO_REACH = 110, ECHO_AIR = 0.3, -- close to an echo, air lasts longer
 }
 
 -- `hard` is the ticks to dig a cell with the first drill, `lamp` how far your light reaches.
 Rules.LAYERS = {
   { name = "The Allotments", top = 1, bottom = 30, hard = 20, lamp = 215 },
-  { name = "The Chalk", top = 31, bottom = 62, hard = 44, lamp = 175 },
-  { name = "The Drowned Rooms", top = 63, bottom = 96, hard = 72, lamp = 160 },
-  { name = "The Soft Dark", top = 99, bottom = 132, hard = 105, lamp = 140 },
-  { name = "The Ember Halls", top = 133, bottom = 168, hard = 145, lamp = 150 },
+  { name = "The Chalk", top = 31, bottom = 62, hard = 58, lamp = 175 },
+  { name = "The Drowned Rooms", top = 63, bottom = 96, hard = 98, lamp = 160 },
+  { name = "The Soft Dark", top = 99, bottom = 132, hard = 145, lamp = 140 },
+  { name = "The Ember Halls", top = 133, bottom = 168, hard = 200, lamp = 150 },
 }
 Rules.DEPTH = 182
 -- Old floors of paving close off what is below. Each has one door, and it wants that many knocks.
@@ -56,13 +56,13 @@ Rules.FIRST_KEEP = 16
 
 -- Tracks grow in steps, tools are bought once. `now` holds the value at each level, from 0.
 Rules.UPGRADES = {
-  { id = "tank", name = "Air", now = { 46, 66, 90, 118, 150, 190 }, cost = { 35, 160, 700, 2600, 7500 }, says = "%d seconds of air" },
-  { id = "drill", name = "Drill", now = { 1, 1.5, 2.2, 3.2, 4.6, 6.4 }, cost = { 45, 190, 750, 2600, 7500 }, says = "Digs %.1f times as fast" },
-  { id = "hold", name = "Hold", now = { 6, 9, 12, 16, 20 }, cost = { 40, 180, 900, 3800 }, says = "Room for %d finds" },
-  { id = "rotor", name = "Rotor", now = { 2.7, 3.3, 3.9, 4.6, 5.4 }, cost = { 60, 260, 1100, 4200 }, says = "Climbs %.1f times as fast", of = 2.7 },
+  { id = "tank", name = "Air", now = { 60, 82, 108, 138, 170, 205 }, cost = { 40, 220, 1000, 3600, 9500 }, says = "%d seconds of air" },
+  { id = "drill", name = "Drill", now = { 1, 1.4, 2.0, 2.9, 4.2, 6.0 }, cost = { 50, 240, 1050, 3600, 9500 }, says = "Digs %.1fx as fast" },
+  { id = "hold", name = "Hold", now = { 6, 9, 12, 16, 20 }, cost = { 45, 220, 1100, 4400 }, says = "Room for %d finds" },
+  { id = "rotor", name = "Rotor", now = { 2.7, 3.3, 3.9, 4.6, 5.4 }, cost = { 60, 300, 1300, 4800 }, says = "Climbs %.1fx as fast", of = 2.7 },
   { id = "crown", name = "Crown drill", cost = { 320 }, says = "Digs up, too" },
-  { id = "hard", name = "Hard knock", cost = { 650 }, says = "Knocking breaks stones" },
-  { id = "balloon", name = "Balloon", cost = { 1600 }, says = "Sends your hold home, once a trip" },
+  { id = "hard", name = "Hard knock", cost = { 650 }, says = "Knocks break stones" },
+  { id = "balloon", name = "Balloon", cost = { 1600 }, says = "Lifts your hold home" },
   { id = "cool", name = "Frost coat", cost = { 4500 }, says = "Heat hurts far less" },
 }
 Rules.BY_ID = {}

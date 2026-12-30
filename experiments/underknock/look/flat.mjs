@@ -46,12 +46,16 @@ export function turf(f, x, y) {
 
 // ---- Light and dark
 
-// Darkness over a cell whose corners have these amounts of light, 0 to N - 1 each.
-export const LEVELS = 11;
+// Darkness over a square of SQUARE by SQUARE whose corners have these amounts of light, 0 to N - 1 each.
+// The picture reaches over its square by two and a half points, and is weaker there. Two or four that
+// lie over each other let through exactly as much light as one: what each lets through is raised to
+// its share, and the shares add up to 1 at every point.
+export const LEVELS = 11, SQUARE = 36, STEP = 6;
 export function dark(corners, x, y) {
-  // `x`, `y` from 0 to 1.
-  const [a, b, c, d] = corners, light = ((a * (1 - x) + b * x) * (1 - y) + (c * (1 - x) + d * x) * y) / (LEVELS - 1);
-  return [0.025, 0.015, 0.045, 0.965 * (1 - light) ** 1.15];
+  // `x`, `y` in pixels from the corner of the square.
+  const [a, b, c, d] = corners, u = x / SQUARE, v = y / SQUARE, light = clamp(((a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v) / (LEVELS - 1));
+  const share = (t) => clamp(Math.min(t, SQUARE - t) / (4 * STEP) + 0.5);
+  return [0.025, 0.015, 0.045, 1 - (1 - 0.965 * (1 - light) ** 1.15) ** (share(x) * share(y))];
 }
 // A soft light. The game gives it its color, so it is magenta here.
 export const glow = (x, y) => { const d = Math.hypot(x - 32, y - 32) / 32; return [1, 0, 1, d < 1 ? 0.55 * (1 - d) ** 2 : 0]; };
@@ -67,7 +71,7 @@ export function water(n, wave, x, y) {
   if (y < top) return CLEAR;
   const ripple = Math.sin((x / 30) * TAU * 1 + (y / 30) * TAU + (wave / 4) * TAU) * Math.sin((y / 30) * TAU * 2 - (wave / 4) * TAU);
   let c = mix(rgb("#2f8fb0"), rgb("#1d5c8c"), 0.5 + 0.12 * ripple), a = 0.5;
-  if (!full && y < top + 2) { c = rgb("#c9f4f4"); a = 0.85; } else if (ripple > 0.82) { c = rgb("#8fdce6"); a = 0.55; }
+  if (!full && y < top + (n < 3 ? 1.1 : 1.8)) { c = rgb("#a8dfe6"); a = n < 3 ? 0.4 : 0.75; } else if (ripple > 0.82) { c = rgb("#8fdce6"); a = 0.55; }
   return [...c, a];
 }
 export function gas(much, f, x, y) {
@@ -137,5 +141,5 @@ export const coin = (x, y) => { const d = Math.hypot(x - 8, y - 8); if (d > 7.4)
 export const stick = (f, x, y) => { const d = Math.hypot(x - 40, y - 40); return f ? [1, 1, 1, d < 15 ? 0.4 * smooth(15, 13.5, d) : 0] : [1, 1, 1, 0.28 * smooth(1.8, 0.8, Math.abs(d - 36)) + (d < 36 ? 0.06 : 0)]; };
 export const arrow = (x, y) => { const d = Math.max(boxed(x - 20, y - 12, 6, 12, 2)), t = Math.max(Math.abs(x - 20) - (42 - y) * 0.85, 20 - y), k = Math.min(d, t); return k < -1.6 ? [...mix(rgb("#fff0b8"), rgb("#ffb93c"), smooth(4, 40, y)), 1] : k < 0.6 ? [0.23, 0.11, 0.08, 1] : CLEAR; };
 // Red around the screen when the air is gone, 180 by 240.
-export const alarm = (x, y) => { const d = Math.min(x, 180 - x, y * 0.9, (240 - y) * 0.9); return [0.75, 0.05, 0.06, 0.75 * smooth(44, 0, d) ** 1.5]; };
+export const alarm = (x, y) => { const d = Math.min(x, 180 - x, y * 0.9, (240 - y) * 0.9); return [0.75, 0.05, 0.06, 0.5 * smooth(30, 0, d) ** 1.6]; };
 export const slot = (f, x, y) => { const p = plate(x, y, 20, 20, 5, rgb(f ? "#5a3d58" : "#241a2c"), rgb("#7c5c78"), 1); return [p[0], p[1], p[2], p[3] * (f ? 0.95 : 0.6)]; };

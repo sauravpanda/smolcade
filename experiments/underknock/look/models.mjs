@@ -143,9 +143,22 @@ for (let n = 0; n < 6; n++) {
 }
 const N = F.LEVELS;
 // All pictures of darkness are drawn as one, because there are so many small ones.
-add("dark", "dark", 5, 5, N ** 4, 1, (f) => paint(5, 5, 1, (x, y) => F.dark([f % N, Math.floor(f / N) % N, Math.floor(f / N ** 2) % N, Math.floor(f / N ** 3)], (x - 0.5) / 4, (y - 0.5) / 4), 1), { columns: N * N });
+const P = F.SQUARE / F.STEP + 5, EDGE = F.STEP * 2.5;
+add("dark", "dark", P * F.STEP, P * F.STEP, N ** 4, 1 / F.STEP, (f) => paint(P, P, 1, (x, y) => F.dark([f % N, Math.floor(f / N) % N, Math.floor(f / N ** 2) % N, Math.floor(f / N ** 3)], x * F.STEP - EDGE, y * F.STEP - EDGE), 1), { columns: N * N, x: EDGE, y: EDGE });
+// Where one layer ends, its earth hangs down into the next.
+for (const n of [0, 1, 3]) flat(`seam${n + 1}`, "earth", 30, 30, 6, 2.6, (f, x, y) => E.seam(n, f * 30 + x, y), { columns: 6 });
 
 solid("pod", "things", 48, 50, 24, 3.4, pod, { x: 24, y: 27, columns: 8 });
+// An echo: the pod as a pale light in the color of its digger.
+add("ghost", "things", 48, 50, 4, 2.4, (f) => {
+  const picture = render(pod(f), { width: 48, height: 50, anchor: [24, 27], density: 2.4, shadow: 0, samples: 3, rays: 4, fade: 1 });
+  const { bytes } = picture;
+  for (let i = 0; i < bytes.length; i += 4) {
+    const k = Math.min(255, 70 + 1.0 * Math.max(bytes[i], bytes[i + 1], bytes[i + 2]));
+    bytes[i] = bytes[i + 2] = k; bytes[i + 1] = Math.max(0, (k - 215) * 2); bytes[i + 3] *= 0.72;
+  }
+  return { bytes, magenta: true };
+}, { x: 24, y: 27, columns: 4 });
 solid("wreck", "things", 56, 40, 1, 3.4, wreck, { x: 26, y: 26 });
 solid("crew", "things", 26, 34, 2, 3.4, crew, { x: 12, y: 18 });
 solid("balloon", "things", 32, 52, 1, 3.4, balloon, { x: 16, y: 28 });

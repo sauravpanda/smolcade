@@ -16,12 +16,16 @@ local floor, max, min, sqrt = math.floor, math.max, math.min, math.sqrt
 -- ---- Entities that remember what they were told. `was` is not in `state`: it is only a memory of
 -- what is on the screen.
 
-local pool, was = {}, {}
+-- There may be 1000 entities. What only decorates (`more.extra`) leaves room for the rest.
+local pool, was, made = {}, {}, 0
+local ROOM = 930
 local function sprite(id, name, x, y, frame, layer, more)
   local art = Art[name]
   local e, w = pool[id], was[id]
   x, y = x - art.x, y - art.y
   if not e then
+    if more and more.extra and made >= ROOM then return end
+    made = made + 1
     e = create(id, { x = x, y = y, w = art.w, h = art.h, sprite = name, frame = frame, layer = layer })
     w = { x = x, y = y, w = art.w, h = art.h, sprite = name, frame = frame, color = "#ffffff", on = true }
     pool[id], was[id] = e, w
@@ -50,6 +54,9 @@ local function hide(id)
   local w = was[id]
   if w and w.on then pool[id].visible, w.on = false, false end
 end
+local function drop(id)
+  if pool[id] then remove(pool[id]) pool[id], was[id], made = nil, nil, made - 1 end
+end
 -- Hides the rest of a numbered group.
 local function hide_from(group, n)
   while was[group .. n] do hide(group .. n) n = n + 1 end
@@ -60,6 +67,7 @@ local function words(id, text, x, y, w, h, color, layer, world)
   if not e then
     e = create(id, { x = x, y = y, w = w, h = h, color = color, text = text, layer = layer, fixed = not world })
     old = { x = x, y = y, w = w, h = h, color = color, text = text, on = true }
+    made = made + 1
     pool[id], was[id] = e, old
   end
   if old.x ~= x then e.x, old.x = x, x end
@@ -84,38 +92,51 @@ local function look(r) -- the picture of a row
 end
 
 local BITS = { { 0, -1, 1 }, { 1, 0, 2 }, { 0, 1, 4 }, { -1, 0, 8 }, { 1, -1, 16 }, { 1, 1, 32 }, { -1, 1, 64 }, { -1, -1, 128 } }
+-- Earth is drawn a little larger than its cell. Without that, a fine line shows between two cells
+-- wherever their border falls inside a pixel of the real screen.
+local WIDER = { w = T + 0.8, h = T + 0.8 }
+local THINGS = { [Rules.STONE] = "stone", [Rules.LOOSE] = "loose", [Rules.VENT] = "vent", [Rules.EMBER] = "ember" }
 local function earth(c0, r0)
   if drawn.c == c0 and drawn.r == r0 and drawn.changed == state.changed and drawn.seed == state.seed then return end
   drawn = { c = c0, r = r0, changed = state.changed, seed = state.seed }
+  local n, m = 0, 0
   for i = 0, ROWS - 1 do
     local r = r0 + i
     for j = 0, COLS - 1 do
       local c = c0 + j
-      local n = (r % ROWS) * COLS + c % COLS
-      local cell, over = "cell" .. n, "over" .. n
-      if r < 1 or r > H or c < 1 or c > W then
-        hide(cell) hide(over)
+      local cell = "cell" .. (r % ROWS) * COLS + c % COLS
+      if r < 1 or r > H or c < 1 or c > W then hide(cell)
       else
         local x, y, k, n_look = (c - 1) * T, (r - 1) * T, Land.kind(c, r), look(r)
         local frame = (r - 1) % 6 * 6 + (c - 1) % 6
         if k == OPEN then
-          sprite(cell, "back" .. n_look, x, y, frame, -5)
+          sprite(cell, "back" .. n_look, x, y, frame, -6)
+          pool[cell].layer = -6
           local sides = 0
           for _, b in ipairs(BITS) do
             if Land.kind(c + b[1], r + b[2]) ~= OPEN then sides = sides + b[3] end
           end
-          if sides > 0 then sprite(over, "rim" .. n_look, x, y, Art.RIMS[sides + 1], 0) else hide(over) end
+          if sides > 0 then n = n + 1 sprite("rim" .. n, "rim" .. n_look, x, y, Art.RIMS[sides + 1], 0) end
         else
-          sprite(cell, "earth" .. n_look, x, y, frame, -5)
-          local find = Land.find(c, r)
-          if k == Rules.STONE then sprite(over, "stone", x + 15, y + 15, (c * 7 + r * 3) % 3, 1)
-          elseif k == Rules.LOOSE then sprite(over, "loose", x + 15, y + 15, 0, 1)
-          elseif k == Rules.VENT then sprite(over, "vent", x + 15, y + 15, 0, 1)
-          elseif k == Rules.EMBER then sprite(over, "ember", x + 15, y + 15, 0, 1)
-          elseif find > 0 then sprite(over, "find", x + 15, y + 15, find - 1, 1)
-          else hide(over) end
+          sprite(cell, "earth" .. n_look, x - 0.4, y - 0.4, frame, -5, WIDER)
+          pool[cell].layer = -5
+          local thing, find = THINGS[k], Land.find(c, r)
+          if thing then m = m + 1 sprite("over" .. m, thing, x + 15, y + 15, thing == "stone" and (c * 7 + r * 3) % 3 or 0, 1)
+          elseif find > 0 then m = m + 1 sprite("over" .. m, "find", x + 15, y + 15, find - 1, 1) end
+          -- The earth of one layer hangs down into the next in ragged tongues.
+          if r > 1 and n_look > 1 and n_look < 6 and look(r - 1) == n_look - 1 then
+            sprite("seam" .. c % COLS, "seam" .. n_look - 1, x - 0.4, y - 0.4, (c - 1) % 6, -4)
+          end
         end
       end
+    end
+  end
+  hide_from("rim", n + 1) hide_from("over", m + 1)
+  for j = 0, COLS - 1 do
+    local w = was["seam" .. j]
+    if w and w.on then
+      local c, r = floor((w.x + 1) / T) + 1, floor((w.y + 1) / T) + 1
+      if r < r0 or r >= r0 + ROWS or c < c0 or c >= c0 + COLS or Land.kind(c, r) == OPEN then hide("seam" .. j) end
     end
   end
   -- Grass only grows where nobody has dug.
@@ -126,6 +147,7 @@ local function earth(c0, r0)
   end
 end
 
+local EXTRA = { extra = true }
 local function fluids(c0, r0)
   local n = 0
   if r0 + ROWS > 26 and r0 < 140 then
@@ -139,7 +161,7 @@ local function fluids(c0, r0)
             if much > 0 then
               n = n + 1
               if Land.water(c, r - 1) > 0 then much = 8 end
-              sprite("flow" .. n, "water", (c - 1) * T, (r - 1) * T, state.time // 12 % 4 * 8 + much - 1, 8)
+              sprite("flow" .. n, "water", (c - 1) * T, (r - 1) * T, state.time // 12 % 4 * 8 + much - 1, 8, EXTRA)
             end
           end
         end
@@ -148,7 +170,7 @@ local function fluids(c0, r0)
             local much = string.byte(gas, c) - 48
             if much > 0 then
               n = n + 1
-              sprite("flow" .. n, "gas", (c - 1) * T, (r - 1) * T, (state.time // 10 + c * 2 + r) % 6 + (much > 3 and 6 or 0), 8)
+              sprite("flow" .. n, "gas", (c - 1) * T, (r - 1) * T, (state.time // 10 + c * 2 + r) % 6 + (much > 3 and 6 or 0), 8, EXTRA)
             end
           end
         end
@@ -158,21 +180,24 @@ local function fluids(c0, r0)
   hide_from("flow", n + 1)
 end
 
--- ---- Light. Each corner of a cell gets an amount, and one of many small pictures per cell shows the
--- dark between its four corners.
+-- ---- Light. The dark has squares of its own, a little larger than cells. Each corner gets an amount
+-- of light, and one of many small pictures shows the dark between four corners. The pictures reach
+-- over their square and fade into each other there, so no line shows between them.
 
+local D = Art.DARK -- the side of a square
+local ACROSS, DOWN = math.ceil(360 / D) + 2, math.ceil(480 / D) + 2
 local lamps = {}
 local function lamp(x, y, reach, bright) lamps[#lamps + 1] = { x, y, 1 / (reach * reach), bright or 1 } end
 
-local function light(c0, r0)
+local function light(left, high)
+  local c0, r0 = floor((left - 12) / D), max(0, floor((high - 12) / D))
   local all, top = {}, LEVELS - 1
-  local day = 1 / 420
-  for i = 0, ROWS do
-    local y = (r0 + i - 1) * T
-    local sun = max(0, 1 - y * day)
+  for i = 0, DOWN do
+    local y = (r0 + i) * D
+    local sun = max(0, 1 - y / 420)
     sun = sun * sun
-    for j = 0, COLS do
-      local x = (c0 + j - 1) * T
+    for j = 0, ACROSS do
+      local x = (c0 + j) * D
       local sum = y <= 0 and 1 or sun
       for n = 1, #lamps do
         local l = lamps[n]
@@ -180,17 +205,16 @@ local function light(c0, r0)
         local k = 1 - (dx * dx + dy * dy) * l[3]
         if k > 0 then sum = sum + k * k * l[4] end
       end
-      all[i * (COLS + 1) + j] = sum >= 1 and top or floor(sum * top + 0.5)
+      all[i * (ACROSS + 1) + j] = sum >= 1 and top or floor(sum * top + 0.5)
     end
   end
-  for i = 0, ROWS - 1 do
-    local r = r0 + i
-    for j = 0, COLS - 1 do
-      local n = i * (COLS + 1) + j
-      local frame = all[n] + LEVELS * (all[n + 1] + LEVELS * (all[n + COLS + 1] + LEVELS * all[n + COLS + 2]))
-      local id = "dark" .. (r % ROWS) * COLS + (c0 + j) % COLS
-      if r < 1 or frame == LEVELS * LEVELS * LEVELS * LEVELS - 1 then hide(id)
-      else sprite(id, "dark", (c0 + j - 1) * T, (r - 1) * T, frame, 10, { w = T, h = T }) end
+  for i = 0, DOWN - 1 do
+    for j = 0, ACROSS - 1 do
+      local n = i * (ACROSS + 1) + j
+      local frame = all[n] + LEVELS * (all[n + 1] + LEVELS * (all[n + ACROSS + 1] + LEVELS * all[n + ACROSS + 2]))
+      local id = "dark" .. ((r0 + i) % DOWN) * ACROSS + (c0 + j) % ACROSS
+      if frame == LEVELS * LEVELS * LEVELS * LEVELS - 1 then hide(id)
+      else sprite(id, "dark", (c0 + j) * D, (r0 + i) * D, frame, 10) end
     end
   end
 end
@@ -204,6 +228,7 @@ local function pod_frame(pod, digging)
   return aim * 4 + (digging and state.time // 2 or pod.thrust and state.time // 3 or state.time // 14) % 4
 end
 
+local POD = 1.2 -- the pod is drawn a little larger than it is, or it gets lost in its light
 local function things(left, top)
   local pod = state.pod
   local bottom, right = top + screen.h + 30, left + screen.w + 30
@@ -242,8 +267,8 @@ local function things(left, top)
   for i, e in ipairs(state.echoes) do
     if state.phase ~= "shop" and e.trip ~= state.trip.number and near(e.x, e.y, 90) then
       local blink = 0.92 + 0.08 * math.sin(state.time * 0.11 + i)
-      sprite("echo" .. i, "glow", e.x, e.y, 0, 11, { color = e.color, scale = 2.7 * blink })
-      sprite("echocore" .. i, "glow", e.x, e.y, 0, 11, { color = "#ffffff", scale = 0.62 * blink })
+      sprite("echo" .. i, "glow", e.x, e.y, 0, 11, { color = e.color, scale = 3 * blink })
+      sprite("echocore" .. i, "ghost", e.x, e.y + 1.5 * math.sin(state.time * 0.07 + i), state.time // 4 % 4, 11, { color = e.color, scale = POD })
       lamp(e.x, e.y, 150)
       -- The next steps of the way it goes.
       for k = 1, 6 do
@@ -314,14 +339,14 @@ local function things(left, top)
   if pod.y > (last.row - 8) * T then
     local t = state.phase == "end" and state.phase_time or 0
     local seen = t < 330 and 0 or t < 600 and 1 or 2
-    sprite("room", "room", (last.c - 0.5) * T, (H - 2) * T - 80, seen, 2)
+    sprite("room", "room", (last.c - 0.5) * T, (H - 2) * T - 96, seen, 2, { scale = 1.2 })
     lamp((last.c - 0.5) * T + 60, (H - 4) * T, seen == 0 and 170 or 260, seen == 0 and 0.7 or 1)
   else hide("room") end
 
   for i = 1, 70 do
     local b, id = state.bits[i], "bit" .. i
     if b and b.time > 0 and near(b.x, b.y, 8) then
-      sprite(id, "bit", b.x, b.y, (b.kind - 1) * 4 + min(3, floor((1 - b.time / b.long) * 4)), (b.kind == 7 or b.kind == 8) and 11 or 7)
+      sprite(id, "bit", b.x, b.y, (b.kind - 1) * 4 + min(3, floor((1 - b.time / b.long) * 4)), (b.kind == 7 or b.kind == 8) and 11 or 7, EXTRA)
     else hide(id) end
   end
 end
@@ -352,7 +377,7 @@ local function player()
   local shake = dig and (state.time % 2 * 1.6 - 0.8) or 0
   local lift = state.phase == "shop" and 24 + 2 * math.sin(state.time * 0.05) or 0
   if state.phase == "end" then hide("pod")
-  else sprite("pod", "pod", pod.x + (dig and (dig.aim == "down" or dig.aim == "up") and shake or 0), pod.y - lift + (dig and shake or 0), pod_frame(pod, dig), 6, { color = state.digger.color }) end
+  else sprite("pod", "pod", pod.x + (dig and (dig.aim == "down" or dig.aim == "up") and shake or 0), pod.y - lift + (dig and shake or 0), pod_frame(pod, dig), 6, { color = state.digger.color, scale = POD }) end
   if dig then
     sprite("cracks", "cracks", (dig.c - 1) * T, (dig.r - 1) * T, min(3, floor(dig.time / dig.need * 4)), 4)
   else hide("cracks") end
@@ -360,7 +385,7 @@ local function player()
   local reach = Rules.LAYERS[Rules.layer(r)].lamp
   if pod.air <= 0 then reach = 70 + reach * 0.35 * pod.breath / Rules.BREATH + 8 * math.sin(state.time * 0.25) end
   lamp(pod.x, pod.y + 6, reach * 1.12)
-  if pod.y > 60 then sprite("podglow", "glow", pod.x, pod.y, 0, 11, { color = "#ffdf9a", scale = reach / 62 }) else hide("podglow") end
+  if pod.y > 60 then sprite("podglow", "glow", pod.x, pod.y, 0, 5, { color = "#ffdf9a", scale = reach / 58 }) else hide("podglow") end
 end
 
 -- What a knock shows glitters through the earth for a moment.
@@ -382,7 +407,7 @@ local function knocks(c0, r0)
             local t = k.time - far / 7
             if far < reach and t > 0 and k.time < 170 and n < 40 then
               n = n + 1
-              sprite("glint" .. n, "glint", (c - 0.5) * T, (r - 0.5) * T, k.time > 140 and 5 or floor(t / 7 + c) % 5, 11)
+              sprite("glint" .. n, "glint", (c - 0.5) * T, (r - 0.5) * T, k.time > 140 and 5 or floor(t / 7 + c) % 5, 11, EXTRA)
               break
             end
           end
@@ -444,7 +469,7 @@ local function lines()
 
   for i = 1, 5 do
     local p = state.pops[i]
-    words("pop" .. i, p and p.text or "", p and p.x - 80 or 0, p and p.y - 6 or 0, 160, 13, p and p.color or "#ffffff", 13, true)
+    words("pop" .. i, p and p.text or "", p and max(camera.x + 4, min(camera.x + screen.w - 164, p.x - 80)) or 0, p and p.y - 6 or 0, 160, 13, p and p.color or "#ffffff", 13, true)
   end
 
   local s = state.stick
@@ -502,8 +527,8 @@ end
 local function shop()
   if state.phase ~= "shop" then
     if was.sheet and was.sheet.on then
-      for _, id in ipairs({ "sheet", "button", "go", "sale", "sale2" }) do hide(id) end
-      for n = 1, #Rules.UPGRADES do for _, id in ipairs({ "card", "sign", "cname", "csays", "cost" }) do hide(id .. n) end end
+      for _, id in ipairs({ "sheet", "button", "go", "sale", "sale2" }) do drop(id) end
+      for n = 1, #Rules.UPGRADES do for _, id in ipairs({ "card", "sign", "cname", "csays", "cost" }) do drop(id .. n) end end
     end
     return
   end
@@ -546,14 +571,16 @@ function Screen.draw()
   -- The camera looks ahead a little, down when it falls and up when it climbs.
   local ahead = max(-70, min(70, (state.dig and 0 or pod.vy) * 15))
   state.look = (state.look or 0) + (ahead - (state.look or 0)) * 0.06
-  local shop_lift = state.phase == "shop" and 118 or 0
   local x = max(0, min(W * T - screen.w, pod.x - screen.w / 2))
   local y = max(-262, pod.y - 215 + state.look)
   if state.phase == "wait" or state.phase == "reel" then y = -262 + 0.0 end
   if state.phase == "shop" then y = -150.0 end
   if state.phase == "end" then x, y = (state.doors[2].c - 0.5) * T - 180, H * T - 420 + 0.0 end
   y = min(y, H * T - screen.h + 60)
-  state.view_y = state.phase == "dig" and (state.trip and state.trip.time < 50 or false) and state.view_y + (y - state.view_y) * 0.12 or y
+  -- A trip starts at the crane, so the first moments slide down to the pod.
+  local from = state.view_y or y
+  local leaving = state.phase == "dig" and state.trip and state.trip.time < 50
+  state.view_y = leaving and from + (y - from) * 0.12 or y
   camera.x = floor(x * 2 + 0.5) / 2 + math.sin(state.time * 2.1) * 0.5 * state.shake
   camera.y = floor(state.view_y * 2 + 0.5) / 2 + math.sin(state.time * 2.9 + 1) * 0.5 * state.shake
   local c0, r0 = floor(camera.x / T), floor(camera.y / T)
@@ -564,7 +591,7 @@ function Screen.draw()
   above(camera.x, camera.y)
   player()
   knocks(c0, r0)
-  light(c0, r0)
+  light(camera.x, camera.y)
   bars()
   lines()
   shop()

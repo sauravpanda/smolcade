@@ -137,6 +137,14 @@ export function rim(n, sides, x, y) {
   return [0.02, 0.01, 0.03, 0.62 * smooth(-11, 0, deep) ** 1.6];
 }
 
+// The last of kind `n` in the first row of the next kind: tongues and crumbs, with a shadow below them.
+export function seam(n, x, y) {
+  const row = [0, 60, 0, 0][n]; // where the pattern stands in that row
+  const deep = 2 + 15 * bumps(x, 10, 9, 210 + n) + 7 * bumps(x, 10, 26, 220 + n) + 2.5 * bumps(x, y * 2, 60, 230 + n) - y;
+  if (deep > 0) return [...shade(lit(n, x, y + row), 1 - 0.35 * smooth(3, 0, deep)), smooth(0, 0.7, deep)];
+  return [0.02, 0.01, 0.03, 0.4 * smooth(-6, 0, deep) ** 1.5];
+}
+
 // Only corners between two open sides matter, which leaves 47 pictures.
 export const SHAPES = [];
 export const shapeOf = (sides) => {

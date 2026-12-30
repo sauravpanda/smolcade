@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { isMainThread, parentPort, Worker } from "node:worker_threads";
 import { png } from "../../smolony/look/png.mjs";
 import { SHAPES, shapeOf } from "./earth.mjs";
+import { SQUARE } from "./flat.mjs";
 import { sprites } from "./models.mjs";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url)), CACHE = `${root}target/underknock-look`;
@@ -27,9 +28,9 @@ if (!isMainThread) {
   const chosen = look ? sprites.filter((s) => only.includes(s.name)) : sprites;
   const cached = (s) => `${CACHE}/${s.name}.raw`;
   // What takes the color of a digger is stored as magenta, see GAMES.md.
-  const encode = ({ bytes, mask }, recolor) => {
+  const encode = ({ bytes, mask, magenta }, recolor) => {
     const out = Buffer.from(bytes);
-    if (!recolor) return out;
+    if (!recolor || magenta) return out;
     for (let i = 0; i < mask.length; i++) {
       const at = i * 4, m = mask[i] / 255, [r, g, b] = out.subarray(at, at + 3), light = (r + g + b) / 3;
       if (m === 1 && g === 0) continue; // magenta already
@@ -57,7 +58,7 @@ if (!isMainThread) {
     next();
   })));
   for (const s of chosen) if (s.fresh) {
-    s.recolor = s.drawn.some((p) => p.mask?.some((v) => v));
+    s.recolor = s.drawn.some((p) => p.magenta || p.mask?.some((v) => v));
     s.drawn = s.drawn.map((p) => encode(p, s.recolor));
     if (!look) writeFileSync(cached(s), Buffer.concat([Buffer.from([s.recolor ? 1 : 0]), ...s.drawn]));
   }
@@ -101,7 +102,7 @@ if (!isMainThread) {
     writeFileSync(`${root}games/underknock/game.json`, `{\n  "name": "Underknock",\n  "size": [360, 480],\n  "background": "#07050b",\n  "font": "sans",\n  "sprites": {\n${lines.join(",\n")}\n  },\n  "entities": {}\n}\n`);
     // Which picture of a rim belongs to which neighbours. 47 pictures are enough for all 256.
     const rims = Array.from({ length: 256 }, (_, i) => SHAPES.indexOf(shapeOf(i)));
-    writeFileSync(`${root}games/underknock/art.lua`, `-- Written by experiments/underknock/look/make.mjs: the size of each picture in the game, and where in\n-- it the place is that it stands on.\nreturn {\n${sprites.map((s) => `  ${s.name} = { w = ${s.width}, h = ${s.height}, x = ${s.x}, y = ${s.y} },`).join("\n")}\n  LEVELS = ${Math.round(sprites.find((s) => s.name === "dark").frames ** 0.25)},\n  RIMS = { ${rims.join(", ").replace(/((?:\d+, ){32})/g, "$1\n    ")} },\n}\n`);
+    writeFileSync(`${root}games/underknock/art.lua`, `-- Written by experiments/underknock/look/make.mjs: the size of each picture in the game, and where in\n-- it the place is that it stands on.\nreturn {\n${sprites.map((s) => `  ${s.name} = { w = ${s.width}, h = ${s.height}, x = ${s.x}, y = ${s.y} },`).join("\n")}\n  LEVELS = ${Math.round(sprites.find((s) => s.name === "dark").frames ** 0.25)},\n  DARK = ${SQUARE}, -- the side of a square of darkness\n  RIMS = { ${rims.join(", ").replace(/((?:\d+, ){32})/g, "$1\n    ")} },\n}\n`);
   }
   console.log(`${chosen.length} sprites, ${Math.round((Date.now() - start) / 1000)} s`);
 }
