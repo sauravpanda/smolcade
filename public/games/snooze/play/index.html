@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Play Five More Minutes - Smolcade</title>
+<meta name="description" content="It is 5:20 in the morning. Everything wants you awake. You want five more minutes.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%208%208%22%3E%3Cpath%20fill%3D%22%2314202b%22%20d%3D%22M0%200h8v8H0z%22%2F%3E%3Cpath%20fill%3D%22%234cc9f0%22%20d%3D%22M1%201h2v3H1z%22%2F%3E%3Cpath%20fill%3D%22%23ffc62e%22%20d%3D%22M4%204h1v1H4z%22%2F%3E%3Cpath%20fill%3D%22%23f72585%22%20d%3D%22M5%205h2v2H5z%22%2F%3E%3C%2Fsvg%3E">
+<link rel="canonical" href="https://smolcade.com/games/snooze">
+<meta property="og:site_name" content="Smolcade">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Play Five More Minutes - Smolcade">
+<meta property="og:description" content="It is 5:20 in the morning. Everything wants you awake. You want five more minutes.">
+<meta property="og:url" content="https://smolcade.com/games/snooze/play">
+<meta property="og:image" content="https://smolcade.com/static/snooze-pictures-7a6958cb92/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five More Minutes: Pale ghosts of toys stand among the real ones and shoot at a flock of yellow birds and running clocks on a purple quilt">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/static/pages-05f37f7d5d/site.css">
+<link rel="stylesheet" href="/static/pages-05f37f7d5d/play.css">
+<script type="module" src="/static/pages-05f37f7d5d/play.js"></script>
+</head>
+<body class="play" style="--ground: #c6b2ff">
+<nav id="back"><a href="/games/snooze">Back to Five More Minutes</a><button type="button" id="full" hidden>Full screen</button></nav>
+<main id="stage"><h1 class="hidden">Five More Minutes</h1><canvas id="screen" width="0" height="0" role="img" aria-label="Five More Minutes"></canvas></main>
+<div id="pad" role="group" aria-label="Direction buttons" hidden></div>
+<div id="actions" role="group" aria-label="Action buttons" hidden></div>
+<div id="loading">
+  <div class="inside">
+    <svg class="letters" viewBox="0 0 76 5" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h4v1h-4zM0 1h1v1h-1zM0 2h3v1h-3zM0 3h1v1h-1zM0 4h1v1h-1zM5 0h1v1h-1zM5 1h1v1h-1zM5 2h1v1h-1zM5 3h1v1h-1zM5 4h1v1h-1zM7 0h1v1h-1zM11 0h1v1h-1zM7 1h1v1h-1zM11 1h1v1h-1zM7 2h1v1h-1zM11 2h1v1h-1zM8 3h1v1h-1zM10 3h1v1h-1zM9 4h1v1h-1zM13 0h4v1h-4zM13 1h1v1h-1zM13 2h3v1h-3zM13 3h1v1h-1zM13 4h4v1h-4zM21 0h1v1h-1zM25 0h1v1h-1zM21 1h2v1h-2zM24 1h2v1h-2zM21 2h1v1h-1zM23 2h1v1h-1zM25 2h1v1h-1zM21 3h1v1h-1zM25 3h1v1h-1zM21 4h1v1h-1zM25 4h1v1h-1zM28 0h2v1h-2zM27 1h1v1h-1zM30 1h1v1h-1zM27 2h1v1h-1zM30 2h1v1h-1zM27 3h1v1h-1zM30 3h1v1h-1zM28 4h2v1h-2zM32 0h3v1h-3zM32 1h1v1h-1zM35 1h1v1h-1zM32 2h3v1h-3zM32 3h1v1h-1zM34 3h1v1h-1zM32 4h1v1h-1zM35 4h1v1h-1zM37 0h4v1h-4zM37 1h1v1h-1zM37 2h3v1h-3zM37 3h1v1h-1zM37 4h4v1h-4zM45 0h1v1h-1zM49 0h1v1h-1zM45 1h2v1h-2zM48 1h2v1h-2zM45 2h1v1h-1zM47 2h1v1h-1zM49 2h1v1h-1zM45 3h1v1h-1zM49 3h1v1h-1zM45 4h1v1h-1zM49 4h1v1h-1zM51 0h1v1h-1zM51 1h1v1h-1zM51 2h1v1h-1zM51 3h1v1h-1zM51 4h1v1h-1zM53 0h1v1h-1zM56 0h1v1h-1zM53 1h2v1h-2zM56 1h1v1h-1zM53 2h1v1h-1zM55 2h2v1h-2zM53 3h1v1h-1zM56 3h1v1h-1zM53 4h1v1h-1zM56 4h1v1h-1zM58 0h1v1h-1zM61 0h1v1h-1zM58 1h1v1h-1zM61 1h1v1h-1zM58 2h1v1h-1zM61 2h1v1h-1zM58 3h1v1h-1zM61 3h1v1h-1zM59 4h2v1h-2zM63 0h3v1h-3zM64 1h1v1h-1zM64 2h1v1h-1zM64 3h1v1h-1zM64 4h1v1h-1zM67 0h4v1h-4zM67 1h1v1h-1zM67 2h3v1h-3zM67 3h1v1h-1zM67 4h4v1h-4zM73 0h3v1h-3zM72 1h1v1h-1zM73 2h2v1h-2zM75 3h1v1h-1zM72 4h3v1h-3z"/></svg>
+    <progress id="progress" max="1" value="0" aria-label="Loading"></progress>
+    <p id="status" role="status">Loading</p>
+    <button type="button" id="go" hidden>Start</button>
+    <dl>
+      <div><dt>Set down a toy</dt><dd class="keys">Click a toy below, then a patch of the quilt</dd><dd class="touch">Tap a toy below, then a patch of the quilt</dd></div>
+      <div><dt>Aim first</dt><dd class="keys">Press on the quilt, slide, and let go</dd><dd class="touch">Hold a finger on the quilt, slide, and let go</dd></div>
+      <div><dt>Improve or sell a toy</dt><dd class="keys">Click the toy, then a button</dd><dd class="touch">Tap the toy, then a button</dd></div>
+      <div><dt>Turn back half a minute</dt><dd class="keys">SNOOZE button</dd><dd class="touch">SNOOZE button</dd></div>
+      <div><dt>Next wave now, for a bonus</dt><dd class="keys">NEXT button, or Z or Space</dd><dd class="touch">NEXT button</dd></div>
+      <div><dt>Faster</dt><dd class="keys">Arrow button, or X</dd><dd class="touch">Arrow button</dd></div>
+      <div><dt>Other beds</dt><dd class="keys">Button at the top right</dd><dd class="touch">Button at the top right</dd></div>
+    </dl>
+  </div>
+</div>
+<noscript><p class="message">The game needs JavaScript.</p></noscript>
+<script type="application/json" id="setup">{"engine":"/static/engine-261f3dbb44/","at":"/static/snooze-adcba8bb47/","files":[["art.lua",2885],["bed.avif",267391],["effects.avif",252544],["field.lua",4164],["game.json",5006],["hand.lua",5539],["looks.lua",19918],["main.lua",2329],["noises.avif",350191],["play.lua",23990],["rules.lua",7894],["screen.lua",13485],["screen.webp",465532],["tape.lua",2273],["toys.avif",507357],["waves.lua",4904]],"wasmBytes":732737,"wait":false,"buttons":{"pad":[],"actions":[]}}</script>
+</body>
+</html>

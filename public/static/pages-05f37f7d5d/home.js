@@ -50,7 +50,8 @@ async function run() {
   function step() {
     const [ball, player] = ["ball", "player"].map((name) => scene.entities.find((e) => names(e) === name));
     let buttons = (keys.has("ArrowUp") ? 1 : 0) | (keys.has("ArrowDown") ? 2 : 0);
-    if (pointerY === null && !buttons && document.activeElement !== canvas) {
+    // The engine leaves out what is outside the screen, as the ball is just before a point.
+    if (ball && pointerY === null && !buttons && document.activeElement !== canvas) {
       const gap = ball.y - player.y - player.h / 2;
       if (Math.abs(gap) > 8) buttons = gap < 0 ? 1 : 2;
     }

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Underknock: play it in your browser - Smolcade</title>
+<meta name="description" content="Three knocks last night. From below. A digging game with a new underground every time. Dig down, bring up what was lost, and turn home before your air runs out. Whoever stays below leaves an echo that shows the next one the way.">
+<meta name="theme-color" content="#f2a65e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%208%208%22%3E%3Cpath%20fill%3D%22%2314202b%22%20d%3D%22M0%200h8v8H0z%22%2F%3E%3Cpath%20fill%3D%22%234cc9f0%22%20d%3D%22M1%201h2v3H1z%22%2F%3E%3Cpath%20fill%3D%22%23ffc62e%22%20d%3D%22M4%204h1v1H4z%22%2F%3E%3Cpath%20fill%3D%22%23f72585%22%20d%3D%22M5%205h2v2H5z%22%2F%3E%3C%2Fsvg%3E">
+<link rel="canonical" href="https://smolcade.com/games/underknock">
+<meta property="og:site_name" content="Smolcade">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Underknock: play it in your browser - Smolcade">
+<meta property="og:description" content="Three knocks last night. From below. A digging game with a new underground every time. Dig down, bring up what was lost, and turn home before your air runs out. Whoever stays below leaves an echo that shows the next one the way.">
+<meta property="og:url" content="https://smolcade.com/games/underknock">
+<meta property="og:image" content="https://smolcade.com/static/underknock-pictures-9ea2e506e8/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Underknock: Deep below, a digger in a small pod stands on an old door with three knockers, beside the glowing echoes of two earlier trips">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/static/pages-05f37f7d5d/site.css">
+</head>
+<body class="ground" style="--ground: #f2a65e; --focus: 50%; --ratio: 0.7500; --back: #07050b">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top wide">
+  <a class="logo" href="/" aria-label="Smolcade, home page"><svg class="letters" viewBox="0 0 40 5" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 0h3v1h-3zM0 1h1v1h-1zM1 2h2v1h-2zM3 3h1v1h-1zM0 4h3v1h-3zM5 0h1v1h-1zM9 0h1v1h-1zM5 1h2v1h-2zM8 1h2v1h-2zM5 2h1v1h-1zM7 2h1v1h-1zM9 2h1v1h-1zM5 3h1v1h-1zM9 3h1v1h-1zM5 4h1v1h-1zM9 4h1v1h-1zM12 0h2v1h-2zM11 1h1v1h-1zM14 1h1v1h-1zM11 2h1v1h-1zM14 2h1v1h-1zM11 3h1v1h-1zM14 3h1v1h-1zM12 4h2v1h-2zM16 0h1v1h-1zM16 1h1v1h-1zM16 2h1v1h-1zM16 3h1v1h-1zM16 4h4v1h-4zM22 0h3v1h-3zM21 1h1v1h-1zM21 2h1v1h-1zM21 3h1v1h-1zM22 4h3v1h-3zM27 0h2v1h-2zM26 1h1v1h-1zM29 1h1v1h-1zM26 2h4v1h-4zM26 3h1v1h-1zM29 3h1v1h-1zM26 4h1v1h-1zM29 4h1v1h-1zM31 0h3v1h-3zM31 1h1v1h-1zM34 1h1v1h-1zM31 2h1v1h-1zM34 2h1v1h-1zM31 3h1v1h-1zM34 3h1v1h-1zM31 4h3v1h-3zM36 0h4v1h-4zM36 1h1v1h-1zM36 2h3v1h-3zM36 3h1v1h-1zM36 4h4v1h-4z"/></svg></a>
+  <nav aria-label="Site">
+    <a href="/#games">Games</a>
+    <a href="/#start">Quick start</a>
+    <a href="https://github.com/sauravpanda/smolcade">GitHub</a>
+  </nav>
+</header>
+<main id="main" class="game wide">
+  <h1><svg class="letters" viewBox="0 0 49 5" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h1v1h-1zM3 0h1v1h-1zM0 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM1 4h2v1h-2zM5 0h1v1h-1zM8 0h1v1h-1zM5 1h2v1h-2zM8 1h1v1h-1zM5 2h1v1h-1zM7 2h2v1h-2zM5 3h1v1h-1zM8 3h1v1h-1zM5 4h1v1h-1zM8 4h1v1h-1zM10 0h3v1h-3zM10 1h1v1h-1zM13 1h1v1h-1zM10 2h1v1h-1zM13 2h1v1h-1zM10 3h1v1h-1zM13 3h1v1h-1zM10 4h3v1h-3zM15 0h4v1h-4zM15 1h1v1h-1zM15 2h3v1h-3zM15 3h1v1h-1zM15 4h4v1h-4zM20 0h3v1h-3zM20 1h1v1h-1zM23 1h1v1h-1zM20 2h3v1h-3zM20 3h1v1h-1zM22 3h1v1h-1zM20 4h1v1h-1zM23 4h1v1h-1zM25 0h1v1h-1zM28 0h1v1h-1zM25 1h1v1h-1zM27 1h1v1h-1zM25 2h2v1h-2zM25 3h1v1h-1zM27 3h1v1h-1zM25 4h1v1h-1zM28 4h1v1h-1zM30 0h1v1h-1zM33 0h1v1h-1zM30 1h2v1h-2zM33 1h1v1h-1zM30 2h1v1h-1zM32 2h2v1h-2zM30 3h1v1h-1zM33 3h1v1h-1zM30 4h1v1h-1zM33 4h1v1h-1zM36 0h2v1h-2zM35 1h1v1h-1zM38 1h1v1h-1zM35 2h1v1h-1zM38 2h1v1h-1zM35 3h1v1h-1zM38 3h1v1h-1zM36 4h2v1h-2zM41 0h3v1h-3zM40 1h1v1h-1zM40 2h1v1h-1zM40 3h1v1h-1zM41 4h3v1h-3zM45 0h1v1h-1zM48 0h1v1h-1zM45 1h1v1h-1zM47 1h1v1h-1zM45 2h2v1h-2zM45 3h1v1h-1zM47 3h1v1h-1zM45 4h1v1h-1zM48 4h1v1h-1z"/></svg><span class="hidden">Underknock</span></h1>
+  <div class="pitch">
+    <p class="lead">Three knocks last night. From below.</p>
+    <a class="play" href="/games/underknock/play">Play</a>
+  </div>
+  <a class="large" href="/games/underknock/play" tabindex="-1" aria-hidden="true"><img src="/static/underknock-pictures-9ea2e506e8/1.webp" srcset="/static/underknock-pictures-9ea2e506e8/1-small.webp 640w, /static/underknock-pictures-9ea2e506e8/1.webp 1280w" sizes="(min-width: 1180px) 1100px, 95vw" width="1280" height="1707" alt="Deep below, a digger in a small pod stands on an old door with three knockers, beside the glowing echoes of two earlier trips" fetchpriority="high" decoding="async"></a>
+
+  <div class="columns">
+    <section aria-labelledby="about">
+      <h2 id="about">The game</h2>
+      <p>A digging game with a new underground every time. Dig down, bring up what was lost, and turn home before your air runs out. Whoever stays below leaves an echo that shows the next one the way.</p>
+      <dl class="facts">
+        <div><dt>How long</dt><dd>Most simulated players needed 23 to 40 minutes</dd></div>
+        <div><dt>Players</dt><dd>One</dd></div>
+        <div><dt>To load</dt><dd>2.5 MB at most</dd></div>
+        <div><dt>Source</dt><dd><a href="https://github.com/sauravpanda/smolcade/tree/main/games/underknock">2,127 lines of Lua</a></dd></div>
+      </dl>
+    </section>
+    <section aria-labelledby="how">
+      <h2 id="how">How to play</h2>
+      <div class="table" tabindex="0" role="region" aria-label="Controls of Underknock"><table>
+  <thead><tr><th scope="col">Action</th><th scope="col" class="keys">Keys and mouse</th><th scope="col">Touch</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Dig and fly</th><td class="keys">Arrow keys or WASD, or hold the mouse button</td><td>Hold a thumb anywhere and slide it</td></tr>
+    <tr><th scope="row">Knock: show what is near</th><td class="keys">Z or Space</td><td>Knock button</td></tr>
+    <tr><th scope="row">Throw out a find, or send the balloon</th><td class="keys">X</td><td>Drop button</td></tr>
+    <tr><th scope="row">Buy something above</th><td class="keys">Click it, or arrow keys and Z</td><td>Tap it</td></tr>
+  </tbody>
+</table></div>
+    </section>
+  </div>
+
+  <section aria-labelledby="pictures">
+    <h2 id="pictures">From the game</h2>
+    <ul class="shots">
+      <li><img src="/static/underknock-pictures-9ea2e506e8/2.webp" srcset="/static/underknock-pictures-9ea2e506e8/2-small.webp 640w, /static/underknock-pictures-9ea2e506e8/2.webp 1280w" sizes="(min-width: 760px) 31vw, 95vw" width="1280" height="1707" alt="A digger in a pod follows the orange echo of a lost digger down through tunnels in brown earth" loading="lazy" decoding="async"></li>
+      <li><img src="/static/underknock-pictures-9ea2e506e8/3.webp" srcset="/static/underknock-pictures-9ea2e506e8/3-small.webp 640w, /static/underknock-pictures-9ea2e506e8/3.webp 1280w" sizes="(min-width: 760px) 31vw, 95vw" width="1280" height="1707" alt="A pale worm bites at a pod where the purple earth ends and the hot stone begins" loading="lazy" decoding="async"></li>
+      <li><img src="/static/underknock-pictures-9ea2e506e8/4.webp" srcset="/static/underknock-pictures-9ea2e506e8/4-small.webp 640w, /static/underknock-pictures-9ea2e506e8/4.webp 1280w" sizes="(min-width: 760px) 31vw, 95vw" width="1280" height="1707" alt="A pod hovers in a hall of cracked, glowing stone, right beside a tall jet of fire" loading="lazy" decoding="async"></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="more">
+    <h2 id="more">More games</h2>
+    <ul class="more">
+      <li style="--ground: #b4d169; --focus: 0%; --ratio: 1.7778; --back: #64803a"><a href="/games/smolony"><img src="/static/smolony-pictures-fcc2cc343f/1.webp" srcset="/static/smolony-pictures-fcc2cc343f/1-small.webp 640w, /static/smolony-pictures-fcc2cc343f/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="720" alt="" loading="lazy" decoding="async"><span>Smolony</span></a></li>
+      <li style="--ground: #c6b2ff; --focus: 35%; --ratio: 0.6061; --back: #1a1830"><a href="/games/snooze"><img src="/static/snooze-pictures-7a6958cb92/1.webp" srcset="/static/snooze-pictures-7a6958cb92/1-small.webp 640w, /static/snooze-pictures-7a6958cb92/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="2112" alt="" loading="lazy" decoding="async"><span>Five More Minutes</span></a></li>
+      <li style="--ground: #ff9f66; --focus: 30%; --ratio: 1.3333; --back: #2b1c17"><a href="/games/arena"><img src="/static/arena-pictures-8ca3585872/1.webp" srcset="/static/arena-pictures-8ca3585872/1-small.webp 640w, /static/arena-pictures-8ca3585872/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="960" alt="" loading="lazy" decoding="async"><span>Kettle Clash</span></a></li>
+      <li style="--ground: #ffb3c7; --focus: 0%; --ratio: 1.5000; --back: #7fc4e8"><a href="/games/pudding"><img src="/static/pudding-pictures-2e54d37f64/1.webp" srcset="/static/pudding-pictures-2e54d37f64/1-small.webp 640w, /static/pudding-pictures-2e54d37f64/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="853" alt="" loading="lazy" decoding="async"><span>Second Helping</span></a></li>
+      <li style="--ground: #bdb6ff; --focus: 45%; --ratio: 1.0714; --back: #16223a"><a href="/games/factory"><img src="/static/factory-pictures-6051e64528/1.webp" srcset="/static/factory-pictures-6051e64528/1-small.webp 640w, /static/factory-pictures-6051e64528/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="1195" alt="" loading="lazy" decoding="async"><span>Wickwork</span></a></li>
+      <li style="--ground: #ffc62e; --focus: 0%; --ratio: 1.7778; --back: #101820"><a href="/games/platformer"><img src="/static/platformer-pictures-4a312fe9e1/1.webp" srcset="/static/platformer-pictures-4a312fe9e1/1-small.webp 640w, /static/platformer-pictures-4a312fe9e1/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="720" alt="" loading="lazy" decoding="async"><span>Platformer</span></a></li>
+      <li style="--ground: #ff85b3; --focus: 0%; --ratio: 1.7778; --back: #101820"><a href="/games/shooter"><img src="/static/shooter-pictures-475adae9e6/1.webp" srcset="/static/shooter-pictures-475adae9e6/1-small.webp 640w, /static/shooter-pictures-475adae9e6/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="720" alt="" loading="lazy" decoding="async"><span>Shooter</span></a></li>
+      <li style="--ground: #7fdcf7; --focus: 0%; --ratio: 1.7778; --back: #101820"><a href="/games/pong"><img src="/static/pong-pictures-716caaede7/1.webp" srcset="/static/pong-pictures-716caaede7/1-small.webp 640w, /static/pong-pictures-716caaede7/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="720" alt="" loading="lazy" decoding="async"><span>Pong</span></a></li>
+      <li style="--ground: #6fd3c4; --focus: 0%; --ratio: 1.7778; --back: #101820"><a href="/games/lawn"><img src="/static/lawn-pictures-e022388f86/1.webp" srcset="/static/lawn-pictures-e022388f86/1-small.webp 640w, /static/lawn-pictures-e022388f86/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="720" alt="" loading="lazy" decoding="async"><span>Lawn</span></a></li>
+    </ul>
+  </section>
+</main>
+<footer class="bottom">
+  <div class="wide">
+    <p>Smolcade is early. The format of games can still change, and there is no sound yet.</p>
+    <p>This site sets no cookies and counts nobody.</p>
+    <nav aria-label="More">
+      <a href="https://github.com/sauravpanda/smolcade">Source code</a>
+      <a href="https://github.com/sauravpanda/smolcade/blob/main/GAMES.md">Manual</a>
+      <a href="https://github.com/sauravpanda/smolcade/blob/main/EXPERIMENTS.md">Experiments</a>
+      <a href="/notices">Licence notices</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

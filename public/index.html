@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Smolcade: a small game engine for AI agents</title>
 <meta name="description" content="A small 2D game engine built for AI agents to write games with. Play the games in your browser.">
@@ -18,9 +19,9 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Smolony: Blue soldiers with rifles stand among the red houses and attack a red town center with a golden dome">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/static/pages-d52fc520db/site.css">
-<script type="module" src="/static/pages-d52fc520db/home.js"></script>
-<script type="module" src="/static/pages-d52fc520db/copy.js"></script>
+<link rel="stylesheet" href="/static/pages-05f37f7d5d/site.css">
+<script type="module" src="/static/pages-05f37f7d5d/home.js"></script>
+<script type="module" src="/static/pages-05f37f7d5d/copy.js"></script>
 </head>
 <body>
 <div class="ground" style="--ground: #ffc62e">
@@ -37,7 +38,7 @@
 <section class="hero wide">
   <h1>A small 2D game engine built for AI agents to write games with</h1>
   <p class="lead">A game is text, so an agent can write it, play it and check it without a screen. You play the same game in your browser.</p>
-  <div class="both" id="both" data-engine="/static/engine-458cf5a141/" data-game="/static/pong-ff62436621/" style="--split: 50%">
+  <div class="both" id="both" data-engine="/static/engine-261f3dbb44/" data-game="/static/pong-ff62436621/" style="--split: 50%">
     <div class="screen">
       <img src="/static/pong-pictures-716caaede7/1.webp" srcset="/static/pong-pictures-716caaede7/1-small.webp 640w, /static/pong-pictures-716caaede7/1.webp 1280w" sizes="(min-width: 1180px) 1100px, 95vw" width="1280" height="720" alt="Pong, drawn as a picture on the left and as text on the right" fetchpriority="high" decoding="async">
       <canvas id="live" width="1280" height="720" tabindex="0" role="application" aria-label="Pong. The Up and Down arrows move the left paddle." hidden></canvas>
@@ -61,10 +62,28 @@
         <span class="label"><strong>Smolony</strong><span>Two towns, one valley. Take theirs before they take yours.</span></span>
       </a>
     </li>
+    <li style="--ground: #c6b2ff; --focus: 35%; --ratio: 0.6061; --back: #1a1830">
+      <a href="/games/snooze">
+        <img src="/static/snooze-pictures-7a6958cb92/1.webp" srcset="/static/snooze-pictures-7a6958cb92/1-small.webp 640w, /static/snooze-pictures-7a6958cb92/1.webp 1280w" sizes="(min-width: 760px) 46vw, 95vw" width="1280" height="2112" alt="" loading="lazy" decoding="async">
+        <span class="label"><strong>Five More Minutes</strong><span>It is 5:20 in the morning. Everything wants you awake. You want five more minutes.</span></span>
+      </a>
+    </li>
     <li style="--ground: #ff9f66; --focus: 30%; --ratio: 1.3333; --back: #2b1c17">
       <a href="/games/arena">
         <img src="/static/arena-pictures-8ca3585872/1.webp" srcset="/static/arena-pictures-8ca3585872/1-small.webp 640w, /static/arena-pictures-8ca3585872/1.webp 1280w" sizes="(min-width: 760px) 46vw, 95vw" width="1280" height="960" alt="" loading="lazy" decoding="async">
         <span class="label"><strong>Kettle Clash</strong><span>Two kettles, one kitchen table. Win by hand, or write the script that wins for you.</span></span>
+      </a>
+    </li>
+    <li style="--ground: #ffb3c7; --focus: 0%; --ratio: 1.5000; --back: #7fc4e8">
+      <a href="/games/pudding">
+        <img src="/static/pudding-pictures-2e54d37f64/1.webp" srcset="/static/pudding-pictures-2e54d37f64/1-small.webp 640w, /static/pudding-pictures-2e54d37f64/1.webp 1280w" sizes="(min-width: 760px) 46vw, 95vw" width="1280" height="853" alt="" loading="lazy" decoding="async">
+        <span class="label"><strong>Second Helping</strong><span>Your best throw starts with your worst ones.</span></span>
+      </a>
+    </li>
+    <li style="--ground: #f2a65e; --focus: 50%; --ratio: 0.7500; --back: #07050b">
+      <a href="/games/underknock">
+        <img src="/static/underknock-pictures-9ea2e506e8/1.webp" srcset="/static/underknock-pictures-9ea2e506e8/1-small.webp 640w, /static/underknock-pictures-9ea2e506e8/1.webp 1280w" sizes="(min-width: 760px) 46vw, 95vw" width="1280" height="1707" alt="" loading="lazy" decoding="async">
+        <span class="label"><strong>Underknock</strong><span>Three knocks last night. From below.</span></span>
       </a>
     </li>
     <li style="--ground: #bdb6ff; --focus: 45%; --ratio: 1.0714; --back: #16223a">

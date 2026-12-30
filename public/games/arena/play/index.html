@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Play Kettle Clash - Smolcade</title>
 <meta name="description" content="Two kettles, one kitchen table. Win by hand, or write the script that wins for you.">
@@ -18,9 +19,9 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Kettle Clash: An orange cooking pot fires a drop at a blue coffee pot, past sugar cubes on a kitchen table">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/static/pages-d52fc520db/site.css">
-<link rel="stylesheet" href="/static/pages-d52fc520db/play.css">
-<script type="module" src="/static/pages-d52fc520db/play.js"></script>
+<link rel="stylesheet" href="/static/pages-05f37f7d5d/site.css">
+<link rel="stylesheet" href="/static/pages-05f37f7d5d/play.css">
+<script type="module" src="/static/pages-05f37f7d5d/play.js"></script>
 </head>
 <body class="play" style="--ground: #ff9f66">
 <nav id="back"><a href="/games/arena">Back to Kettle Clash</a><button type="button" id="full" hidden>Full screen</button></nav>
@@ -43,6 +44,6 @@
   </div>
 </div>
 <noscript><p class="message">The game needs JavaScript.</p></noscript>
-<script type="application/json" id="setup">{"engine":"/static/engine-458cf5a141/","at":"/static/arena-8e938d098d/","files":[["bot_drizzle.lua",2261],["bot_earl.lua",2877],["bot_percolator.lua",1878],["bot_potlid.lua",1282],["bot_simmer.lua",504],["bot_teaspoon.lua",1009],["bot_whistler.lua",1170],["bots.lua",8808],["game.json",3309],["kettles.avif",827275],["kitchen.webp",206126],["main.lua",5836],["maps.lua",4732],["rules.lua",14146],["screen.lua",14429]],"wasmBytes":732118,"wait":false,"buttons":{"pad":["up","down","left","right"],"actions":[["b","Lid / dash"],["a","Shoot"]]}}</script>
+<script type="application/json" id="setup">{"engine":"/static/engine-261f3dbb44/","at":"/static/arena-8e938d098d/","files":[["bot_drizzle.lua",2261],["bot_earl.lua",2877],["bot_percolator.lua",1878],["bot_potlid.lua",1282],["bot_simmer.lua",504],["bot_teaspoon.lua",1009],["bot_whistler.lua",1170],["bots.lua",8808],["game.json",3309],["kettles.avif",827275],["kitchen.webp",206126],["main.lua",5836],["maps.lua",4732],["rules.lua",14146],["screen.lua",14429]],"wasmBytes":732737,"wait":false,"buttons":{"pad":["up","down","left","right"],"actions":[["b","Lid / dash"],["a","Shoot"]]},"takeOver":{"begun":"match","over":"match.over","result":[["Match","match.winner","person",["Lost","Won"]],["Health left","match.sides.{person}.health"]]}}</script>
 </body>
 </html>

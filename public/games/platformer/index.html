@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Platformer: play it in your browser - Smolcade</title>
 <meta name="description" content="Five coins, one enemy, one gap. Our script gets every coin in 7 seconds. A tiny platform game: run, jump, land on the enemy and collect all five coins.">
@@ -18,7 +19,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Platformer: The blue player jumps over a pink enemy on a platform, with coins above and below">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/static/pages-d52fc520db/site.css">
+<link rel="stylesheet" href="/static/pages-05f37f7d5d/site.css">
 </head>
 <body class="ground" style="--ground: #ffc62e; --focus: 0%; --ratio: 1.7778; --back: #101820">
 <a class="skip" href="#main">Skip to the content</a>
@@ -75,7 +76,10 @@
     <h2 id="more">More games</h2>
     <ul class="more">
       <li style="--ground: #b4d169; --focus: 0%; --ratio: 1.7778; --back: #64803a"><a href="/games/smolony"><img src="/static/smolony-pictures-fcc2cc343f/1.webp" srcset="/static/smolony-pictures-fcc2cc343f/1-small.webp 640w, /static/smolony-pictures-fcc2cc343f/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="720" alt="" loading="lazy" decoding="async"><span>Smolony</span></a></li>
+      <li style="--ground: #c6b2ff; --focus: 35%; --ratio: 0.6061; --back: #1a1830"><a href="/games/snooze"><img src="/static/snooze-pictures-7a6958cb92/1.webp" srcset="/static/snooze-pictures-7a6958cb92/1-small.webp 640w, /static/snooze-pictures-7a6958cb92/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="2112" alt="" loading="lazy" decoding="async"><span>Five More Minutes</span></a></li>
       <li style="--ground: #ff9f66; --focus: 30%; --ratio: 1.3333; --back: #2b1c17"><a href="/games/arena"><img src="/static/arena-pictures-8ca3585872/1.webp" srcset="/static/arena-pictures-8ca3585872/1-small.webp 640w, /static/arena-pictures-8ca3585872/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="960" alt="" loading="lazy" decoding="async"><span>Kettle Clash</span></a></li>
+      <li style="--ground: #ffb3c7; --focus: 0%; --ratio: 1.5000; --back: #7fc4e8"><a href="/games/pudding"><img src="/static/pudding-pictures-2e54d37f64/1.webp" srcset="/static/pudding-pictures-2e54d37f64/1-small.webp 640w, /static/pudding-pictures-2e54d37f64/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="853" alt="" loading="lazy" decoding="async"><span>Second Helping</span></a></li>
+      <li style="--ground: #f2a65e; --focus: 50%; --ratio: 0.7500; --back: #07050b"><a href="/games/underknock"><img src="/static/underknock-pictures-9ea2e506e8/1.webp" srcset="/static/underknock-pictures-9ea2e506e8/1-small.webp 640w, /static/underknock-pictures-9ea2e506e8/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="1707" alt="" loading="lazy" decoding="async"><span>Underknock</span></a></li>
       <li style="--ground: #bdb6ff; --focus: 45%; --ratio: 1.0714; --back: #16223a"><a href="/games/factory"><img src="/static/factory-pictures-6051e64528/1.webp" srcset="/static/factory-pictures-6051e64528/1-small.webp 640w, /static/factory-pictures-6051e64528/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="1195" alt="" loading="lazy" decoding="async"><span>Wickwork</span></a></li>
       <li style="--ground: #ff85b3; --focus: 0%; --ratio: 1.7778; --back: #101820"><a href="/games/shooter"><img src="/static/shooter-pictures-475adae9e6/1.webp" srcset="/static/shooter-pictures-475adae9e6/1-small.webp 640w, /static/shooter-pictures-475adae9e6/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="720" alt="" loading="lazy" decoding="async"><span>Shooter</span></a></li>
       <li style="--ground: #7fdcf7; --focus: 0%; --ratio: 1.7778; --back: #101820"><a href="/games/pong"><img src="/static/pong-pictures-716caaede7/1.webp" srcset="/static/pong-pictures-716caaede7/1-small.webp 640w, /static/pong-pictures-716caaede7/1.webp 1280w" sizes="(min-width: 760px) 23vw, 46vw" width="1280" height="720" alt="" loading="lazy" decoding="async"><span>Pong</span></a></li>

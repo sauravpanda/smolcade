@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Play Second Helping - Smolcade</title>
+<meta name="description" content="Your best throw starts with your worst ones.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%208%208%22%3E%3Cpath%20fill%3D%22%2314202b%22%20d%3D%22M0%200h8v8H0z%22%2F%3E%3Cpath%20fill%3D%22%234cc9f0%22%20d%3D%22M1%201h2v3H1z%22%2F%3E%3Cpath%20fill%3D%22%23ffc62e%22%20d%3D%22M4%204h1v1H4z%22%2F%3E%3Cpath%20fill%3D%22%23f72585%22%20d%3D%22M5%205h2v2H5z%22%2F%3E%3C%2Fsvg%3E">
+<link rel="canonical" href="https://smolcade.com/games/pudding">
+<meta property="og:site_name" content="Smolcade">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Play Second Helping - Smolcade">
+<meta property="og:description" content="Your best throw starts with your worst ones.">
+<meta property="og:url" content="https://smolcade.com/games/pudding/play">
+<meta property="og:image" content="https://smolcade.com/static/pudding-pictures-2e54d37f64/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Second Helping: A yellow pudding in a bubble bounces off a red jelly, ten in a row, with a green leftover of an earlier throw behind it">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/static/pages-05f37f7d5d/site.css">
+<link rel="stylesheet" href="/static/pages-05f37f7d5d/play.css">
+<script type="module" src="/static/pages-05f37f7d5d/play.js"></script>
+</head>
+<body class="play" style="--ground: #ffb3c7">
+<nav id="back"><a href="/games/pudding">Back to Second Helping</a><button type="button" id="full" hidden>Full screen</button></nav>
+<main id="stage"><h1 class="hidden">Second Helping</h1><canvas id="screen" width="0" height="0" role="img" aria-label="Second Helping"></canvas></main>
+<div id="pad" role="group" aria-label="Direction buttons" hidden></div>
+<div id="actions" role="group" aria-label="Action buttons" hidden></div>
+<div id="loading">
+  <div class="inside">
+    <svg class="letters" viewBox="0 0 64 5" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 0h3v1h-3zM0 1h1v1h-1zM1 2h2v1h-2zM3 3h1v1h-1zM0 4h3v1h-3zM5 0h4v1h-4zM5 1h1v1h-1zM5 2h3v1h-3zM5 3h1v1h-1zM5 4h4v1h-4zM11 0h3v1h-3zM10 1h1v1h-1zM10 2h1v1h-1zM10 3h1v1h-1zM11 4h3v1h-3zM16 0h2v1h-2zM15 1h1v1h-1zM18 1h1v1h-1zM15 2h1v1h-1zM18 2h1v1h-1zM15 3h1v1h-1zM18 3h1v1h-1zM16 4h2v1h-2zM20 0h1v1h-1zM23 0h1v1h-1zM20 1h2v1h-2zM23 1h1v1h-1zM20 2h1v1h-1zM22 2h2v1h-2zM20 3h1v1h-1zM23 3h1v1h-1zM20 4h1v1h-1zM23 4h1v1h-1zM25 0h3v1h-3zM25 1h1v1h-1zM28 1h1v1h-1zM25 2h1v1h-1zM28 2h1v1h-1zM25 3h1v1h-1zM28 3h1v1h-1zM25 4h3v1h-3zM33 0h1v1h-1zM36 0h1v1h-1zM33 1h1v1h-1zM36 1h1v1h-1zM33 2h4v1h-4zM33 3h1v1h-1zM36 3h1v1h-1zM33 4h1v1h-1zM36 4h1v1h-1zM38 0h4v1h-4zM38 1h1v1h-1zM38 2h3v1h-3zM38 3h1v1h-1zM38 4h4v1h-4zM43 0h1v1h-1zM43 1h1v1h-1zM43 2h1v1h-1zM43 3h1v1h-1zM43 4h4v1h-4zM48 0h3v1h-3zM48 1h1v1h-1zM51 1h1v1h-1zM48 2h3v1h-3zM48 3h1v1h-1zM48 4h1v1h-1zM53 0h1v1h-1zM53 1h1v1h-1zM53 2h1v1h-1zM53 3h1v1h-1zM53 4h1v1h-1zM55 0h1v1h-1zM58 0h1v1h-1zM55 1h2v1h-2zM58 1h1v1h-1zM55 2h1v1h-1zM57 2h2v1h-2zM55 3h1v1h-1zM58 3h1v1h-1zM55 4h1v1h-1zM58 4h1v1h-1zM61 0h3v1h-3zM60 1h1v1h-1zM60 2h1v1h-1zM62 2h2v1h-2zM60 3h1v1h-1zM63 3h1v1h-1zM61 4h3v1h-3z"/></svg>
+    <progress id="progress" max="1" value="0" aria-label="Loading"></progress>
+    <p id="status" role="status">Loading</p>
+    <button type="button" id="go" hidden>Start</button>
+    <dl>
+      <div><dt>Fling</dt><dd class="keys">Hold the mouse button or Space, let go at the top</dd><dd class="touch">Hold, let go at the top</dd></div>
+      <div><dt>Dive onto things</dt><dd class="keys">Hold</dd><dd class="touch">Hold</dd></div>
+      <div><dt>Hop off a leftover, or squirt cream</dt><dd class="keys">Click, or a short press of Space</dd><dd class="touch">Tap</dd></div>
+      <div><dt>Shop</dt><dd class="keys">Click, or arrow keys and Space</dd><dd class="touch">Tap</dd></div>
+    </dl>
+  </div>
+</div>
+<noscript><p class="message">The game needs JavaScript.</p></noscript>
+<script type="application/json" id="setup">{"engine":"/static/engine-261f3dbb44/","at":"/static/pudding-c136f23066/","files":[["art.lua",2513],["back.avif",154367],["course.lua",4150],["flight.lua",9861],["food.avif",287432],["game.json",3943],["hills.webp",329834],["leftovers.lua",2055],["looks.lua",19125],["main.lua",4688],["rules.lua",3123],["screen.lua",8534],["screen.webp",280788],["things.avif",248246]],"wasmBytes":732737,"wait":false,"buttons":{"pad":[],"actions":[]}}</script>
+</body>
+</html>

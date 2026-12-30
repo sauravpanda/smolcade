@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Play Underknock - Smolcade</title>
+<meta name="description" content="Three knocks last night. From below.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%208%208%22%3E%3Cpath%20fill%3D%22%2314202b%22%20d%3D%22M0%200h8v8H0z%22%2F%3E%3Cpath%20fill%3D%22%234cc9f0%22%20d%3D%22M1%201h2v3H1z%22%2F%3E%3Cpath%20fill%3D%22%23ffc62e%22%20d%3D%22M4%204h1v1H4z%22%2F%3E%3Cpath%20fill%3D%22%23f72585%22%20d%3D%22M5%205h2v2H5z%22%2F%3E%3C%2Fsvg%3E">
+<link rel="canonical" href="https://smolcade.com/games/underknock">
+<meta property="og:site_name" content="Smolcade">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Play Underknock - Smolcade">
+<meta property="og:description" content="Three knocks last night. From below.">
+<meta property="og:url" content="https://smolcade.com/games/underknock/play">
+<meta property="og:image" content="https://smolcade.com/static/underknock-pictures-9ea2e506e8/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Underknock: Deep below, a digger in a small pod stands on an old door with three knockers, beside the glowing echoes of two earlier trips">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/static/pages-05f37f7d5d/site.css">
+<link rel="stylesheet" href="/static/pages-05f37f7d5d/play.css">
+<script type="module" src="/static/pages-05f37f7d5d/play.js"></script>
+</head>
+<body class="play" style="--ground: #f2a65e">
+<nav id="back"><a href="/games/underknock">Back to Underknock</a><button type="button" id="full" hidden>Full screen</button></nav>
+<main id="stage"><h1 class="hidden">Underknock</h1><canvas id="screen" width="0" height="0" role="img" aria-label="Underknock"></canvas></main>
+<div id="pad" role="group" aria-label="Direction buttons" hidden></div>
+<div id="actions" role="group" aria-label="Action buttons" hidden></div>
+<div id="loading">
+  <div class="inside">
+    <svg class="letters" viewBox="0 0 49 5" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h1v1h-1zM3 0h1v1h-1zM0 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM1 4h2v1h-2zM5 0h1v1h-1zM8 0h1v1h-1zM5 1h2v1h-2zM8 1h1v1h-1zM5 2h1v1h-1zM7 2h2v1h-2zM5 3h1v1h-1zM8 3h1v1h-1zM5 4h1v1h-1zM8 4h1v1h-1zM10 0h3v1h-3zM10 1h1v1h-1zM13 1h1v1h-1zM10 2h1v1h-1zM13 2h1v1h-1zM10 3h1v1h-1zM13 3h1v1h-1zM10 4h3v1h-3zM15 0h4v1h-4zM15 1h1v1h-1zM15 2h3v1h-3zM15 3h1v1h-1zM15 4h4v1h-4zM20 0h3v1h-3zM20 1h1v1h-1zM23 1h1v1h-1zM20 2h3v1h-3zM20 3h1v1h-1zM22 3h1v1h-1zM20 4h1v1h-1zM23 4h1v1h-1zM25 0h1v1h-1zM28 0h1v1h-1zM25 1h1v1h-1zM27 1h1v1h-1zM25 2h2v1h-2zM25 3h1v1h-1zM27 3h1v1h-1zM25 4h1v1h-1zM28 4h1v1h-1zM30 0h1v1h-1zM33 0h1v1h-1zM30 1h2v1h-2zM33 1h1v1h-1zM30 2h1v1h-1zM32 2h2v1h-2zM30 3h1v1h-1zM33 3h1v1h-1zM30 4h1v1h-1zM33 4h1v1h-1zM36 0h2v1h-2zM35 1h1v1h-1zM38 1h1v1h-1zM35 2h1v1h-1zM38 2h1v1h-1zM35 3h1v1h-1zM38 3h1v1h-1zM36 4h2v1h-2zM41 0h3v1h-3zM40 1h1v1h-1zM40 2h1v1h-1zM40 3h1v1h-1zM41 4h3v1h-3zM45 0h1v1h-1zM48 0h1v1h-1zM45 1h1v1h-1zM47 1h1v1h-1zM45 2h2v1h-2zM45 3h1v1h-1zM47 3h1v1h-1zM45 4h1v1h-1zM48 4h1v1h-1z"/></svg>
+    <progress id="progress" max="1" value="0" aria-label="Loading"></progress>
+    <p id="status" role="status">Loading</p>
+    <button type="button" id="go" hidden>Start</button>
+    <dl>
+      <div><dt>Dig and fly</dt><dd class="keys">Arrow keys or WASD, or hold the mouse button</dd><dd class="touch">Hold a thumb anywhere and slide it</dd></div>
+      <div><dt>Knock: show what is near</dt><dd class="keys">Z or Space</dd><dd class="touch">Knock button</dd></div>
+      <div><dt>Throw out a find, or send the balloon</dt><dd class="keys">X</dd><dd class="touch">Drop button</dd></div>
+      <div><dt>Buy something above</dt><dd class="keys">Click it, or arrow keys and Z</dd><dd class="touch">Tap it</dd></div>
+    </dl>
+  </div>
+</div>
+<noscript><p class="message">The game needs JavaScript.</p></noscript>
+<script type="application/json" id="setup">{"engine":"/static/engine-261f3dbb44/","at":"/static/underknock-e78ba4907c/","files":[["art.lua",3993],["dangers.lua",7711],["dark.webp",178752],["earth.avif",449270],["echo.lua",5166],["fx.lua",2261],["game.json",5176],["home.lua",3271],["land.lua",10599],["main.lua",11237],["pod.lua",10777],["room.webp",203738],["rules.lua",4550],["screen.lua",26808],["screen.webp",318572],["sky.webp",104478],["things.avif",448021]],"wasmBytes":732737,"wait":false,"buttons":{"pad":[],"actions":[["b","Drop"],["a","Knock"]]}}</script>
+</body>
+</html>
