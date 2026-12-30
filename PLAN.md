@@ -84,7 +84,7 @@ If neither holds, change the design before adding features.
 - Sprites and sound: neither game needs them to work, so they wait. Sprites would help
   most in the shooter, where you cannot see which way the player aims.
 
-## 5. Smolony, a real-time strategy game: new look and four of five deeper steps done
+## 5. Smolony, a real-time strategy game: new look and all five deeper steps done
 
 `games/smolony` is a random map against one computer opponent, played by touch or mouse.
 The first version needed no change of the engine. It showed these gaps, worst first:
@@ -113,14 +113,14 @@ The deeper rules come in five steps:
    limit of 20 minutes.
 3. Done: Province, siege guns and three upgrades. Soldiers alone now need long for a town center.
 4. Done: a river with fords, and landing places to fight over.
-5. Being built: packs of shipments to choose from, and a different advantage for Harbour.
+5. Done: three packs of shipments to choose from, and a Harbour that takes two cards of every second shipment.
 
 Known weak spots:
 
-- A colony that falls far behind comes back in 4% of matches. We wanted 15%. The rule for giving up is not the reason (tested).
-- The weakest simulated player wins only 25%, the lower limit. Step 5 should raise it.
-- Gunners beats Harbour about 6 times in 10. Two changes of numbers did not help, so Harbour probably needs a different
-  advantage. Step 5 changes shipments, which are what Harbour is about, so decide it there.
+- A colony that falls far behind comes back in about 6% of matches. We wanted 15%. The rule for giving up is not the reason (tested).
+- The SIEGE pack is too weak: it wins 36% against the other two. We wanted 40 to 60%.
+- Militia is too weak too: it beats Growers 36% of the time, with the same goal.
+- The average simulated player wins 71%, a point above the limit.
 - No person has played these rules in a test. A few should.
 
 How the game was measured: [experiments/smolony](experiments/smolony/README.md).
