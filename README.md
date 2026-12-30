@@ -121,6 +121,9 @@ Give the agent [GAMES.md](GAMES.md), a description of the game you want, and lea
 | Game | What it shows |
 |---|---|
 | [Smolony](games/smolony) | A strategy game with a computer opponent: pictures, a large map, a camera, several Lua files |
+| [Second Helping](games/pudding) | Launch a pudding, buy upgrades, and hop off your own earlier throws |
+| [Five More Minutes](games/snooze) | A tower defence game where you can turn back time |
+| [Underknock](games/underknock) | Dig down, get home before the air runs out, and find out who knocks |
 | [Wickwork](games/factory) | A small factory: belts, machines and nine goals |
 | [Kettle Clash](games/arena) | Two scripts fight each other. [Write your own bot](games/arena/BOTS.md) in one file |
 | [Platformer](games/platformer) | Gravity, walls and enemies |

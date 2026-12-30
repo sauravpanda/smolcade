@@ -9,11 +9,16 @@ const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;",
 const megabytes = (bytes) => (bytes < 95_000 ? `${Math.ceil(bytes / 1000)} KB` : `${(bytes / 1e6).toFixed(1)} MB`);
 const list = (items, make) => items.map(make).join("\n");
 
+// Only scripts of this site may run. The host adds one of its own to every page, which counts
+// visitors and sends the whole address, and that can hold a game that somebody shared.
+const OWN_SCRIPTS = `<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval'">`;
+
 function head({ title, description, path, share, pages, color = "#ffc62e", extra = "" }) {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+${OWN_SCRIPTS}
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${escape(title)}</title>
 <meta name="description" content="${escape(description)}">

@@ -145,17 +145,29 @@ After 1 and 3, measure against Phaser again.
 
 Both needed no change of the engine. Results: [experiments 18 and 19](EXPERIMENTS.md#18-kettle-clash-is-the-bot-arena-fair).
 
+## 5c. Three more games, and games as links: first versions done
+
+- **Second Helping** (`games/pudding`): next, larger shop text on an upright phone. A reload loses all progress, because the
+  engine saves nothing.
+- **Five More Minutes** (`games/snooze`): next, a fan that is worth its price, and a word in the menu that the second and third
+  bed are harder.
+- **Underknock** (`games/underknock`): next, find out from people whether the echo of a lost digger is worth it.
+- **Take over from here**: Shooter and Kettle Clash can be sent as a link that others play on from. Next: try it on two real phones
+  and through a chat app.
+
+Nobody has played the new games yet. Results: [experiments 23 and 24](EXPERIMENTS.md#23-three-new-games-do-their-ideas-matter).
+
 ## 6. First public release
 
-- Done: a demo page with all games and on-screen buttons for phones. It is not
-  online yet.
+- Done: a demo page with all games and on-screen buttons for phones.
+- Done: the website is online at https://smolcade.replit.app since 29 December 2026. Next: connect smolcade.com.
 - Done: licence notices for everything in the engine. The demo is not built without them.
-- Before it goes online: a try on a real phone.
-- Playable demo online, `cargo install smolcade`, public repository.
+- Still open: a try on a real phone.
+- Still open: the newest `smolcade` on crates.io.
 
 ## 7. Phone apps: the iPhone app is built, not uploaded
 
-[apps/ios](apps/ios/README.md) has all seven games and works without internet. Its tests pass in the simulator.
+[apps/ios](apps/ios/README.md) has all ten games and works without internet. Its tests pass in the simulator.
 Next: people play it on real iPhones, then TestFlight for friends. Kettle Clash still names keys in its help, also on a phone.
 Android: later.
 
